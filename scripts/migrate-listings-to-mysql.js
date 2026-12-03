@@ -112,27 +112,44 @@ async function main() {
     throw new Error("Set MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE before running migration.");
   }
 
+  const started = Date.now();
+  const elapsed = () => ((Date.now() - started) / 1000).toFixed(1) + "s";
+  const steps = doImport ? 4 : 3;
+
+  console.log("[1/" + steps + "] Reading the Data Properti sheet...");
   const values = await sheets.getValues(SHEET_NAMES.PROPERTIES, "A1:AB");
   if (!values.length) throw new Error("Data Properti sheet is empty.");
+  console.log("      " + Math.max(0, values.length - 1) + " row(s) read (" + elapsed() + ")");
+
+  console.log("[2/" + steps + "] Checking rows...");
   const source = buildRows(values);
-  console.log("Data Properti sheet: " + source.sheetRows + " row(s) below the header"
+  console.log("      Data Properti sheet: " + source.sheetRows + " row(s) below the header"
     + (source.blank ? ", " + source.blank + " blank" : ""));
-  console.log("Listings to import: " + source.rows.length);
+  console.log("      Listings to import: " + source.rows.length);
   if (source.warnings.length) {
-    console.log("Warnings (" + source.warnings.length + "):");
-    source.warnings.slice(0, 80).forEach((w) => console.log("- " + w));
-    if (source.warnings.length > 80) console.log("- Additional warnings omitted.");
+    console.log("      Warnings (" + source.warnings.length + "):");
+    source.warnings.slice(0, 80).forEach((w) => console.log("      - " + w));
+    if (source.warnings.length > 80) console.log("      - Additional warnings omitted.");
+  } else {
+    console.log("      No warnings.");
   }
 
+  console.log("[3/" + steps + "] Checking MySQL table " + store.TABLE + "...");
   await store.checkSchema();
+  const [countRows] = await db.getPool().query("SELECT COUNT(*) AS row_count FROM " + store.TABLE);
+  const existing = Number(countRows[0].row_count);
+  console.log("      Table found, " + existing + " row(s) in it" + (existing ? " (--import only fills an empty table)" : "") + ".");
   if (!doImport) {
-    console.log("MySQL table " + store.TABLE + " found. Dry run only; no database rows were written. "
-      + "Use --import after reviewing this report.");
+    console.log("Dry run only; no database rows were written (" + elapsed() + "). Use --import after reviewing this report.");
     return;
   }
+  if (existing) throw new Error("Import stopped: table " + store.TABLE + " is not empty. Existing data was left unchanged.");
 
-  const count = await store.importRows(source.rows);
-  console.log("Imported " + count + " listing(s) into " + store.TABLE + ".");
+  console.log("[4/" + steps + "] Importing " + source.rows.length + " listing(s) in one transaction...");
+  const count = await store.importRows(source.rows, (done, total) => {
+    if (done % 500 === 0 || done === total) console.log("      " + done + "/" + total + " written (" + elapsed() + ")");
+  });
+  console.log("Imported and saved " + count + " listing(s) into " + store.TABLE + " (" + elapsed() + ").");
   console.log("Google Sheets was left unchanged. Set LISTING_STORAGE=mysql and restart the app to use MySQL.");
 }
 
@@ -144,4 +161,4 @@ if (require.main === module) {
   }).finally(() => db.closePool().catch(() => {}));
 }
 
-module.exports = { buildRows };
+module.exports = { buildRows, main };
