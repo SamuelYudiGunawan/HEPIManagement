@@ -180,6 +180,11 @@ Setup, once:
 
 Revision reference photos (`REVISI FOTO`) and listing photos are not affected.
 
+### Upload speed
+
+- The app remembers each agent's month folder ID (`<KODE>/<Bulan Tahun>`, or `FORM LISTING/<Bulan Tahun>/<KODE>` without the private root) in `data/drive-folder-cache.json`, so an upload no longer searches Drive for the same folders every time. A normal upload makes about 4 Drive round trips instead of about 8; only an agent's first upload of the month does the full lookup. Each upload re-checks the remembered folders alongside its first Drive request, so a folder that was trashed, renamed or moved in Drive is looked up again. Deleting the file is safe; it is rebuilt on the next uploads.
+- New submissions no longer wait for the app-wide write lock, so they do not queue behind the cron import or other agents' saves. Editing an existing submission still uses the lock.
+
 ## Encrypted Drive Backups
 
 Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`) and Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
