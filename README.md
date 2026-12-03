@@ -2,7 +2,7 @@
 
 **This folder is the whole Node website.** Zip it (or push only `website/`) to cPanel. Leave the Apps Script files (`code.gs`, HTML at the repo root) on Google — do not upload those.
 
-Node.js + Fastify. Listing metadata and listing files continue to use **Google Sheets** and **Google Drive**. Daily Activity and Meeting Attendance can use MySQL after the full history is imported. Search, Input Listing, scores, history, and closing work on your own domain. The site is a PWA so you can wrap it as an Android `.apk` later.
+Node.js + Fastify. Listing metadata and listing files continue to use **Google Sheets** and **Google Drive**. Daily Activity and Meeting Attendance can use MySQL after the full history is imported, and so can Data Agen, Review Form, Review Revisi, notifications, push subscriptions and activity reminders. Search, Input Listing, scores, history, and closing work on your own domain. The site is a PWA so you can wrap it as an Android `.apk` later.
 
 The `thumbnail` cell in `Data Properti` points to the edited/designed photo used for the listing. The page may request a resized preview, but Share and Download read the original bytes of that same Drive file ID. The untouched uploaded source is stored separately with a `- Original` filename; it does not replace the edited photo in the sheet.
 
@@ -117,9 +117,77 @@ The app defaults to Google Sheets until `ACTIVITY_STORAGE=mysql` is set. Listing
 
 For a quiet cutover, set `MAINTENANCE_MODE=true` in the Node.js app environment. Only an account whose current agent-sheet status is exactly `admin` can access the app; other visitors receive a maintenance page. Google sign-in remains available so the admin can log in. Set `MAINTENANCE_MODE=false` after the migration and checks are complete. Confirm your own agent account has status `admin` before enabling this switch.
 
+## Move Agents, Reviews and Notifications to MySQL
+
+The app defaults to Google Sheets for these until `APP_DATA_STORAGE=mysql` is set. It uses the same MySQL database and `MYSQL_*` settings as activity. Photos, form files and narrative `.txt` files stay in Google Drive; the tables store only their Drive IDs. The old Apps Script (`code.gs`) is no longer used, so nothing else reads these Sheets tabs.
+
+Moved tabs: `Data Agen`, `Form Listing Queue`, `Revisi Listing`, `Push Subscriptions`, `Notifications` (last 30 days only) and `Activity Reminders` (last 14 days only). The `pin` column of Data Agen is not copied; login uses Google.
+
+1. In phpMyAdmin, import [`database/app-schema.sql`](database/app-schema.sql) into the existing database. The runtime app needs `SELECT`, `INSERT` and `UPDATE` on all its tables, plus `DELETE` on `hepi_notifications`, `hepi_activity_reminders` and `hepi_push_subscriptions` for the automatic cleanup.
+2. Deploy this version with `APP_DATA_STORAGE=sheets` (unchanged behaviour), then run the dry run from **Setup Node.js App → Run JS Script** (`migrate:app`) or:
+
+   ```bash
+   npm run migrate:app
+   ```
+
+   It lists row counts, warnings (for example duplicate rows the website already ignores) and any blocking issues. Fix blocking issues in Sheets and run it again.
+3. During a quiet window set `MAINTENANCE_MODE=true`, restart, run `npm run migrate:app:import`, then set `APP_DATA_STORAGE=mysql`, `MAINTENANCE_MODE=false` and restart. The import only writes into empty tables, runs in one transaction and checks the final row counts. Google Sheets is left unchanged as the rollback archive.
+4. To roll back, set `APP_DATA_STORAGE=sheets` and restart. Anything entered after the cutover exists only in MySQL.
+
+After the cutover, `HPSAM` (or the codes in `AGENT_MANAGER_CODES`) manages agents at `/kelola-agen`: add agents, edit name/status/phone/login emails, and deactivate agents. Agent codes cannot be changed, an account cannot deactivate itself, and every change is recorded in `hepi_agent_audit`. Renaming an agent hides listings still stored under the old name in Data Properti until that column is updated, so the page asks for confirmation. Editing Data Agen in Google Sheets has no effect after the cutover; if the page is ever unreachable, the `hepi_agents` table can be edited in phpMyAdmin.
+
+### Keeping the database small
+
+Hostinger shared hosting limits each database to about 3 GB and suspends writes above it. Normal use is well under 100 MB per year; these safeguards keep it that way:
+
+- Text limits: narratives up to 100,000 characters, notes and feedback up to 5,000 characters (Google Sheets itself stops at 50,000 per cell).
+- The 10-minute cron runs a cleanup once a day during the 03:00 WIB hour: notifications older than `NOTIFICATION_RETENTION_DAYS` (30), activity reminders older than `ACTIVITY_REMINDER_RETENTION_DAYS` (14) and push subscriptions of inactive agents are deleted in batches of 1,000 rows. The cron response includes a `databaseCleanup` summary.
+- The same daily run sends a notification to the agent managers when the database passes `DB_SIZE_ALERT_MB` (1,536 MB). `/kelola-agen` shows the current size per table.
+- Review Form and Review Revisi rows are kept permanently; they are business records and stay small.
+- `LOG_LEVEL` defaults to `warn`, so the hosting log no longer records every request. Expected 4xx answers (not logged in, no access, invalid input) are not logged as errors.
+
+## Private Form Listing Folders
+
+By default, Form Listing uploads sit in `FORM LISTING` inside the listing root and every file has an "anyone with the link" share, so everyone who can open the listing root can also see every agent's forms. With `FORM_LISTING_ROOT_FOLDER_ID` set, they move to a separate private root instead:
+
+```
+<private root>/<KODE>/<Bulan Tahun>/<submission>/form.* + Foto Property/
+```
+
+- Each `<KODE>` folder is shared as **Viewer**, without Drive's invitation email, with the emails of that agent in Data Agen, and only while the agent is active. Other agents cannot open it.
+- Active admin and adminkantor get Viewer access to the whole root, so the 📁 button on Review Form keeps working. Set `FORM_LISTING_SHARE_REVIEWERS=off` to keep them out of Drive; they can still review everything on the website.
+- New uploads no longer get public links (this applies even before the private root is set). The website shows form files and photos through `/api/form-listing/file/<id>`, which only answers for the submitting agent and admin/adminkantor.
+- Saving an agent in Kelola Agen updates that agent's folder (and the root when a role changes) right away. The 10-minute cron also re-checks every folder once a day in the 03:00 WIB hour, which picks up edits made directly in the database. A sync removes access that is not on the list: "anyone with the link", other people's emails, and agents who were deactivated or lost an email. It never removes the folder owner or the Google account the app runs as. Email addresses without a Google account cannot be shared without an invitation email; those show up as a warning in Kelola Agen.
+
+Setup, once:
+
+1. In the Google account the app uses, create a new folder **outside** the listing root, for example `FORM LISTING PRIVAT` in My Drive. Do not share it. Put its ID in `FORM_LISTING_ROOT_FOLDER_ID` and restart the app. New uploads go there from now on.
+2. Check what the move will do (dry run, no changes):
+
+   ```bash
+   npm run move:form-listing
+   ```
+
+   It lists how many submissions will move, Review Form rows whose folder it cannot find, files in unexpected places, folder codes that are not in Data Agen, and which emails each folder will be shared with.
+3. Move everything and apply access:
+
+   ```bash
+   npm run move:form-listing:apply
+   ```
+
+   For each submission it first removes public links from the folder and its files, then moves the folder. Folder and file IDs do not change, so Review Form data needs no edits. Emptied old folders go to Drive's trash (restorable for about 30 days); anything the script did not recognise stays in the old place for you to check. If some items fail, run the same command again; it continues with what is left.
+4. To re-apply access by hand at any time (for example after editing Data Agen in phpMyAdmin), run `npm run sync:form-listing-access`.
+
+Revision reference photos (`REVISI FOTO`) and listing photos are not affected.
+
+### Upload speed
+
+- The app remembers each agent's month folder ID (`<KODE>/<Bulan Tahun>`, or `FORM LISTING/<Bulan Tahun>/<KODE>` without the private root) in `data/drive-folder-cache.json`, so an upload no longer searches Drive for the same folders every time. A normal upload makes about 4 Drive round trips instead of about 8; only an agent's first upload of the month does the full lookup. Each upload re-checks the remembered folders alongside its first Drive request, so a folder that was trashed, renamed or moved in Drive is looked up again. Deleting the file is safe; it is rebuilt on the next uploads.
+- New submissions no longer wait for the app-wide write lock, so they do not queue behind the cron import or other agents' saves. Editing an existing submission still uses the lock.
+
 ## Encrypted Drive Backups
 
-Backups contain only Activity and Attendance records. They are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
+Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`) and Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
 
 1. Create a private Drive folder that is not shared with agents. Set its ID as `ACTIVITY_BACKUP_FOLDER_ID`.
 2. Generate a key pair on a trusted computer, storing the private key outside the website project:
@@ -129,13 +197,15 @@ Backups contain only Activity and Attendance records. They are compressed and en
    ```
 
    Add the printed one-line public key value to the hosting environment as `ACTIVITY_BACKUP_PUBLIC_KEY_B64`. Keep the private key offline and make a second secure copy; the hosting app cannot decrypt the backup without it.
-3. After switching to MySQL, add a weekly cPanel cron job (choose a quiet time, for example Sunday at 03:00 WIB):
+3. After switching to MySQL, add a daily cPanel cron job at a quiet time, for example 02:30 WIB (cron `30 2 * * *` on a WIB server). Daily is safer than weekly: a bad day loses at most one day of data.
 
    ```bash
    curl -fsS -X POST -H "X-Cron-Token: CRON_SECRET" "https://YOUR-DOMAIN/api/cron/activity-backup"
    ```
 
-   The endpoint requires the cron token in a header, the database mode to be MySQL, Google Drive credentials, the private folder ID, and the public key. It does not delete older backups automatically.
+   The endpoint requires the cron token in a header, at least one of the two storage switches set to MySQL, Google Drive credentials, the private folder ID, and the public key. New backup files are named `hepi-data-<timestamp>.enc.json`.
+
+   After each successful upload, older backups are rotated. The newest backup of each of the last `BACKUP_KEEP_DAILY` (7) days, `BACKUP_KEEP_WEEKLY` (8) weeks and `BACKUP_KEEP_MONTHLY` (12) months is kept, which is about 25 files with a daily cron. Everything older is moved to Drive's trash, where it can still be restored for about 30 days. Only files named `hepi-data-*.enc.json` or `hepi-activity-*.enc.json` are touched, the newest backup is always kept, and at most 100 files are trashed per run. Set `BACKUP_ROTATION=off` to keep every backup. The cron response includes a `rotation` summary.
 4. To recover a backup, download the encrypted file from Drive and decrypt it on the trusted computer:
 
    ```bash
@@ -144,7 +214,7 @@ Backups contain only Activity and Attendance records. They are compressed and en
    node scripts/restore-activity-backup.js decrypted-backup.json --restore
    ```
 
-   Restore only writes into empty tables and requires database access from the computer running the command. If Hostinger blocks remote database access, use a controlled recovery session and keep the temporary decrypted file outside the public web root, then securely remove it.
+   Restore accepts both the older activity-only files and the newer files. It only writes into empty tables and requires database access from the computer running the command. If Hostinger blocks remote database access, use a controlled recovery session and keep the temporary decrypted file outside the public web root, then securely remove it.
 
 ## Security Notes
 
@@ -169,6 +239,9 @@ Backups contain only Activity and Attendance records. They are compressed and en
 | `/history` | History |
 | `/closing` | Closing (admin) |
 | `/inputlisting` | Input listing (admin / adminkantor) |
+| `/form-listing-review` | Review Form (admin / adminkantor) |
+| `/revisi-review` | Review Revisi (admin / adminkantor) |
+| `/kelola-agen` | Kelola Agen (`AGENT_MANAGER_CODES`, default HPSAM; MySQL only) |
 
 ## Android APK later
 

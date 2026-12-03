@@ -14,12 +14,15 @@ const rateLimit = require("@fastify/rate-limit");
 const { normalizeIP } = rateLimit;
 const { hasCredentials } = require("./lib/google");
 const { ROOT_FOLDER_ID } = require("./lib/config");
-const drive = require("./lib/drive");
 const agents = require("./lib/agents");
 const listings = require("./lib/listings");
 const activity = require("./lib/activity");
 const attendance = require("./lib/attendance");
 const activityDb = require("./lib/activityDb");
+const appDb = require("./lib/appDb");
+const appMaintenance = require("./lib/appMaintenance");
+const agentManage = require("./lib/agentManage");
+const formListingDrive = require("./lib/formListingDrive");
 const activityBackup = require("./lib/activityBackup");
 const activityReminder = require("./lib/activityReminder");
 const importer = require("./lib/import");
@@ -47,7 +50,8 @@ const PAGE_FILES = {
   "/form-listing-review": "formlistingreview.html",
   "/revisi-listing": "revisilisting.html",
   "/revisi-review": "revisireview.html",
-  "/import-monitor": "importmonitor.html"
+  "/import-monitor": "importmonitor.html",
+  "/kelola-agen": "kelolaagen.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -57,7 +61,8 @@ const PAGE_FILES = {
 const PUBLIC_ROUTES = new Set([]);
 
 // Content-hashed asset URLs: the hash is derived from the file's own
-// bytes, so any edit to styles-v2.css / hepi-api.js / textsize.js changes
+// bytes, so any edit to styles-v2.css / hepi-api.js / textsize.js /
+// preview-modal.js changes
 // the URL automatically — both the browser's Service Worker cache and the
 // host's edge cache (which was ignoring cache-busting query strings) treat
 // a changed path as a brand-new resource, no manual rename needed anymore.
@@ -80,7 +85,8 @@ function sendHtml(reply, filename) {
     .replace('href="/styles-v2.css"', 'href="' + assetUrl("styles-v2.css") + '"')
     .replace('src="/js/hepi-api.js"', 'src="' + assetUrl("js/hepi-api.js") + '"')
     .replace('src="/js/hepi-auth.js"', 'src="' + assetUrl("js/hepi-auth.js") + '"')
-    .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"');
+    .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
+    .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"');
   html = html
     .replaceAll('href="/manifest.webmanifest"', 'href="/manifest-v5.webmanifest"')
     .replaceAll(
@@ -320,12 +326,16 @@ async function readMultipart(req) {
 
 async function build() {
   const app = Fastify({
-    logger: true,
+    // Per-request access lines are logged at "info". On the hosting account
+    // they end up in an ever-growing log file, so production defaults to
+    // warnings and errors only. Set LOG_LEVEL=info temporarily to debug.
+    logger: { level: String(process.env.LOG_LEVEL || "warn").trim().toLowerCase() },
     bodyLimit: BODY_LIMIT,
     trustProxy: trustedProxySetting()
   });
 
   if (activityDb.enabled()) await activityDb.checkSchema();
+  if (appDb.enabled()) await appDb.checkSchema();
 
   await app.register(rateLimit, {
     global: true,
@@ -382,7 +392,10 @@ async function build() {
 
   app.setErrorHandler((err, req, reply) => {
     const status = err.statusCode || 500;
-    req.log.error(err);
+    // Expected 4xx answers (not logged in, no access, invalid input) are not
+    // server faults; keep them out of the production log.
+    if (status >= 500) req.log.error(err);
+    else req.log.info({ statusCode: status, msg: err.message }, "request rejected");
     const message = status >= 500 ? "Terjadi kesalahan pada server." : (err.message || "Permintaan gagal.");
     reply.status(status).send({ error: message });
   });
@@ -413,7 +426,7 @@ async function build() {
       reply.header("Cache-Control", "private, no-store");
     }
     reply.header("X-Content-Type-Options", "nosniff");
-    reply.header("X-Frame-Options", "DENY");
+    if (!reply.getHeader("x-frame-options")) reply.header("X-Frame-Options", "DENY");
     reply.header("Referrer-Policy", "strict-origin-when-cross-origin");
     reply.header("Permissions-Policy", "geolocation=(self)");
     if (isHttps(req)) reply.header("Strict-Transport-Security", "max-age=31536000");
@@ -518,8 +531,27 @@ async function build() {
       agentCode: s.agentCode,
       nama: s.nama,
       status: s.status,
-      email: s.email
+      email: s.email,
+      canManageAgents: agents.canManageAgents(s.agentCode)
     };
+  });
+
+  app.get("/api/agents/manage", async (req) => {
+    const { agentCode } = requireSession(req);
+    return agentManage.listForManager(agentCode);
+  });
+
+  app.post("/api/agents/manage/save", {
+    config: { rateLimit: { max: 30, timeWindow: "10 minutes", groupId: "agent-manage-save" } }
+  }, async (req) => {
+    const { agentCode } = requireSession(req);
+    return agentManage.save(agentCode, req.body || {});
+  });
+
+  app.post("/api/agents/manage/audit", async (req) => {
+    const { agentCode } = requireSession(req);
+    const body = req.body || {};
+    return agentManage.audit(agentCode, body.kode);
   });
 
   app.get("/api/attendance/status", {
@@ -567,22 +599,40 @@ async function build() {
     return listings.getNarrativeText(req.params.id);
   });
 
-  app.get("/api/form-listing/property-photos/:id", async (req) => {
+  app.get("/api/form-listing/property-photos/:id", async (req, reply) => {
     credsOrThrow();
-    const photos = await formListing.resolvePropertyPhotos(req.params.id);
+    const { agentCode } = requireSession(req);
+    const id = req.params.id;
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return reply.code(400).send({ error: "bad id" });
+    const photos = await formListing.resolvePropertyPhotos(agentCode, id);
     return { photos };
   });
 
-  app.get("/api/file-download/:id", async (req, reply) => {
+  // Form Listing files are private in Drive. The page loads them here: only
+  // the submitting agent and admin/adminkantor get the bytes. Raster images
+  // and PDFs are shown inline; anything else (e.g. SVG) is always a download.
+  const INLINE_FORM_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
+  async function sendFormListingFile(req, reply, forceDownload) {
     credsOrThrow();
-    requireSession(req);
+    const { agentCode } = requireSession(req);
     const id = req.params.id;
     if (!/^[A-Za-z0-9_-]+$/.test(id)) return reply.code(400).send("bad id");
-    const { buffer, name, mimeType } = await drive.getFileBytes(id);
-    reply.header("Content-Type", mimeType || "application/octet-stream");
-    reply.header("Content-Disposition", 'attachment; filename="' + String(name || "download").replace(/["\\\r\n]/g, "") + '"');
+    const { buffer, name, mimeType } = await formListing.getAuthorizedFile(agentCode, id);
+    const type = String(mimeType || "").toLowerCase();
+    const inline = !forceDownload && String(req.query.download || "") !== "1" && INLINE_FORM_TYPES.has(type);
+    const safeName = String(name || "download").replace(/["\\\r\n]/g, "");
+    reply.header("Content-Type", inline ? type : (type === "application/pdf" ? type : "application/octet-stream"));
+    reply.header("Content-Disposition", (inline ? "inline" : "attachment") + '; filename="' + safeName + '"');
+    reply.header("Cache-Control", "private, max-age=3600");
+    // The PDF preview shows this response in an iframe on our own pages.
+    if (inline && type === "application/pdf") reply.header("X-Frame-Options", "SAMEORIGIN");
     return reply.send(buffer);
-  });
+  }
+
+  app.get("/api/form-listing/file/:id", async (req, reply) => sendFormListingFile(req, reply, false));
+
+  // Older pages and bookmarks: same checks, always a download.
+  app.get("/api/file-download/:id", async (req, reply) => sendFormListingFile(req, reply, true));
 
   app.get("/api/listing-original-download/:id", async (req, reply) => {
     credsOrThrow();
@@ -922,10 +972,28 @@ async function build() {
       req.log.error({ err }, "Daily activity reminder failed");
       reminderResult = { ok: false, error: "Daily activity reminder failed" };
     }
+    let cleanupResult;
+    try {
+      cleanupResult = await appMaintenance.handleCron(new Date(), req.log);
+    } catch (err) {
+      req.log.error({ err }, "Database cleanup failed");
+      cleanupResult = { ok: false, error: "Database cleanup failed" };
+    }
+    let driveSyncResult;
+    try {
+      driveSyncResult = await formListingDrive.handleCron(new Date(), req.log);
+    } catch (err) {
+      req.log.error({ err }, "Form Listing Drive sync failed");
+      driveSyncResult = { ok: false, error: "Form Listing Drive sync failed" };
+    }
     const importResult = force
       ? await importer.runImport(true, req.log)
       : await importer.handleCron(req.log);
-    return Object.assign({}, importResult, { activityReminder: reminderResult });
+    return Object.assign({}, importResult, {
+      activityReminder: reminderResult,
+      databaseCleanup: cleanupResult,
+      formListingDriveSync: driveSyncResult
+    });
   });
 
   app.post("/api/cron/activity-backup", {
@@ -939,11 +1007,20 @@ async function build() {
     if (!hasCredentials()) {
       return reply.status(503).send({ error: "Google Drive backup is not configured." });
     }
-    if (!activityDb.enabled()) {
-      return reply.status(409).send({ error: "Activity storage is not using MySQL." });
+    if (!activityDb.enabled() && !appDb.enabled()) {
+      return reply.status(409).send({ error: "Neither activity nor app data storage is using MySQL." });
     }
     const result = await activityBackup.createDriveBackup();
-    return { ok: true, backup: result };
+    // Rotation runs only after a successful upload and never fails the
+    // backup itself; its outcome is reported next to the backup result.
+    let rotation;
+    try {
+      rotation = await activityBackup.pruneOldBackups(result.fileId);
+    } catch (err) {
+      req.log.error({ err }, "backup rotation failed");
+      rotation = { error: err && err.message ? err.message : String(err) };
+    }
+    return { ok: true, backup: result, rotation };
   });
 
   return app;

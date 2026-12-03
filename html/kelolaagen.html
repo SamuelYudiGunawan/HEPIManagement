@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Kelola Agen</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <style>
+    .agentToolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .agentToolbar input[type="search"] { flex: 1; min-width: 180px; }
+    .agentToolbar .toggleLabel { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+    .agentToolbar .toggleLabel input, .agentForm .checkLine input { width: auto; min-width: 0; flex: none; }
+    .agentTable td { vertical-align: top; }
+    .agentTable td.agentEmails { text-align: left; word-break: break-all; }
+    .agentInactive td { color: #9e9e9e; }
+    .agentActions { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .agentActions button { width: auto; padding: 6px 12px; font-size: 14px; font-weight: 700; border-radius: 10px; }
+    .agentModalActions button { width: auto; padding: 10px 18px; font-size: 16px; border-radius: 12px; }
+    .agentModalBox { max-width: 560px; margin: 8vh auto; text-align: left; max-height: 84vh; overflow-y: auto; }
+    .agentForm { display: flex; flex-direction: column; gap: 12px; }
+    .agentForm label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+    .agentForm textarea { min-height: 70px; }
+    .agentForm .checkLine { flex-direction: row; align-items: center; gap: 8px; }
+    .agentWarn { background: #fff8e1; border: 1px solid #ffe082; color: #6d4c00; border-radius: 10px; padding: 10px; font-weight: 500; }
+    .agentModalActions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+    .dbMeter { height: 14px; background: #eceff1; border-radius: 7px; overflow: hidden; margin: 8px 0; }
+    .dbMeterFill { height: 100%; background: #1565c0; }
+    .dbMeterFill.warn { background: #ef6c00; }
+    .auditItem { border-bottom: 1px solid #eee; padding: 8px 0; }
+    .auditItem:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div id="agentModal" class="sold-modal">
+    <div class="sold-box agentModalBox">
+      <h2 id="agentModalTitle">Agen</h2>
+      <div class="agentForm">
+        <label>Kode Agen
+          <input id="fKode" type="text" autocomplete="off" maxlength="32" placeholder="contoh: HPABC">
+          <span class="smallHint" id="fKodeHint">Kode tidak bisa diubah setelah disimpan.</span>
+        </label>
+        <label>Nama
+          <input id="fNama" type="text" autocomplete="off" maxlength="160" oninput="updateNameWarning()">
+        </label>
+        <div id="nameWarning" class="agentWarn" style="display:none;">
+          Nama agen dipakai untuk mencocokkan pemilik listing di Data Properti. Setelah nama diganti,
+          listing yang masih tertulis atas nama lama akan <b>tersembunyi dari pencarian</b> sampai kolom
+          agen di Data Properti ikut diperbarui.
+        </div>
+        <label>Status
+          <select id="fStatus"></select>
+        </label>
+        <label>No. HP
+          <input id="fHp" type="tel" autocomplete="off" maxlength="24" placeholder="08xxxxxxxxxx">
+        </label>
+        <label>Email login Google (satu per baris, maksimal 5)
+          <textarea id="fEmails" autocomplete="off"></textarea>
+        </label>
+        <label class="checkLine"><input id="fActive" type="checkbox"> Aktif (boleh login)</label>
+      </div>
+      <div id="agentFormStatus" class="smallHint"></div>
+      <div class="agentModalActions">
+        <button type="button" class="btnSecondary" onclick="closeAgentModal()">Batal</button>
+        <button type="button" id="btnSaveAgent" onclick="saveAgent()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="auditModal" class="sold-modal">
+    <div class="sold-box agentModalBox">
+      <h2 id="auditTitle">Riwayat Perubahan</h2>
+      <div id="auditList" class="smallHint">Memuat...</div>
+      <div class="agentModalActions">
+        <button type="button" class="btnSecondary" onclick="closeAudit()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+    </nav>
+    <button class="headerLogout" onclick="doLogout()">Logout</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="deniedBox" class="filterBox" style="display:none;">
+      <div class="emptyState" id="deniedText">Halaman ini khusus pengelola agen.</div>
+    </div>
+
+    <div id="dbBox" class="filterBox" style="display:none;">
+      <div class="filterTitle">Database</div>
+      <div id="dbSummary" class="smallHint"></div>
+    </div>
+
+    <div id="agentBox" class="filterBox" style="display:none;">
+      <div class="filterTitle">Kelola Agen</div>
+      <div class="agentToolbar">
+        <input id="agentSearch" type="search" placeholder="Cari kode, nama, atau email" oninput="renderAgents()">
+        <label class="smallHint toggleLabel"><input id="showInactive" type="checkbox" onchange="renderAgents()"> Tampilkan nonaktif</label>
+        <button type="button" onclick="openAgentModal('')">+ Tambah Agen</button>
+      </div>
+      <div id="agentArea" class="scoreTableWrap"><div class="emptyState">Memuat...</div></div>
+    </div>
+  </div>
+
+<script>
+  let AGENTS = [];
+  let STATUSES = [];
+  let editing = null;
+
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+  function showMessage(msg) {
+    $("messageText").style.whiteSpace = "pre-line";
+    $("messageText").textContent = msg;
+    $("messageModal").style.display = "block";
+  }
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function doLogout() { hepiAuth.logout(); }
+
+  function showDenied(msg) {
+    $("agentBox").style.display = "none";
+    $("dbBox").style.display = "none";
+    if (msg) $("deniedText").textContent = msg;
+    $("deniedBox").style.display = "block";
+  }
+
+  function formatMb(bytes) {
+    return (Number(bytes || 0) / 1048576).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " MB";
+  }
+
+  function renderDatabase(info) {
+    if (!info) {
+      $("dbBox").style.display = "none";
+      return;
+    }
+    const pct = Math.min(100, (info.totalBytes / info.alertBytes) * 100);
+    const rows = (info.tables || []).map(function(t) {
+      return '<tr><td>' + escapeHtml(t.name) + '</td><td>' + Number(t.rows || 0).toLocaleString("id-ID")
+        + '</td><td>' + formatMb(t.bytes) + '</td></tr>';
+    }).join("");
+    $("dbSummary").innerHTML = 'Terpakai <b>' + formatMb(info.totalBytes) + '</b> dari batas peringatan '
+      + formatMb(info.alertBytes) + ' (batas hosting ±3 GB per database).'
+      + '<div class="dbMeter"><div class="dbMeterFill' + (pct >= 100 ? ' warn' : '') + '" style="width:' + pct.toFixed(1) + '%"></div></div>'
+      + '<div class="scoreTableWrap"><table class="scoreTable"><thead><tr><th>Tabel</th><th>Baris (perkiraan)</th><th>Ukuran</th></tr></thead><tbody>'
+      + rows + '</tbody></table></div>';
+    $("dbBox").style.display = "block";
+  }
+
+  function matchesSearch(a, q) {
+    if (!q) return true;
+    return [a.kode, a.nama, a.status, a.hp].concat(a.emails || []).some(function(v) {
+      return safeStr(v).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function renderAgents() {
+    const q = safeStr($("agentSearch").value).toLowerCase().trim();
+    const showInactive = $("showInactive").checked;
+    const list = AGENTS.filter(function(a) { return (showInactive || a.active) && matchesSearch(a, q); });
+    if (!list.length) {
+      $("agentArea").innerHTML = '<div class="emptyState">Tidak ada agen yang cocok.</div>';
+      return;
+    }
+    $("agentArea").innerHTML = '<table class="scoreTable agentTable"><thead><tr>'
+      + '<th>Kode</th><th>Nama</th><th>Status</th><th>HP</th><th>Email</th><th>Aktif</th><th>Aksi</th>'
+      + '</tr></thead><tbody>' + list.map(function(a) {
+        return '<tr class="' + (a.active ? '' : 'agentInactive') + '">'
+          + '<td><b>' + escapeHtml(a.kode) + '</b></td>'
+          + '<td>' + escapeHtml(a.nama) + '</td>'
+          + '<td>' + escapeHtml(a.status || "-") + '</td>'
+          + '<td>' + escapeHtml(a.hp || "-") + '</td>'
+          + '<td class="agentEmails">' + (a.emails || []).map(escapeHtml).join("<br>") + '</td>'
+          + '<td>' + (a.active ? "Ya" : "Tidak") + '</td>'
+          + '<td><div class="agentActions">'
+          + '<button type="button" class="btnSecondary" onclick="openAgentModal(\'' + escapeHtml(a.kode) + '\')">Edit</button>'
+          + '<button type="button" class="btnSecondary" onclick="openAudit(\'' + escapeHtml(a.kode) + '\')">Riwayat</button>'
+          + '</div></td></tr>';
+      }).join("") + '</tbody></table>';
+  }
+
+  function loadAgents() {
+    $("agentArea").innerHTML = '<div class="emptyState">Memuat...</div>';
+    hepiApi("/api/agents/manage")
+      .then(function(res) {
+        AGENTS = (res && res.agents) || [];
+        STATUSES = (res && res.statuses) || ["agen", "admin", "adminkantor"];
+        $("agentBox").style.display = "block";
+        renderDatabase(res && res.database);
+        renderAgents();
+      })
+      .catch(function(err) {
+        const msg = err && err.message ? err.message : String(err);
+        if (/hanya|mysql|akses/i.test(msg)) showDenied(msg);
+        else $("agentArea").innerHTML = '<div class="emptyState">' + escapeHtml(msg) + '</div>';
+        $("agentBox").style.display = /hanya|mysql|akses/i.test(msg) ? "none" : "block";
+      });
+  }
+
+  function statusOptions(selected) {
+    const values = STATUSES.slice();
+    if (selected && values.indexOf(selected) < 0) values.push(selected);
+    return '<option value="">(kosong)</option>' + values.map(function(s) {
+      return '<option value="' + escapeHtml(s) + '"' + (s === selected ? " selected" : "") + '>' + escapeHtml(s) + '</option>';
+    }).join("");
+  }
+
+  function openAgentModal(kode) {
+    editing = kode ? AGENTS.find(function(a) { return a.kode === kode; }) || null : null;
+    const a = editing || { kode: "", nama: "", status: "agen", hp: "", emails: [], active: true };
+    $("agentModalTitle").textContent = editing ? "Edit Agen " + a.kode : "Tambah Agen";
+    $("fKode").value = a.kode;
+    $("fKode").disabled = !!editing;
+    $("fKodeHint").style.display = editing ? "none" : "block";
+    $("fNama").value = a.nama;
+    $("fStatus").innerHTML = statusOptions(a.status);
+    $("fHp").value = a.hp;
+    $("fEmails").value = (a.emails || []).join("\n");
+    $("fActive").checked = !!a.active;
+    $("fActive").disabled = !!editing && a.kode === hepiAuth.getAgentCode();
+    $("agentFormStatus").textContent = "";
+    updateNameWarning();
+    $("agentModal").style.display = "block";
+  }
+
+  function closeAgentModal() { $("agentModal").style.display = "none"; editing = null; }
+
+  function nameChanged() {
+    return !!editing && safeStr($("fNama").value).replace(/\s+/g, " ").trim() !== safeStr(editing.nama).trim();
+  }
+
+  function updateNameWarning() {
+    $("nameWarning").style.display = nameChanged() ? "block" : "none";
+  }
+
+  function saveAgent() {
+    if (nameChanged() && !confirm("Nama agen akan diganti. Listing atas nama lama bisa tersembunyi dari pencarian. Lanjutkan?")) return;
+    const payload = {
+      isNew: !editing,
+      kode: safeStr($("fKode").value).toUpperCase().trim(),
+      nama: $("fNama").value,
+      status: $("fStatus").value,
+      hp: $("fHp").value,
+      emails: safeStr($("fEmails").value).split(/[\n,;]+/).map(function(e) { return e.trim(); }).filter(Boolean),
+      active: $("fActive").checked
+    };
+    const btn = $("btnSaveAgent");
+    btn.disabled = true;
+    $("agentFormStatus").textContent = "Menyimpan...";
+    hepiApi("/api/agents/manage/save", { body: payload })
+      .then(function(res) {
+        btn.disabled = false;
+        closeAgentModal();
+        let msg = res && res.created ? "Agen ditambahkan." : (res && res.changed ? "Perubahan disimpan." : "Tidak ada perubahan.");
+        if (res && res.driveWarnings && res.driveWarnings.length) {
+          msg += "\n\nCatatan akses Drive Form Listing:\n- " + res.driveWarnings.join("\n- ");
+        }
+        showMessage(msg);
+        loadAgents();
+      })
+      .catch(function(err) {
+        btn.disabled = false;
+        $("agentFormStatus").textContent = err && err.message ? err.message : String(err);
+      });
+  }
+
+  const FIELD_LABELS = { nama: "Nama", status: "Status", hp: "HP", active: "Aktif", emails: "Email" };
+
+  function openAudit(kode) {
+    $("auditTitle").textContent = "Riwayat " + kode;
+    $("auditList").innerHTML = "Memuat...";
+    $("auditModal").style.display = "block";
+    hepiApi("/api/agents/manage/audit", { body: { kode: kode } })
+      .then(function(res) {
+        const entries = (res && res.entries) || [];
+        if (!entries.length) {
+          $("auditList").innerHTML = "Belum ada perubahan tercatat.";
+          return;
+        }
+        $("auditList").innerHTML = entries.map(function(e) {
+          const when = new Date(e.changedAt).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+          const changes = Object.keys(e.changes || {}).map(function(key) {
+            const c = e.changes[key] || {};
+            return escapeHtml(FIELD_LABELS[key] || key) + ': ' + escapeHtml(c.from || "-") + ' → ' + escapeHtml(c.to || "-");
+          }).join("<br>");
+          return '<div class="auditItem"><b>' + escapeHtml(when) + '</b> — ' + escapeHtml(e.action === "create" ? "dibuat" : "diubah")
+            + ' oleh ' + escapeHtml(e.actorCode) + '<br>' + changes + '</div>';
+        }).join("");
+      })
+      .catch(function(err) {
+        $("auditList").textContent = err && err.message ? err.message : String(err);
+      });
+  }
+
+  function closeAudit() { $("auditModal").style.display = "none"; }
+
+  function applyAccess() {
+    if (!hepiAuth.isLoggedIn()) return;
+    const session = hepiAuth.getSession();
+    if (!session.canManageAgents) {
+      showDenied("Halaman ini khusus pengelola agen.");
+      return;
+    }
+    loadAgents();
+    if (typeof initPushNotifications === "function") initPushNotifications();
+  }
+
+  hepiAuth.onReady(applyAccess);
+</script>
+</body>
+</html>
