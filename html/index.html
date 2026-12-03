@@ -3339,7 +3339,9 @@
       loadData(!!restoredFilterState);
 
       hepiAuth.onReady(function() {
-        if (hepiAuth.isListingEditor()) {
+        // hepi-auth.js rebuilds the nav (with Monitor Import for editors), so
+        // the old link may be gone; a missing link must not stop the rest.
+        if (hepiAuth.isListingEditor() && $("importMonitorNav")) {
           $("importMonitorNav").style.display = "inline-flex";
         }
         if (!hepiAuth.isLoggedIn()) {
