@@ -263,11 +263,13 @@
     $("submitStatus").className = "smallHint";
     $("submitStatus").textContent = "";
 
-    hepiApi("/api/closings", { body: { items: items } })
+    if (!pendingClosingRequestId) pendingClosingRequestId = hepiRequestId();
+    hepiApi("/api/closings", { body: { items: items, requestId: pendingClosingRequestId } })
       .then(function(res) {
         btn.innerHTML = original;
         btn.disabled = false;
         if (res && res.ok) {
+          pendingClosingRequestId = "";
           const names = (res.saved || []).map(function(s) {
             return (s.nama || s.kode) + " " + (s.tanggal || "") + " (+" + s.jumlah + ")";
           }).join(", ");
@@ -289,6 +291,10 @@
         if (/login|salah|ngawur/i.test(msg)) openLogin();
       });
   }
+
+  // Kept until the save succeeds; a retry after a timeout reuses it, so the
+  // server does not count the same closing twice.
+  let pendingClosingRequestId = "";
 
   hepiAuth.onReady(applyAccess);
 </script>

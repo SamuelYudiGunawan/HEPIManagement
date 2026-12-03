@@ -125,7 +125,7 @@
       + '<td>' + (r.fotoBaruId ? '<button type="button" class="queueIconBtn" title="Lihat foto" onclick="openPreview(\'' + escapeHtml(r.fotoBaruId) + '\')">📷</button>' : '—') + '</td>'
       + '<td>' + (r.catatan ? escapeHtml(r.catatan) : '—') + '</td>'
       + '<td>' + statusPillHtml(r.status) + '</td>'
-      + '<td>' + (r.feedback ? escapeHtml(r.feedback) : '—') + '</td>'
+      + '<td>' + (r.feedback ? (r.status === "pending" ? '<span class="smallHint">Sebelumnya:</span> ' : '') + escapeHtml(r.feedback) : '—') + '</td>'
       + '<td>'
       + (canReviseAgain ? '<a class="queueTextBtn" href="/?revisi=' + encodeURIComponent(r.fileId || "") + '&revisionId=' + encodeURIComponent(r.revisionId || "") + '" target="_top">✏️ Revisi Lagi</a>' : '')
       + (canCancel ? '<button type="button" class="queueTextBtn" onclick="cancelMyRevision(\'' + escapeHtml(r.revisionId) + '\', this)">Batalkan</button>' : '')

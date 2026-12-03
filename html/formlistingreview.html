@@ -59,7 +59,7 @@
       <textarea id="feedbackText" placeholder="Tulis feedback kalau belum lolos..."></textarea>
       <div class="sold-buttons" style="margin-top:14px;">
         <button type="button" class="btnSecondary" onclick="closeFeedbackModal()">Batal</button>
-        <button type="button" onclick="submitFeedbackModal()">Kirim</button>
+        <button type="button" id="btnSendFeedback" onclick="submitFeedbackModal()">Kirim</button>
       </div>
     </div>
   </div>
@@ -145,14 +145,36 @@
     feedbackTargetId = null;
   }
 
+  // The dialog closes only once the feedback is saved, so a failed send
+  // does not lose what was typed.
   function submitFeedbackModal() {
     const text = safeStr($("feedbackText").value).trim();
     if (!text) {
       alert("Isi feedback dulu sebelum dikirim.");
       return;
     }
-    sendFeedback(feedbackTargetId, text);
-    closeFeedbackModal();
+    const btn = $("btnSendFeedback");
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = "Mengirim...";
+    hepiApi("/api/form-listing/feedback", { body: { fileId: feedbackTargetId, feedback: text } })
+      .then(function() {
+        btn.disabled = false;
+        btn.innerHTML = original;
+        closeFeedbackModal();
+        loadQueue();
+      })
+      .catch(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = original;
+        alert(err && err.message ? err.message : String(err));
+      });
+  }
+
+  function showFeedback(fileId) {
+    const row = queueRows.find(function(r) { return r.fileId === fileId; });
+    if (!row) return;
+    previewShowHtml('<div class="narasiPreviewText"><b>Feedback:</b>\n' + escapeHtml(row.feedback || "") + '</div>');
   }
 
   function formIconHtml(r) {
@@ -174,6 +196,13 @@
   }
 
   function feedbackIconHtml(r) {
+    // A finished submission cannot get new feedback; old feedback can
+    // still be read.
+    if (r.status === "selesai") {
+      return r.feedback
+        ? '<button type="button" class="queueIconBtn" title="Lihat feedback" onclick="showFeedback(\'' + escapeHtml(r.fileId) + '\')">📝</button>'
+        : "—";
+    }
     return '<button type="button" class="queueIconBtn" title="' + (r.feedback ? "Lihat/ubah feedback" : "Tulis feedback") + '" '
       + 'onclick="openFeedbackModal(\'' + escapeHtml(r.fileId) + '\')">' + (r.feedback ? "📝" : "💬") + '</button>';
   }
@@ -183,28 +212,40 @@
     return '<button type="button" class="queueIconBtn" title="Tandai selesai" onclick="markDone(\'' + escapeHtml(r.fileId) + '\')">✅</button>';
   }
 
+  // Opens Input Listing with this submission's agent and narrative filled
+  // in; after saving there, the submission can be marked Selesai.
+  function inputIconHtml(r) {
+    if (r.status === "selesai") return "—";
+    return '<a class="queueIconBtn" title="Input Listing dari form ini" href="/inputlisting?fromForm=' + encodeURIComponent(r.fileId) + '" target="_top">➕</a>';
+  }
+
   function folderIconHtml(r) {
     if (!r.folderLink) return "";
     return '<a class="queueIconBtn" title="Lihat folder di Drive" href="' + escapeHtml(r.folderLink) + '" target="_blank">📁</a>';
   }
 
   function rowHtml(r) {
+    // Feedback is kept when the agent sends the form again.
+    const isResent = r.status === "pending" && !!safeStr(r.feedback).trim();
     return '<tr>'
       + '<td><b>' + escapeHtml(r.kodeAgen) + '</b></td>'
-      + '<td>' + (r.judul ? escapeHtml(r.judul) : "—") + '</td>'
+      + '<td>' + (r.judul ? escapeHtml(r.judul) : "—")
+      + (isResent ? '<div class="smallHint" style="color:#8a4b00; font-weight:700;" title="Agen sudah memperbaiki setelah feedback">🔁 Dikirim ulang</div>' : '')
+      + '</td>'
       + '<td>' + escapeHtml(r.tanggal) + '</td>'
       + '<td>' + (r.narasi ? '<button type="button" class="queueIconBtn" title="Lihat narasi" onclick="previewNarasi(\'' + escapeHtml(r.fileId) + '\')">📃</button>' : "—") + '</td>'
       + '<td>' + formIconHtml(r) + '</td>'
       + '<td>' + propertyIconHtml(r) + '</td>'
       + '<td>' + feedbackIconHtml(r) + '</td>'
       + '<td>' + doneIconHtml(r) + '</td>'
+      + '<td>' + inputIconHtml(r) + '</td>'
       + '<td>' + folderIconHtml(r) + '</td>'
       + '</tr>';
   }
 
   function tableHtml(rows) {
     return '<table class="scoreTable queueTable"><thead><tr>'
-      + '<th>Kode Agen</th><th>Judul</th><th>Tanggal</th><th>Narasi</th><th>Form</th><th>Foto</th><th>Feedback</th><th>Selesai</th><th>Folder</th>'
+      + '<th>Kode Agen</th><th>Judul</th><th>Tanggal</th><th>Narasi</th><th>Form</th><th>Foto</th><th>Feedback</th><th>Selesai</th><th>Input</th><th>Folder</th>'
       + '</tr></thead><tbody>' + rows.map(rowHtml).join("") + '</tbody></table>';
   }
 
@@ -247,7 +288,7 @@
 
   function loadQueue() {
     showQueue();
-    $("queueArea").innerHTML = '<div class="emptyState">Memuat...</div>';
+    if (!queueRows.length) $("queueArea").innerHTML = '<div class="emptyState">Memuat...</div>';
     hepiApi("/api/form-listing/queue", { body: {} })
       .then(function(res) {
         queueRows = (res && res.rows) || [];
@@ -258,14 +299,6 @@
         $("queueArea").innerHTML = '<div class="emptyState">' + escapeHtml(msg) + '</div>';
         if (/admin|akses/i.test(msg)) showDenied();
         if (/login|salah|ngawur/i.test(msg)) openLogin();
-      });
-  }
-
-  function sendFeedback(fileId, feedbackText) {
-    hepiApi("/api/form-listing/feedback", { body: { fileId: fileId, feedback: feedbackText } })
-      .then(function() { loadQueue(); })
-      .catch(function(err) {
-        alert(err && err.message ? err.message : String(err));
       });
   }
 

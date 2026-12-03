@@ -32,6 +32,9 @@
     .revisiActions .btnDanger { flex: 0 0 112px; }
     .queueStatusSection { margin-top: 12px; }
     .queueStatusSectionTitle { margin: 16px 0 10px; font-weight: 800; font-size: 16px; color: #0d47a1; }
+    .revisiDraftWarn { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #fff4e5; color: #8a4b00; font-size: 13px; }
+    .revisiDraftNote { margin-top: 6px; font-size: 12px; color: #555; }
+    .revisiResent { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; color: #8a4b00; }
   </style>
 </head>
 <body>
@@ -97,6 +100,75 @@
   let queueRows = [];
   let doneVisible = false;
   let feedbackTargetId = null;
+
+  // Narrative edits are kept per request (in memory and in this browser),
+  // so reloading the list after another action, or the page itself, does
+  // not throw away what the reviewer typed.
+  const DRAFT_PREFIX = "hepi-revisi-draft:";
+  const narasiDrafts = {};
+  function readDraft(revisionId) {
+    if (Object.prototype.hasOwnProperty.call(narasiDrafts, revisionId)) return narasiDrafts[revisionId];
+    try {
+      const saved = localStorage.getItem(DRAFT_PREFIX + revisionId);
+      if (saved != null) narasiDrafts[revisionId] = saved;
+      return saved;
+    } catch (e) { return null; }
+  }
+  function writeDraft(revisionId, text) {
+    narasiDrafts[revisionId] = text;
+    try { localStorage.setItem(DRAFT_PREFIX + revisionId, text); } catch (e) {}
+  }
+  function clearDraft(revisionId) {
+    delete narasiDrafts[revisionId];
+    try { localStorage.removeItem(DRAFT_PREFIX + revisionId); } catch (e) {}
+  }
+  // Drafts of requests that are no longer open are dropped.
+  function pruneDrafts(openIds) {
+    const open = {};
+    openIds.forEach(function(id) { open[id] = true; });
+    Object.keys(narasiDrafts).forEach(function(id) { if (!open[id]) clearDraft(id); });
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf(DRAFT_PREFIX) === 0 && !open[key.slice(DRAFT_PREFIX.length)]) localStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
+  // Where a requested value should appear in the narrative (same rules as
+  // the server): the "di <area>" opening, the harga block, or the line
+  // starting with the field's label.
+  function escapeRe(v) { return safeStr(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function squash(v) { return safeStr(v).toLowerCase().replace(/\s+/g, " ").trim(); }
+  function furnishedIn(text) {
+    if (/\b(?:non|un|tidak|tdk|tanpa|belum|blm|bukan|no|not)[\s\-_]*furni(?:sh|s)(?:ed)?\b/i.test(text)) return "Tidak";
+    if (/^[ \t\-*]*furni(?:sh|s)(?:ed)?[ \t]*[:=][ \t]*(?:tidak|tdk|no|non|none|kosong|belum)\b/im.test(text)) return "Tidak";
+    if (/\bsemi[\s\-_]*furni(?:sh|s)(?:ed)?\b/i.test(text)) return "Semi";
+    if (/\b(?:fully?[\s\-_]*)?furni(?:sh|s)(?:ed)?\b/i.test(text)) return "Ya";
+    return "Tidak";
+  }
+  function fieldTextIn(text, p) {
+    if (p.field === "area") {
+      const m = text.match(/^(?:Dijual|Disewakan|Disewa)\b.*?\s+di\s+(.+)$/im);
+      return m ? m[1] : "";
+    }
+    if (p.field === "harga") {
+      const m = text.match(/^harga\b.*$/im);
+      return m ? text.slice(m.index).split("\n").slice(0, 4).join(" ") : "";
+    }
+    const m = text.match(new RegExp("^[ \\t\\-\u2022*]*" + escapeRe(p.label || p.field) + "\\b.*$", "im"));
+    return m ? m[0] : "";
+  }
+  function missingInNarasi(text, perubahan) {
+    return (perubahan || []).filter(function(p) {
+      if (!safeStr(p.nilaiBaru).trim()) return false;
+      if (p.field === "furnished") return furnishedIn(text) !== p.nilaiBaru;
+      return squash(fieldTextIn(text, p)).indexOf(squash(p.nilaiBaru)) === -1;
+    });
+  }
+  function missingText(list) {
+    return list.map(function(p) { return (p.label || p.field) + " (" + p.nilaiBaru + ")"; }).join(", ");
+  }
 
   function $(id) { return document.getElementById(id); }
   function safeStr(v) { return String(v == null ? "" : v); }
@@ -183,6 +255,8 @@
   function cardHtml(r) {
     const isDone = r.status === "selesai";
     const isResolved = isDone || r.status === "dibatalkan";
+    // Feedback is kept when the agent sends the request again.
+    const isResent = r.status === "pending" && !!safeStr(r.feedback).trim();
     const fieldsHtml = (r.perubahan || []).map(fieldRowHtml).join('')
       || '<div class="smallHint">Tidak ada perubahan field terstruktur — lihat catatan.</div>';
     return '<div class="revisiCard" data-revision-id="' + escapeHtml(r.revisionId) + '">'
@@ -192,14 +266,18 @@
       + '<button type="button" class="queueIconBtn" title="Lihat narasi (.txt) saat ini" onclick="previewCurrentNarasi(\'' + escapeHtml(r.fileId) + '\')">📃</button>'
       + (r.folderLink ? '<a class="queueIconBtn" title="Lihat folder di Drive" href="' + escapeHtml(r.folderLink) + '" target="_blank">📁</a>' : '')
       + '<span class="smallHint" style="display:inline-block; margin-left:8px; white-space:nowrap;">• ' + escapeHtml((r.dateCreated || '').slice(0, 10)) + '</span></div>'
-      + statusPillHtml(r.status)
+      + '<span>' + statusPillHtml(r.status)
+      + (isResent ? '<span class="revisiResent" title="Agen sudah memperbaiki setelah feedback">🔁 Dikirim ulang</span>' : '')
+      + '</span>'
       + '</div>'
       + '<div class="revisiFields">' + fieldsHtml + '</div>'
       + (isResolved ? '' :
         '<div class="revisiNarasiEdit">'
         + '<div class="specLabel">Narasi update</div>'
         + '<textarea class="revisiNarasiInput" placeholder="Memuat narasi saat ini..." disabled></textarea>'
-        + '<div class="smallHint">Edit narasi lengkap di sini. Field yang diminta agen tetap ditampilkan di atas sebagai panduan.</div>'
+        + '<div class="revisiDraftWarn" style="display:none;"></div>'
+        + '<div class="revisiDraftNote" style="display:none;"></div>'
+        + '<div class="smallHint">Perubahan yang diminta agen sudah dimasukkan ke narasi ini. Periksa lagi sebelum disimpan: data listing mengikuti narasi yang disimpan.</div>'
         + '</div>')
       + '<div class="revisiPhotoRow">'
       + (r.fotoBaruId
@@ -208,7 +286,7 @@
       + (isResolved ? '' : '<label class="smallHint">Upload foto baru (opsional): <input type="file" class="revisiFotoInput" accept="image/*"></label>')
       + '</div>'
       + (r.catatan ? '<div class="revisiCatatan"><b>Catatan:</b> ' + escapeHtml(r.catatan) + '</div>' : '')
-      + (r.feedback ? '<div class="revisiCatatan"><b>Feedback:</b> ' + escapeHtml(r.feedback) + '</div>' : '')
+      + (r.feedback ? '<div class="revisiCatatan"><b>' + (isResent ? 'Feedback sebelumnya' : 'Feedback') + ':</b> ' + escapeHtml(r.feedback) + '</div>' : '')
       + '<div class="revisiActions">'
       + (isResolved ? '' :
           '<button type="button" onclick="applyRevision(\'' + escapeHtml(r.revisionId) + '\', this)">💾 Simpan Revisi</button>'
@@ -243,9 +321,28 @@
         + (doneVisible ? "▾ Sembunyikan" : "▸ Tampilkan") + ' Riwayat Selesai (' + done.length + ')</button>';
       if (doneVisible) html += '<div style="margin-top:10px;">' + done.map(cardHtml).join('') + '</div>';
     }
+    // A photo already picked in a card stays picked after the list is
+    // drawn again (a file input cannot be filled from script).
+    const pickedPhotos = {};
+    Array.prototype.slice.call(document.querySelectorAll("#queueArea .revisiFotoInput")).forEach(function(input) {
+      const card = input.closest(".revisiCard");
+      if (card && input.files && input.files.length) pickedPhotos[card.getAttribute("data-revision-id")] = input;
+    });
     $("queueArea").innerHTML = html;
+    Object.keys(pickedPhotos).forEach(function(id) {
+      const card = cardFor(id);
+      const fresh = card && card.querySelector(".revisiFotoInput");
+      if (fresh) fresh.replaceWith(pickedPhotos[id]);
+    });
+    pruneDrafts(waiting.concat(waitingRevision).map(function(r) { return r.revisionId; }));
     loadNarasiEditors();
     preloadWaitingPhotos(waiting.concat(waitingRevision));
+  }
+
+  function cardFor(revisionId) {
+    return Array.prototype.slice.call(document.querySelectorAll(".revisiCard")).find(function(c) {
+      return c.getAttribute("data-revision-id") === revisionId;
+    }) || null;
   }
 
   // The photos of requests still waiting (Menunggu, Menunggu Revisi) load in
@@ -270,7 +367,9 @@
 
   function loadQueue() {
     showQueue();
-    $("queueArea").innerHTML = '<div class="emptyState">Memuat...</div>';
+    // On a reload after an action the current list stays until the new one
+    // arrives, so nothing jumps while the reviewer is typing elsewhere.
+    if (!queueRows.length) $("queueArea").innerHTML = '<div class="emptyState">Memuat...</div>';
     hepiApi("/api/revision/queue", { body: {} })
       .then(function(res) {
         // Admin review order is intentional: active requests are FIFO, while
@@ -286,43 +385,90 @@
       });
   }
 
+  function showDraftWarning(card, list) {
+    const box = card.querySelector(".revisiDraftWarn");
+    if (!box) return;
+    if (!list.length) { box.style.display = "none"; box.textContent = ""; return; }
+    box.textContent = "⚠️ Belum ada di narasi: " + missingText(list) + ". Tulis manual di narasi, kalau tidak nilai ini tidak tersimpan.";
+    box.style.display = "block";
+  }
+
+  function showDraftNote(card, revisionId, text) {
+    const note = card.querySelector(".revisiDraftNote");
+    if (!note) return;
+    if (!text) { note.style.display = "none"; note.innerHTML = ""; return; }
+    note.innerHTML = escapeHtml(text)
+      + ' <button type="button" class="queueTextBtn" onclick="resetNarasiDraft(\'' + escapeHtml(revisionId) + '\')">↺ Ulang dari narasi</button>';
+    note.style.display = "block";
+  }
+
+  function fillNarasiEditor(textarea, revisionId) {
+    const card = textarea.closest(".revisiCard");
+    const row = queueRows.find(function(r) { return r.revisionId === revisionId; });
+    if (!card || !row || !row.fileId) return;
+    if (!textarea.dataset.watching) {
+      textarea.dataset.watching = "1";
+      textarea.addEventListener("input", function() {
+        writeDraft(revisionId, textarea.value);
+        showDraftWarning(card, missingInNarasi(textarea.value, row.perubahan));
+      });
+    }
+
+    const draft = readDraft(revisionId);
+    if (draft != null && draft.trim()) {
+      textarea.value = draft;
+      textarea.disabled = false;
+      textarea.dataset.loaded = "1";
+      showDraftNote(card, revisionId, "Draf yang belum disimpan dipulihkan.");
+      showDraftWarning(card, missingInNarasi(draft, row.perubahan));
+      return;
+    }
+
+    textarea.dataset.loading = "1";
+    hepiApi("/api/revision/draft/" + encodeURIComponent(revisionId))
+      .then(function(res) {
+        textarea.dataset.loading = "0";
+        if (!res || !res.success) {
+          textarea.placeholder = "Gagal memuat narasi: " + ((res && res.error) || "Unknown error");
+          return;
+        }
+        textarea.dataset.loaded = "1";
+        textarea.value = res.narasi || "";
+        textarea.disabled = false;
+        showDraftNote(card, revisionId, res.source === "agen" ? "Narasi ini dikirim agen bersama permintaan revisi." : "");
+        showDraftWarning(card, res.missing || []);
+      })
+      .catch(function(err) {
+        textarea.dataset.loading = "0";
+        textarea.placeholder = "Gagal memuat narasi: " + (err && err.message ? err.message : String(err));
+      });
+  }
+
   function loadNarasiEditors() {
     Array.prototype.slice.call(document.querySelectorAll(".revisiNarasiInput")).forEach(function(textarea) {
       const card = textarea.closest(".revisiCard");
       if (!card || textarea.dataset.loading === "1" || textarea.dataset.loaded === "1") return;
-      const revisionId = card.getAttribute("data-revision-id");
-      const row = queueRows.find(function(r) { return r.revisionId === revisionId; });
-      if (!row || !row.fileId) return;
-
-      if (row.narasi) {
-        textarea.value = row.narasi;
-        textarea.disabled = false;
-        textarea.dataset.loaded = "1";
-        return;
-      }
-
-      textarea.dataset.loading = "1";
-      hepiApi("/api/narrative/" + encodeURIComponent(row.fileId))
-        .then(function(res) {
-          textarea.dataset.loading = "0";
-          textarea.dataset.loaded = "1";
-          if (!res || !res.success) {
-            textarea.placeholder = "Gagal memuat narasi: " + ((res && res.error) || "Unknown error");
-            return;
-          }
-          textarea.value = res.content || "";
-          textarea.disabled = false;
-        })
-        .catch(function(err) {
-          textarea.dataset.loading = "0";
-          textarea.placeholder = "Gagal memuat narasi: " + (err && err.message ? err.message : String(err));
-        });
+      fillNarasiEditor(textarea, card.getAttribute("data-revision-id"));
     });
   }
 
+  function resetNarasiDraft(revisionId) {
+    if (!confirm("Buang perubahan di narasi ini dan muat ulang dari narasi listing?")) return;
+    clearDraft(revisionId);
+    const card = cardFor(revisionId);
+    const textarea = card && card.querySelector(".revisiNarasiInput");
+    if (!textarea) return;
+    textarea.value = "";
+    textarea.disabled = true;
+    textarea.dataset.loaded = "0";
+    showDraftNote(card, revisionId, "");
+    fillNarasiEditor(textarea, revisionId);
+  }
+
   function applyRevision(revisionId, btnEl) {
-    const card = document.querySelector('.revisiCard[data-revision-id="' + revisionId.replace(/"/g, '') + '"]');
+    const card = cardFor(revisionId);
     if (!card) return;
+    const row = queueRows.find(function(r) { return r.revisionId === revisionId; });
 
     const perubahan = Array.prototype.slice.call(card.querySelectorAll('.revisiFieldRow')).map(function(row) {
       return {
@@ -345,7 +491,12 @@
     const fotoInput = card.querySelector('.revisiFotoInput');
     const fotoFile = fotoInput && fotoInput.files && fotoInput.files[0];
 
-    if (!confirm("Simpan narasi ini dan tandai revisi selesai?")) return;
+    const missing = narasiInput ? missingInNarasi(narasi, row && row.perubahan) : [];
+    const question = missing.length
+      ? "Nilai yang diminta agen belum ada di narasi: " + missingText(missing)
+        + ".\n\nData listing mengikuti narasi, jadi nilai ini tidak tersimpan. Tetap simpan?"
+      : "Simpan narasi ini dan tandai revisi selesai?";
+    if (!confirm(question)) return;
 
     const original = btnEl.innerHTML;
     btnEl.disabled = true;
@@ -358,7 +509,11 @@
     if (fotoFile) fd.append("foto", fotoFile, fotoFile.name);
 
     hepiApi("/api/revision/apply", { formData: fd })
-      .then(function() { loadQueue(); })
+      .then(function(res) {
+        clearDraft(revisionId);
+        loadQueue();
+        if (res && res.warnings && res.warnings.length) alert("Revisi tersimpan.\n\n" + res.warnings.join("\n"));
+      })
       .catch(function(err) {
         btnEl.disabled = false;
         btnEl.innerHTML = original;
@@ -367,12 +522,13 @@
   }
 
   function cancelRevisionRow(revisionId, btnEl) {
-    if (!confirm("Batalkan revisi ini? Tidak ada perubahan yang akan diterapkan.")) return;
+    const reason = prompt("Batalkan revisi ini? Tidak ada perubahan yang akan diterapkan.\n\nAlasan (opsional, dikirim ke agen):", "");
+    if (reason === null) return;
     const original = btnEl.innerHTML;
     btnEl.disabled = true;
     btnEl.innerHTML = "Membatalkan...";
-    hepiApi("/api/revision/cancel", { body: { revisionId: revisionId } })
-      .then(function() { loadQueue(); })
+    hepiApi("/api/revision/cancel", { body: { revisionId: revisionId, reason: safeStr(reason).trim() } })
+      .then(function() { clearDraft(revisionId); loadQueue(); })
       .catch(function(err) {
         btnEl.disabled = false;
         btnEl.innerHTML = original;

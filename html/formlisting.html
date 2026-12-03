@@ -339,6 +339,7 @@
     card.querySelector(".btnRemoveCard").style.display = "none";
     card.querySelector(".judulGroup").style.display = "none";
     card.querySelector(".narasiInput").value = row.narasi || "";
+    card._originalNarasi = safeStr(row.narasi).trim();
     setRemotePreview(card, "form", row.formFileId, row.formMime);
     setRemotePropertyPreview(card, row.propertyFileId);
     $("btnAddCard").style.display = "none";
@@ -370,7 +371,7 @@
       + '<td>' + (r.narasi ? '<button type="button" class="queueIconBtn" title="Lihat narasi" onclick="previewNarasi(\'' + escapeHtml(r.fileId) + '\')">📃</button>' : "—") + '</td>'
       + '<td>' + (r.formFileId ? '<button type="button" class="queueIconBtn" title="Lihat form fisik" onclick="openFormFilePreview(\'' + escapeHtml(r.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">' + (isPdf ? "📄" : "🖼️") + '</button>' : "—") + '</td>'
       + '<td>' + (r.propertyFileId ? '<button type="button" class="queueIconBtn" title="Lihat foto property" onclick="previewOpenPropertyGallery(\'' + escapeHtml(r.propertyFileId) + '\')">📷</button>' : "—") + '</td>'
-      + '<td>' + (r.feedback ? escapeHtml(r.feedback) : "—") + '</td>'
+      + '<td>' + (r.feedback ? (r.status === "pending" ? '<span class="smallHint">Sebelumnya:</span> ' : '') + escapeHtml(r.feedback) : "—") + '</td>'
       + '<td>' + (canEdit ? '<button type="button" class="queueTextBtn" onclick="startEdit(\'' + escapeHtml(r.fileId) + '\')">Edit</button>' : "—") + '</td>'
       + '</tr>';
   }
@@ -438,11 +439,22 @@
     if (!editingFileId) {
       if (!formFile) throw new Error("Upload Foto Form Fisik (foto atau PDF).");
       if (!propertyItems.length) throw new Error("Upload Foto Property.");
-    } else if (!formFile && !propertyItems.length && !narasi) {
+    } else if (!formFile && !propertyItems.length && narasi === safeStr(card._originalNarasi)) {
       throw new Error("Tidak ada perubahan untuk disimpan.");
     }
 
-    return { formFile: formFile, propertyItems: propertyItems, judul: judul, narasi: narasi };
+    return { card: card, formFile: formFile, propertyItems: propertyItems, judul: judul, narasi: narasi };
+  }
+
+  // Editing replaces files on Drive, so the agent confirms first.
+  function confirmReplacedFiles(payload) {
+    if (!editingFileId) return true;
+    const notes = [];
+    if (payload.formFile) notes.push("Foto form fisik lama akan diganti dengan yang baru.");
+    if (payload.propertyItems.length) {
+      notes.push("Semua foto property lama akan diganti dengan " + payload.propertyItems.length + " foto baru.");
+    }
+    return !notes.length || confirm(notes.join("\n") + "\n\nLanjut simpan?");
   }
 
   // A photo of the paper form is shrunk to 2400 px (enough to read the
@@ -462,6 +474,13 @@
         fd.append("property" + (i + 1), item.blob, item.name || ("property" + (i + 1) + ".jpg"));
       });
       if (editingFileId) fd.append("fileId", editingFileId);
+      // The same ID is sent again when this card is retried, so a send
+      // that reached the server before the connection dropped is not
+      // saved twice.
+      if (!editingFileId) {
+        if (!payload.card.dataset.requestId) payload.card.dataset.requestId = hepiRequestId();
+        fd.append("requestId", payload.card.dataset.requestId);
+      }
       return hepiApi(editingFileId ? "/api/form-listing/edit" : "/api/form-listing/submit", { formData: fd });
     });
   }
@@ -480,6 +499,7 @@
       alert(err && err.message ? err.message : String(err));
       return;
     }
+    if (!confirmReplacedFiles(payloads[0])) return;
 
     const btn = $("btnSubmitForm");
     const original = btn.innerHTML;
@@ -509,6 +529,13 @@
         .then(function(res) {
           if (!res || !res.ok) throw new Error("Gagal menyimpan listing " + (i + 1) + ".");
           savedCount += 1;
+          // A saved card leaves the form at once, so pressing Kirim again
+          // after a later card fails cannot send it a second time.
+          if (!editingFileId && document.querySelectorAll("#listingCards .listingCard").length > 1) {
+            revokeCardPreviews(payloads[i].card);
+            payloads[i].card.remove();
+            refreshRemoveButtons();
+          }
           i += 1;
           next();
         })
@@ -518,8 +545,10 @@
           $("btnAddCard").disabled = false;
           const msg = err && err.message ? err.message : String(err);
           $("submitStatus").className = "smallHint";
-          const prefix = savedCount ? savedCount + " listing tersimpan. " : "";
-          $("submitStatus").textContent = prefix + "Listing " + (i + 1) + " gagal: " + msg;
+          const prefix = savedCount ? savedCount + " listing sudah terkirim dan dihapus dari form. " : "";
+          const which = payloads.length > 1 ? "Listing " + (payloads[i].judul ? "\"" + payloads[i].judul + "\"" : "berikutnya") : "Listing";
+          $("submitStatus").textContent = prefix + which + " gagal: " + msg + " Tekan Kirim lagi untuk mencoba ulang.";
+          if (payloads[i].card.scrollIntoView) payloads[i].card.scrollIntoView({ behavior: "smooth", block: "center" });
           if (/login|salah|ngawur/i.test(msg)) openLogin();
         });
     }

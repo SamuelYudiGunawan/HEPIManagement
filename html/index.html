@@ -1358,6 +1358,8 @@
   <div id="revisiModal" class="sold-modal">
     <div class="sold-box" style="text-align:left; max-width:480px;">
       <h2 style="text-align:center;">✏️ Ajukan Revisi</h2>
+      <div id="revisiListingName" class="smallHint" style="text-align:center; margin:-6px 0 10px; font-weight:700;"></div>
+      <div id="revisiPrevInfo" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:8px; background:#fff4e5; color:#8a4b00; font-size:13px;"></div>
       <div id="revisiFieldRows"></div>
       <div class="sold-buttons" style="margin:10px 0;">
         <button type="button" style="background:#9ca3af;" onclick="addRevisiFieldRow()">+ Tambah Field</button>
@@ -1365,6 +1367,10 @@
       <div class="specGroup" style="margin-top:6px;">
         <div class="specLabel">Foto referensi (opsional)</div>
         <input type="file" id="revisiFotoInput" accept="image/*">
+        <div id="revisiPrevFotoWrap" class="smallHint" style="display:none; margin-top:6px;">
+          Foto referensi sebelumnya tetap dipakai kecuali Anda pilih foto baru.
+          <label style="display:block; margin-top:4px;"><input type="checkbox" id="revisiHapusFoto" style="width:auto;"> Hapus foto referensi sebelumnya</label>
+        </div>
       </div>
       <div class="specGroup" style="margin-top:10px;">
         <div class="specLabel">Catatan</div>
@@ -1765,6 +1771,10 @@
     let TODAY_REVIEW_MODE_ACTIVE = false;
     let HOT_FILTER_MODE_ACTIVE = false;
     let soldFileId = "";
+    // What the open SOLD/HOT dialog asks for. Sent to the server as the
+    // wanted state (not "flip it"), so a repeated tap cannot undo it.
+    let soldWanted = "";
+    let hotWanted = "";
     let soldFileName = "";
     let hotFileId = "";
 
@@ -1929,6 +1939,7 @@
     function openSoldModal(fileId, fileName, currentlySold) {
       soldFileId = fileId;
       soldFileName = fileName || "";
+      soldWanted = currentlySold ? "UNSOLD" : "SOLD";
 
       $("soldModalText").innerHTML = currentlySold
         ? `Listing <b>${escapeHtml(fileName || "")}</b> saat ini sudah SOLD.<br><br>Yakin mau <b>UNSOLD</b>?`
@@ -1943,6 +1954,7 @@
 
     function openHotModal(fileId, fileName, currentlyHot) {
       hotFileId = fileId;
+      hotWanted = currentlyHot ? "UNHOT" : "HOT";
       $("hotModalText").innerHTML = currentlyHot
         ? `Listing <b>${escapeHtml(fileName || "")}</b> saat ini berstatus HOT.<br><br>Yakin mau melepas tanda <b>HOT</b>?`
         : `Yakin listing <b>${escapeHtml(fileName || "")}</b><br>mau ditandai <b>HOT</b>?`;
@@ -1984,14 +1996,17 @@
       btn.innerHTML = "Memproses...";
       btn.disabled = true;
 
-      hepiApi("/api/hot", { body: { fileId: hotFileId } })
+      const changedFileId = hotFileId;
+      hepiApi("/api/hot", { body: { fileId: hotFileId, status: hotWanted } })
         .then(function(res) {
           const status = res && res.status ? res.status : res;
           btn.innerHTML = originalText;
           btn.disabled = false;
           closeHotModal();
           showMessage(status === "UNHOT" ? "✅ Tanda HOT berhasil dilepas." : "✅ Listing berhasil ditandai HOT.");
-          loadData(true, true);
+          updateListingInPlace(changedFileId, status === "UNHOT"
+            ? { hot: "" }
+            : { hot: "YA", hotMarkedAt: new Date().toISOString() });
         })
         .catch(function(err) {
           btn.innerHTML = originalText;
@@ -2049,7 +2064,8 @@
       btn.innerHTML = "Memproses...";
       btn.disabled = true;
 
-      hepiApi("/api/sold", { body: { fileId: soldFileId } })
+      const changedFileId = soldFileId;
+      hepiApi("/api/sold", { body: { fileId: soldFileId, status: soldWanted } })
         .then(function(res) {
           var status = res && res.status ? res.status : res;
           btn.innerHTML = originalText;
@@ -2064,7 +2080,11 @@
             showMessage("✅ Status listing berhasil diperbarui.");
           }
 
-          loadData(true, true);
+          if (status === "SOLD" || status === "UNSOLD") {
+            updateListingInPlace(changedFileId, { sold: status === "SOLD" ? "YA" : "" });
+          } else {
+            loadData(true, true);
+          }
         })
         .catch(function(err) {
           btn.innerHTML = originalText;
@@ -2081,12 +2101,35 @@
         });
     }
 
+    // A SOLD/HOT change only touches one listing: its entry in ALL_DATA is
+    // updated and its card redrawn where it is, instead of downloading and
+    // redrawing every listing. In the HOT view a card that is no longer HOT
+    // is taken out.
+    function updateListingInPlace(fileId, changes) {
+      const item = ALL_DATA.find(x => safeStr(x.fileId) === safeStr(fileId));
+      if (!item) { loadData(true, true); return; }
+      Object.assign(item, changes);
+      if (isDetailMode) { render(); return; }
+      const card = document.getElementById("card-" + fileId);
+      if (!card) return;
+      if (HOT_FILTER_MODE_ACTIVE && !isHot(item)) { card.remove(); return; }
+      const holder = document.createElement("div");
+      holder.innerHTML = buildCardHtml(item).trim();
+      if (holder.firstElementChild) card.replaceWith(holder.firstElementChild);
+    }
+
     function loadData(reRenderAfter = true, keepMessageOpen = false) {
       if (reRenderAfter) {
         $("stats").innerHTML = "⏳ Memuat data listing...";
       }
 
-      hepiApi("/api/listings")
+      // A listing page opened from a link only needs that one listing.
+      const request = isDetailMode
+        ? hepiApi("/api/listings/" + encodeURIComponent(INITIAL_ID))
+            .then(function(item) { return item && item.fileId ? [item] : []; })
+            .catch(function(err) { if (err && err.status === 404) return []; throw err; })
+        : hepiApi("/api/listings", { cache: "no-cache" });
+      request
         .then(function(data) {
           ALL_DATA = Array.isArray(data) ? data : [];
 
@@ -2136,7 +2179,7 @@
           </div>
         `;
 
-        hepiApi("/api/listings")
+        hepiApi("/api/listings", { cache: "no-cache" })
           .then(function(data) {
             ALL_DATA = Array.isArray(data) ? data : [];
             btn.innerHTML = originalText;
@@ -2347,7 +2390,6 @@
           <a href="https://drive.google.com/file/d/${escapeHtml(x.thumbnail)}/view" target="_blank">
           <img class="thumb"
           src="https://lh3.googleusercontent.com/d/${escapeHtml(x.thumbnail)}=w600"
-          data-proxy-src="/api/img-thumb/${escapeHtml(x.thumbnail)}"
           alt="thumbnail"
           loading="lazy"
           decoding="async"
@@ -2485,7 +2527,6 @@
             😕 Properti tidak ditemukan atau sudah tidak tersedia.
             <span>Link mungkin salah, listing dihapus, atau agen nonaktif.</span>
             <span>ID dicari: ${escapeHtml(INITIAL_ID)}</span>
-            <span>Total listing termuat: ${ALL_DATA.length}</span>
           </div>
           <div style="text-align:center;margin-top:16px;">
             <button onclick="goToFullList()" style="width:auto;padding:14px 28px;">⬅ Lihat Semua Listing</button>
@@ -2528,8 +2569,65 @@
         });
     }
 
+    // Lowercased search text and the month as a number, worked out once per
+    // listing instead of on every search and every sort comparison. Kept
+    // out of JSON and Object.assign (not enumerable).
+    function searchInfo(x) {
+      if (x._search) return x._search;
+      const info = {
+        areaT: normalizeText(x.area),
+        agenT: normalizeText(x.agen),
+        kodeAgenT: normalizeText(x.kodeAgen),
+        nameT: normalizeText(x.fileName),
+        bulanTahunTime: convertBulanTahun(x.bulanTahun).getTime()
+      };
+      info.textLengkap = [info.areaT, info.agenT, info.kodeAgenT, normalizeText(x.tipe), normalizeText(x.kategori), info.nameT].join(" ");
+      Object.defineProperty(x, "_search", { value: info, enumerable: false, writable: true, configurable: true });
+      return info;
+    }
+
     function goToFullList() {
       window.top.location.href = "/";
+    }
+
+    // Results are drawn RESULT_PAGE cards at a time: a broad search can
+    // match thousands of listings, and drawing them all at once froze
+    // phones. The next cards come with "Muat lagi" or when the end of the
+    // list scrolls into view.
+    const RESULT_PAGE = 60;
+    let CURRENT_RESULTS = [];
+    let resultsShown = 0;
+    let moreObserver = null;
+
+    function showResults(data) {
+      CURRENT_RESULTS = data;
+      resultsShown = 0;
+      $("results").innerHTML = "";
+      showMoreResults();
+    }
+
+    function showMoreResults() {
+      const old = $("moreResults");
+      if (old) old.remove();
+      const next = CURRENT_RESULTS.slice(resultsShown, resultsShown + RESULT_PAGE);
+      resultsShown += next.length;
+      $("results").insertAdjacentHTML("beforeend", next.map(buildCardHtml).join(""));
+      const left = CURRENT_RESULTS.length - resultsShown;
+      if (left <= 0) return;
+      $("results").insertAdjacentHTML("beforeend",
+        '<div id="moreResults" style="text-align:center;margin:16px 0 24px;">'
+        + '<button type="button" onclick="showMoreResults()" style="width:auto;padding:12px 28px;">Muat lagi (' + left + ' listing lagi)</button>'
+        + '</div>');
+      if (typeof IntersectionObserver === "function") {
+        if (moreObserver) moreObserver.disconnect();
+        moreObserver = new IntersectionObserver(function(entries) {
+          if (entries.some(function(e) { return e.isIntersecting; })) {
+            moreObserver.disconnect();
+            showMoreResults();
+          }
+        }, { rootMargin: "600px 0px" });
+        moreObserver.observe($("moreResults"));
+      }
     }
 
     function render() {
@@ -2642,14 +2740,12 @@
           if (!x) return false;
           if (isHotFilterMode && !isHot(x)) return false;
 
-          const areaT = normalizeText(x.area);
-          const agenT = normalizeText(x.agen);
-          const kodeAgenT = normalizeText(x.kodeAgen);
-          const tipeT = normalizeText(x.tipe);
-          const katT = normalizeText(x.kategori);
-          const nameT = normalizeText(x.fileName);
-
-          const textLengkap = `${areaT} ${agenT} ${kodeAgenT} ${tipeT} ${katT} ${nameT}`;
+          const info = searchInfo(x);
+          const areaT = info.areaT;
+          const agenT = info.agenT;
+          const kodeAgenT = info.kodeAgenT;
+          const nameT = info.nameT;
+          const textLengkap = info.textLengkap;
           const harga = Number(x.harga || 0);
           const lt = Number(x.luasTanah || 0);
           const lb = Number(x.luasBangunan || 0);
@@ -2668,9 +2764,9 @@
             );
           }
 
-          const itemDate = convertBulanTahun(x.bulanTahun);
-          if (periodeStart && itemDate < periodeStart) return false;
-          if (periodeEnd && itemDate >= periodeEnd) return false;
+          const itemDate = info.bulanTahunTime;
+          if (periodeStart && itemDate < periodeStart.getTime()) return false;
+          if (periodeEnd && itemDate >= periodeEnd.getTime()) return false;
 
           return (
             lolosWajib &&
@@ -2734,9 +2830,7 @@
             if (soldDiff !== 0) return soldDiff;
             const rankDiff = hadapMissRank(a) - hadapMissRank(b);
             if (rankDiff !== 0) return rankDiff;
-            const dateA = convertBulanTahun(a.bulanTahun);
-            const dateB = convertBulanTahun(b.bulanTahun);
-            return dateA - dateB;
+            return searchInfo(a).bulanTahunTime - searchInfo(b).bulanTahunTime;
           });
         } 
         else if (!isTodayReviewMode) {
@@ -2770,13 +2864,7 @@
           return;
         }
 
-        let html = "";
-
-        data.forEach(x => {
-          html += buildCardHtml(x);
-        });
-
-        $("results").innerHTML = html;
+        showResults(data);
 
       } catch (e) {
         $("results").innerHTML = `
@@ -3108,6 +3196,9 @@
     ];
     let revisiTargetFileId = "";
     let revisiTargetRevisionId = "";
+    // One ID per opened dialog, sent again on a retry so a request that
+    // reached the server before the connection dropped is not made twice.
+    let revisiRequestId = "";
 
     function revisiFieldOptionsHtml() {
       // No field pre-selected on purpose: a real production bug happened
@@ -3134,7 +3225,7 @@
       return '<input class="revisiFieldValue" placeholder="Nilai baru" style="flex:1;">';
     }
 
-    function addRevisiFieldRow() {
+    function addRevisiFieldRow(prefill) {
       const wrap = $("revisiFieldRows");
       const row = document.createElement("div");
       row.className = "revisiFieldRowInput";
@@ -3152,18 +3243,61 @@
         row.querySelector(".revisiValueWrap").innerHTML = revisiValueControlHtml(this.value);
       });
 
+      if (prefill && REVISI_FIELDS.some(function(f) { return f.field === prefill.field; })) {
+        row.querySelector(".revisiFieldSelect").value = prefill.field;
+        row.querySelector(".revisiValueWrap").innerHTML = revisiValueControlHtml(prefill.field);
+        row.querySelector(".revisiFieldValue").value = safeStr(prefill.nilaiBaru);
+      }
+
       wrap.appendChild(row);
     }
 
     function openRevisiModal(fileId, revisionId) {
       revisiTargetFileId = fileId;
       revisiTargetRevisionId = revisionId || "";
+      revisiRequestId = hepiRequestId();
+      const item = ALL_DATA.find(function(x) { return x.fileId === fileId; });
+      $("revisiListingName").textContent = item ? item.fileName || "" : "";
+      $("revisiPrevInfo").style.display = "none";
+      $("revisiPrevInfo").innerHTML = "";
+      $("revisiPrevFotoWrap").style.display = "none";
+      $("revisiHapusFoto").checked = false;
       $("revisiFieldRows").innerHTML = "";
       addRevisiFieldRow();
       $("revisiFotoInput").value = "";
       $("revisiCatatan").value = "";
       $("revisiSubmitStatus").textContent = "";
       $("revisiModal").style.display = "block";
+      if (revisiTargetRevisionId) loadPreviousRevisi(fileId, revisiTargetRevisionId);
+    }
+
+    // "Revisi Lagi": the earlier request is filled in, with the reviewer's
+    // feedback above it, so the agent only fixes what was asked.
+    function loadPreviousRevisi(fileId, revisionId) {
+      $("revisiSubmitStatus").textContent = "Memuat permintaan sebelumnya...";
+      hepiApi("/api/revision/mine", { body: {} })
+        .then(function(res) {
+          if (revisiTargetRevisionId !== revisionId) return;
+          $("revisiSubmitStatus").textContent = "";
+          const prev = ((res && res.rows) || []).find(function(r) { return r.revisionId === revisionId; });
+          if (!prev) return;
+          if (prev.namaListing) $("revisiListingName").textContent = prev.namaListing;
+          if (safeStr(prev.feedback).trim()) {
+            $("revisiPrevInfo").innerHTML = "<b>Feedback admin:</b> " + escapeHtml(prev.feedback);
+            $("revisiPrevInfo").style.display = "block";
+          }
+          const fields = (prev.perubahan || []).filter(function(p) { return p && p.field; });
+          if (fields.length) {
+            $("revisiFieldRows").innerHTML = "";
+            fields.forEach(function(p) { addRevisiFieldRow(p); });
+          }
+          $("revisiCatatan").value = safeStr(prev.catatan);
+          if (prev.fotoBaruId) $("revisiPrevFotoWrap").style.display = "block";
+        })
+        .catch(function(err) {
+          if (revisiTargetRevisionId !== revisionId) return;
+          $("revisiSubmitStatus").textContent = "Permintaan sebelumnya tidak bisa dimuat: " + (err && err.message ? err.message : String(err));
+        });
     }
 
     function closeRevisiModal() {
@@ -3188,7 +3322,8 @@
       const fotoInput = $("revisiFotoInput");
       const fotoFile = fotoInput.files && fotoInput.files[0];
       const catatan = safeStr($("revisiCatatan").value).trim();
-      if (!perubahan.length && !fotoFile && !catatan) {
+      const keepsPrevFoto = !!revisiTargetRevisionId && $("revisiPrevFotoWrap").style.display !== "none" && !$("revisiHapusFoto").checked;
+      if (!perubahan.length && !fotoFile && !catatan && !keepsPrevFoto) {
         alert("Isi minimal satu perubahan, foto, atau catatan.");
         return;
       }
@@ -3201,6 +3336,8 @@
       const fd = new FormData();
       fd.append("targetFileId", revisiTargetFileId);
       if (revisiTargetRevisionId) fd.append("revisionId", revisiTargetRevisionId);
+      if (revisiTargetRevisionId && $("revisiHapusFoto").checked) fd.append("hapusFoto", "1");
+      fd.append("requestId", revisiRequestId);
       fd.append("perubahan", JSON.stringify(perubahan));
       fd.append("catatan", catatan);
       // The reference photo is only for the reviewer, so it is shrunk like
@@ -3354,7 +3491,9 @@
         if (hepiAuth.isLoggedIn()) {
           loadTodayReviewItems();
         }
-        if (ALL_DATA.length) render();
+        // Cards carry buttons that depend on who is signed in, so cards
+        // already on screen are drawn again; nothing is drawn otherwise.
+        if (ALL_DATA.length && (isDetailMode || $("results").querySelector("[id^='card-']"))) render();
       });
     };
   </script>

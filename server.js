@@ -21,6 +21,7 @@ const attendance = require("./lib/attendance");
 const activityDb = require("./lib/activityDb");
 const appDb = require("./lib/appDb");
 const propertyStore = require("./lib/propertyStore");
+const supportDb = require("./lib/supportDb");
 const listingMirror = require("./lib/listingMirror");
 const appMaintenance = require("./lib/appMaintenance");
 const agentManage = require("./lib/agentManage");
@@ -206,6 +207,30 @@ function rateLimitKey(req) {
   return "ip:" + normalizeIP(req.ip, 64);
 }
 
+// The path the request was routed to. Hooks must not test the raw req.url:
+// the router decodes it first, so "/%61pi/sold" still reaches "/api/sold"
+// while req.url.startsWith("/api/") is false. The matched route pattern is
+// used when there is one; wildcard routes (static files, 404s) fall back
+// to the decoded path.
+function requestPath(req) {
+  const route = req.routeOptions && req.routeOptions.url;
+  if (route && route.indexOf("*") === -1) return route;
+  const raw = String(req.url || "").split("?", 1)[0];
+  try {
+    return decodeURIComponent(raw);
+  } catch (e) {
+    return raw;
+  }
+}
+
+function etagMatches(ifNoneMatch, tag) {
+  return String(ifNoneMatch || "").split(",").some((t) => t.trim().replace(/^W\//, "") === tag);
+}
+
+function isApiOrAuthPath(path) {
+  return path.startsWith("/api/") || path.startsWith("/auth/");
+}
+
 function sameOriginRequest(req) {
   const origin = String(req.headers.origin || "");
   const configured = String(process.env.PUBLIC_ORIGIN || "").trim();
@@ -248,10 +273,20 @@ function requireSession(req) {
   return s;
 }
 
+// Only a path on this site. Browsers read "/\evil.example" (and paths with
+// tabs or newlines) as "//evil.example", so those are refused, and the
+// value is re-read as a URL to be sure it stays on this origin.
 function safeReturnTo(raw) {
   const value = String(raw || "");
-  if (!value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  if (!value.startsWith("/") || /[\\\u0000-\u001f\u007f]/.test(value)) return "/";
+  const base = "https://return-to.invalid";
+  try {
+    const url = new URL(value, base);
+    if (url.origin !== base) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch (e) {
+    return "/";
+  }
 }
 
 // WhatsApp's own server fetches a shared link to build its chat preview
@@ -308,6 +343,18 @@ async function sendListingPreview(req, reply, fileId) {
   return reply.type("text/html; charset=utf-8").send(html);
 }
 
+let cronQueryTokenWarned = false;
+
+function logSafeError(err) {
+  if (!err || typeof err !== "object") return err;
+  const out = { type: err.name || "Error", message: String(err.message || "") };
+  if (err.code !== undefined) out.code = err.code;
+  const status = err.statusCode || err.status || (err.response && err.response.status);
+  if (status) out.status = status;
+  if (err.stack) out.stack = String(err.stack);
+  return out;
+}
+
 async function readMultipart(req) {
   const fields = {};
   const files = {};
@@ -334,7 +381,13 @@ async function build() {
     // Per-request access lines are logged at "info". On the hosting account
     // they end up in an ever-growing log file, so production defaults to
     // warnings and errors only. Set LOG_LEVEL=info temporarily to debug.
-    logger: { level: String(process.env.LOG_LEVEL || "warn").trim().toLowerCase() },
+    logger: {
+      level: String(process.env.LOG_LEVEL || "warn").trim().toLowerCase(),
+      // Google API errors carry the request config, including the
+      // "Authorization: Bearer ..." header, and MySQL errors carry the SQL
+      // with its values. Only the parts needed to debug are written.
+      serializers: { err: logSafeError }
+    },
     bodyLimit: BODY_LIMIT,
     trustProxy: trustedProxySetting()
   });
@@ -342,6 +395,7 @@ async function build() {
   if (activityDb.enabled()) await activityDb.checkSchema();
   if (appDb.enabled()) await appDb.checkSchema();
   if (propertyStore.enabled()) await propertyStore.checkSchema();
+  await supportDb.ensureSchema(app.log);
 
   await app.register(rateLimit, {
     global: true,
@@ -350,7 +404,7 @@ async function build() {
     cache: 10000,
     ipv6Subnet: 64,
     keyGenerator: rateLimitKey,
-    allowList: (req) => !req.url.startsWith("/api/") && !req.url.startsWith("/auth/"),
+    allowList: (req) => !isApiOrAuthPath(requestPath(req)),
     errorResponseBuilder: () => ({
       statusCode: 429,
       error: "Too Many Requests",
@@ -362,12 +416,14 @@ async function build() {
     // Form Listing submit sends 1 form file + up to 5 property photos (each
     // under its own field name — property1..property5, see formListing.js).
     // Original 3–5 MB photos fit without resizing, while one request is capped.
-    limits: { fileSize: 20 * 1024 * 1024, files: 8 }
+    // Text fields are capped too: no form sends more than ~35 fields, and
+    // the longest one (a narrative) is far below 512 KB.
+    limits: { fileSize: 20 * 1024 * 1024, files: 8, fields: 60, fieldSize: 512 * 1024, parts: 68 }
   });
 
   app.addHook("onRequest", async (req, reply) => {
     if (!maintenanceModeEnabled()) return;
-    const pathname = req.url.split("?", 1)[0];
+    const pathname = requestPath(req);
     if (["/auth/google", "/auth/google/callback", "/auth/logout"].includes(pathname)) return;
 
     const currentSession = sessionFrom(req);
@@ -396,7 +452,20 @@ async function build() {
     decorateReply: false
   });
 
+  // Upload and body limits from Fastify come with English messages.
+  const LIMIT_MESSAGES = {
+    FST_REQ_FILE_TOO_LARGE: "File terlalu besar (maksimal 20 MB per file).",
+    FST_FILES_LIMIT: "Terlalu banyak file dalam satu kiriman.",
+    FST_PARTS_LIMIT: "Kiriman terlalu besar.",
+    FST_FIELDS_LIMIT: "Kiriman terlalu besar.",
+    FST_ERR_CTP_BODY_TOO_LARGE: "Kiriman terlalu besar."
+  };
+
   app.setErrorHandler((err, req, reply) => {
+    if (err && LIMIT_MESSAGES[err.code]) {
+      err.message = LIMIT_MESSAGES[err.code];
+      if (!err.statusCode || err.statusCode >= 500) err.statusCode = 413;
+    }
     const status = err.statusCode || 500;
     // Expected 4xx answers (not logged in, no access, invalid input) are not
     // server faults; keep them out of the production log.
@@ -408,10 +477,35 @@ async function build() {
 
   app.addHook("onRequest", async (req, reply) => {
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return;
-    if (!req.url.startsWith("/api/") || req.url.startsWith("/api/cron/")) return;
+    if (requestPath(req).startsWith("/api/cron/")) return;
     if (!sameOriginRequest(req)) {
       return reply.code(403).send({ error: "Permintaan lintas situs ditolak." });
     }
+  });
+
+  // A session cookie stays valid for 30 days, so an agent who is turned
+  // off (or removed) in Kelola Agen is signed out on the next request
+  // instead. Agent data is cached for 30 seconds, so this costs no extra
+  // lookup on most requests. If the agent data cannot be read at all, the
+  // request goes on and the route's own checks decide.
+  const SESSION_CHECK_SKIP = new Set(["/api/health", "/api/push/vapid-public-key"]);
+  app.addHook("onRequest", async (req, reply) => {
+    const path = requestPath(req);
+    const isPage = req.method === "GET" && Object.prototype.hasOwnProperty.call(PAGE_FILES, path);
+    if (!isPage && !path.startsWith("/api/")) return;
+    if (SESSION_CHECK_SKIP.has(path) || path.startsWith("/api/cron/")) return;
+    const s = sessionFrom(req);
+    if (!s || !s.agentCode) return;
+    try {
+      await agents.requireAgent(s.agentCode);
+      return;
+    } catch (err) {
+      if (err && err.statusCode !== 401) return;
+    }
+    clearCookie(reply, req, session.COOKIE_NAME);
+    if (path === "/api/me") return reply.send({ loggedIn: false });
+    if (isPage) return reply.redirect("/?ssoError=not_whitelisted");
+    return reply.code(401).send({ error: "Login dulu." });
   });
 
   // Some hosts front this app with LiteSpeed's page cache, which can cache a
@@ -421,13 +515,11 @@ async function build() {
   // X-LiteSpeed-Cache-Control is LiteSpeed's own opt-out header, honored by
   // its cache engine regardless of any control-panel cache configuration.
   app.addHook("onSend", async (req, reply, payload) => {
-    if (!req.url.startsWith("/assets/")) {
+    const pathname = requestPath(req);
+    if (!pathname.startsWith("/assets/")) {
       reply.header("X-LiteSpeed-Cache-Control", "no-cache");
     }
-    const pathname = req.url.split("?", 1)[0];
-    const isPrivateDynamic = pathname.startsWith("/api/")
-      && !/^\/api\/img-thumb\/[A-Za-z0-9_-]+$/.test(pathname);
-    if ((isPrivateDynamic || pathname.startsWith("/auth/") || Object.prototype.hasOwnProperty.call(PAGE_FILES, pathname))
+    if ((isApiOrAuthPath(pathname) || Object.prototype.hasOwnProperty.call(PAGE_FILES, pathname))
       && !reply.getHeader("cache-control")) {
       reply.header("Cache-Control", "private, no-store");
     }
@@ -576,18 +668,42 @@ async function build() {
     return attendance.submit(agentCode, req.ip, req.body || {});
   });
 
-  app.get("/api/listings", async (req) => {
+  // Sent gzipped with an ETag: the browser keeps the list and only gets
+  // it again when a listing changed (304 otherwise).
+  app.get("/api/listings", async (req, reply) => {
     credsOrThrow();
     requireSession(req);
     await revision.backfillCompletedLastUpdated();
-    return listings.getListings();
+    const payload = await listings.getListingsPayload();
+    reply.header("Cache-Control", "private, no-cache");
+    reply.header("ETag", payload.etag);
+    reply.header("Vary", "Accept-Encoding, Cookie");
+    if (etagMatches(req.headers["if-none-match"], payload.etag)) return reply.code(304).send();
+    reply.type("application/json; charset=utf-8");
+    if (/\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""))) {
+      reply.header("Content-Encoding", "gzip");
+      return reply.send(payload.gzip);
+    }
+    return reply.send(payload.json);
+  });
+
+  // One listing, for the listing page opened from a shared link, so it does
+  // not have to download every listing first.
+  app.get("/api/listings/:id", async (req, reply) => {
+    credsOrThrow();
+    requireSession(req);
+    const item = /^[A-Za-z0-9_-]{1,128}$/.test(String(req.params.id || ""))
+      ? await listings.cachedListing(req.params.id)
+      : null;
+    if (!item) return reply.code(404).send({ error: "Listing tidak ditemukan." });
+    return item;
   });
 
   app.post("/api/sold", async (req) => {
     credsOrThrow();
     const body = req.body || {};
     const { agentCode } = requireSession(req);
-    const status = await listings.markAsSold(body.fileId, agentCode);
+    const status = await listings.markAsSold(body.fileId, agentCode, body.status);
     return { status };
   });
 
@@ -595,7 +711,7 @@ async function build() {
     credsOrThrow();
     const body = req.body || {};
     const { agentCode } = requireSession(req);
-    const status = await listings.markAsHot(body.fileId, agentCode);
+    const status = await listings.markAsHot(body.fileId, agentCode, body.status);
     return { status };
   });
 
@@ -617,6 +733,9 @@ async function build() {
   // Form Listing files are private in Drive. The page loads them here: only
   // the submitting agent and admin/adminkantor get the bytes. Raster images
   // and PDFs are shown inline; anything else (e.g. SVG) is always a download.
+  // Files opened on their own get no scripts, styles or plugins, even if a
+  // file turns out not to be the picture it claims to be.
+  const FILE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
   const INLINE_FORM_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
   async function sendFormListingFile(req, reply, forceDownload) {
     credsOrThrow();
@@ -639,7 +758,9 @@ async function build() {
     // Lets the browser and the PDF viewer show how far the download is.
     if (file.size) reply.header("Content-Length", String(file.size));
     // The PDF preview shows this response in an iframe on our own pages.
+    // (A sandbox would stop the browser's PDF viewer, so PDFs go without.)
     if (inline && type === "application/pdf") reply.header("X-Frame-Options", "SAMEORIGIN");
+    else reply.header("Content-Security-Policy", FILE_CSP);
     return reply.send(file.stream);
   }
 
@@ -657,20 +778,10 @@ async function build() {
     const name = String(photo.name || "foto-listing").replace(/["\\\r\n]/g, "");
     reply.header("Content-Type", photo.mimeType);
     reply.header("Content-Disposition", 'attachment; filename="' + name + '"');
+    reply.header("Content-Security-Policy", FILE_CSP);
     reply.header("Cache-Control", "private, no-store");
     if (photo.size) reply.header("Content-Length", String(photo.size));
     return reply.send(photo.stream);
-  });
-
-  app.get("/api/img-thumb/:id", async (req, reply) => {
-    const id = req.params.id;
-    if (!/^[A-Za-z0-9_-]+$/.test(id)) return reply.code(400).send("bad id");
-    const resp = await fetch(`https://lh3.googleusercontent.com/d/${id}=w600`);
-    if (!resp.ok) return reply.code(502).send("upstream error");
-    const buf = await resp.arrayBuffer();
-    reply.header("Content-Type", resp.headers.get("content-type") || "image/jpeg");
-    reply.header("Cache-Control", "public, max-age=3600");
-    return reply.send(Buffer.from(buf));
   });
 
   app.get("/api/listing-share-image/:id", async (req, reply) => {
@@ -684,16 +795,10 @@ async function build() {
     // instant; a new active photo gets a new URL.
     const version = String(req.query.v || "");
     reply.header("Content-Type", photo.mimeType);
+    reply.header("Content-Security-Policy", FILE_CSP);
     reply.header("Cache-Control", version && version === photo.photoId ? "private, max-age=86400" : "private, no-store");
     if (photo.size) reply.header("Content-Length", String(photo.size));
     return reply.send(photo.stream);
-  });
-
-  app.post("/api/narratives", async (req) => {
-    credsOrThrow();
-    requireSession(req);
-    const ids = (req.body && req.body.fileIds) || [];
-    return listings.getNarrativeTexts(ids);
   });
 
   app.post("/api/agents", async (req) => {
@@ -710,13 +815,20 @@ async function build() {
   }, async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
+    // Checked before the upload is read, so nobody else can make the
+    // server hold their files in memory.
+    await agents.requireListingEditor(agentCode);
     const isMulti = typeof req.isMultipart === "function" && req.isMultipart();
+    // A phone that retries after "Koneksi terlalu lama" sends the same
+    // requestId again and gets the first answer instead of a second listing.
     if (isMulti) {
       const { fields, files } = await readMultipart(req);
-      return listings.submitOneListing(agentCode, fields, files);
+      return supportDb.runOnce("input-listing", fields.requestId, agentCode,
+        () => listings.submitOneListing(agentCode, fields, files));
     }
     const body = req.body || {};
-    return listings.submitOneListing(agentCode, body, {});
+    return supportDb.runOnce("input-listing", body.requestId, agentCode,
+      () => listings.submitOneListing(agentCode, body, {}));
   });
 
   app.post("/api/activity", {
@@ -753,7 +865,7 @@ async function build() {
     credsOrThrow();
     const body = req.body || {};
     const { agentCode } = requireSession(req);
-    return activity.submitClosings(agentCode, body);
+    return supportDb.runOnce("closings", body.requestId, agentCode, () => activity.submitClosings(agentCode, body));
   });
 
   app.post("/api/form-listing/submit", {
@@ -762,7 +874,8 @@ async function build() {
     credsOrThrow();
     const { agentCode } = requireSession(req);
     const { fields, files } = await readMultipart(req);
-    return formListing.submitOneForm(agentCode, fields, files);
+    return supportDb.runOnce("form-listing", fields.requestId, agentCode,
+      () => formListing.submitOneForm(agentCode, fields, files));
   });
 
   app.post("/api/form-listing/mine", async (req) => {
@@ -813,15 +926,16 @@ async function build() {
     credsOrThrow();
     const { agentCode } = requireSession(req);
     const { fields, files } = await readMultipart(req);
-    return revision.submitRevision(
+    return supportDb.runOnce("revision", fields.requestId, agentCode, () => revision.submitRevision(
       agentCode,
       fields.targetFileId,
       parsePerubahan(fields.perubahan),
       fields.catatan,
       files,
       fields.narasi,
-      fields.revisionId
-    );
+      fields.revisionId,
+      { removePhoto: String(fields.hapusFoto || "") === "1" }
+    ));
   });
 
   app.post("/api/revision/mine", async (req) => {
@@ -847,12 +961,20 @@ async function build() {
     credsOrThrow();
     const body = req.body || {};
     const { agentCode } = requireSession(req);
-    return revision.cancelRevision(agentCode, body.revisionId);
+    return revision.cancelRevision(agentCode, body.revisionId, body.reason);
+  });
+
+  // Review Revisi editor text with the agent's requested changes written in.
+  app.get("/api/revision/draft/:revisionId", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return revision.getReviewDraft(agentCode, req.params.revisionId);
   });
 
   app.post("/api/revision/apply", async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
+    await agents.requireListingEditor(agentCode);
     const { fields, files } = await readMultipart(req);
     return revision.applyRevision(
       agentCode,
@@ -861,6 +983,12 @@ async function build() {
       files,
       fields.narasi
     );
+  });
+
+  app.get("/api/review/counts", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return review.queueCounts(agentCode);
   });
 
   app.post("/api/review/today", async (req) => {
@@ -978,6 +1106,13 @@ async function build() {
     if (!secret || !timingSafeStringEqual(token, secret)) {
       return reply.status(401).send({ error: "Unauthorized" });
     }
+    // Still accepted so an older cron line keeps working, but a token in
+    // the URL ends up in server access logs: the X-Cron-Token header
+    // (see README) is the safe way.
+    if (!req.headers["x-cron-token"] && !cronQueryTokenWarned) {
+      cronQueryTokenWarned = true;
+      req.log.warn("Cron token sent in the URL; use the X-Cron-Token header instead (see README).");
+    }
     credsOrThrow();
     const force = String(req.query.force || "") === "1";
     let reminderResult;
@@ -1001,11 +1136,25 @@ async function build() {
       req.log.error({ err }, "Form Listing Drive sync failed");
       driveSyncResult = { ok: false, error: "Form Listing Drive sync failed" };
     }
-    const importResult = force
-      ? await importer.runImport(true, req.log)
-      : await importer.handleCron(req.log);
+    // A failing import (Drive down, for example) must not stop the sheet
+    // backup below.
+    let importResult;
+    try {
+      importResult = force
+        ? await importer.runImport(true, req.log)
+        : await importer.handleCron(req.log);
+    } catch (err) {
+      req.log.error({ err }, "Listing import failed");
+      importResult = { ok: false, error: "Listing import failed" };
+    }
     // Data Properti sheet as a backup copy of MySQL (LISTING_STORAGE=mysql).
-    const listingSheetBackup = await listingMirror.syncIfChanged(req.log);
+    let listingSheetBackup;
+    try {
+      listingSheetBackup = await listingMirror.syncIfChanged(req.log);
+    } catch (err) {
+      req.log.error({ err }, "Data Properti sheet backup failed");
+      listingSheetBackup = { ok: false, error: "Data Properti sheet backup failed" };
+    }
     return Object.assign({}, importResult, {
       activityReminder: reminderResult,
       databaseCleanup: cleanupResult,

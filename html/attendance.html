@@ -39,6 +39,7 @@
       <div id="attendanceStatus" class="attendanceStatus" role="status" aria-live="polite">Memeriksa waktu, Wi-Fi, dan lokasi...</div>
       <div id="attendanceDetails" class="smallHint"></div>
       <button id="attendanceButton" type="button" onclick="submitAttendance()" disabled>ABSEN SEKARANG</button>
+      <button id="attendanceRetry" type="button" class="btnSecondary" onclick="loadAttendanceStatus()" style="display:none; margin-top:10px;">🔄 Coba lagi</button>
     </section>
   </div>
 
@@ -86,9 +87,16 @@
     $("attendanceButton").style.display = enabled ? "inline-block" : "none";
   }
 
+  // Shown for problems that can change in a moment (location, Wi-Fi,
+  // connection), so the agent does not have to reload the page.
+  function setRetry(visible) {
+    $("attendanceRetry").style.display = visible ? "inline-block" : "none";
+  }
+
   function showStatus(result) {
     attendanceState = result;
     setButton(false);
+    setRetry(false);
     $("attendanceDetails").textContent = "Tanggal meeting: " + result.date;
 
     if (!result.timeAllowed) {
@@ -97,6 +105,7 @@
     }
     if (!result.officeWifiAllowed) {
       setAttendanceMessage("Hubungkan perangkat ke Wi-Fi kantor untuk membuka absensi.", "attendanceBlocked");
+      setRetry(true);
       return Promise.resolve();
     }
     if (result.alreadyMarked) {
@@ -113,21 +122,26 @@
       );
       if (distance > office.radiusMeters) {
         setAttendanceMessage("Lokasi terdeteksi di luar radius kantor " + office.radiusMeters + " meter.", "attendanceBlocked");
+        setRetry(true);
         return;
       }
       setAttendanceMessage("", "");
       setButton(true);
     }).catch(function(error) {
       setAttendanceMessage(error.message || "Lokasi perangkat belum berhasil dibaca.", "attendanceBlocked");
+      setRetry(true);
     });
   }
 
   function loadAttendanceStatus() {
     setButton(false);
+    setRetry(false);
+    setAttendanceMessage("Memeriksa waktu, Wi-Fi, dan lokasi...", "");
     hepiApi("/api/attendance/status")
       .then(showStatus)
       .catch(function(error) {
         setAttendanceMessage(error.message || "Status absensi gagal dimuat.", "attendanceBlocked");
+        setRetry(true);
       });
   }
 
@@ -150,6 +164,7 @@
     }).catch(function(error) {
       setAttendanceMessage(error.message || "Absensi belum berhasil disimpan.", "attendanceBlocked");
       if (error && error.status === 409) attendanceState.alreadyMarked = true;
+      else setRetry(true);
     });
   }
 

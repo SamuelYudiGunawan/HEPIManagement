@@ -151,6 +151,7 @@
   .notificationBell { position: relative; width: auto !important; min-height: auto !important; padding: 4px 8px !important; font-size: 20px !important; background: transparent !important; box-shadow: none !important; }
   .locationPermissionStatus { position: absolute; z-index: 1001; top: 38px; right: 0; width: max-content; max-width: min(280px, calc(100vw - 24px)); padding: 8px 10px; border-radius: 8px; background: #fff; color: #334e68; box-shadow: 0 4px 14px rgba(0,0,0,.16); font-size: 12px; }
   .locationPermissionStatus:empty { display: none; }
+  .navCount { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: #c62828; color: #fff; font-size: 11px; font-weight: 900; line-height: 1; vertical-align: middle; }
   .notificationBadge { position: absolute; top: -2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; align-items: center; justify-content: center; border-radius: 999px; background: #c62828; color: #fff; font-size: 10px; font-weight: 900; }
   .notificationPanel { position: absolute; z-index: 1000; top: 38px; right: 0; width: min(360px, calc(100vw - 20px)); max-height: 420px; overflow-y: auto; background: #fff; border: 1px solid #dbe3ec; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
   .notificationPanelHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid #e8edf3; color: #183b59; }
@@ -786,6 +787,28 @@
     input:not([type="checkbox"]):not([type="file"]):not([type="date"]):placeholder-shown {
       animation: hepiPlaceholderWalk 7s ease-in-out infinite;
     }
+  }
+
+  /* Queue tables (Form Listing, Review Form, Revisi) become one card per
+     row on phones instead of 8 squeezed columns. Cell labels come from
+     data-label (set by hepi-api.js from the table head). */
+  @media (max-width: 767px) {
+    .scoreTable.queueTable,
+    html[data-text-size] .scoreTable.queueTable { display: block; width: 100%; min-width: 0 !important; }
+    .queueTable thead { display: none; }
+    .queueTable tbody, .queueTable tr { display: block; width: 100%; box-sizing: border-box; }
+    .queueTable tr { border: 1px solid #e3e8f0; border-radius: 12px; padding: 6px 12px; margin-bottom: 10px; background: #fff; }
+    .scoreTable.queueTable td {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      text-align: right !important; font-size: 14px !important; font-weight: 500 !important; letter-spacing: 0 !important;
+      padding: 6px 0 !important; border-bottom: 1px dashed #edf1f5;
+      box-sizing: border-box; width: auto; min-width: 0; overflow-wrap: anywhere;
+    }
+    .scoreTable.queueTable td:last-child { border-bottom: none; }
+    .queueTable td::before { content: attr(data-label); flex: 0 0 auto; font-weight: 700; color: #546e7a; text-align: left; }
+    html[data-text-size="large"] .scoreTable.queueTable td { font-size: 18px !important; }
+    html[data-text-size="xlarge"] .scoreTable.queueTable td { font-size: 21px !important; }
+    .queueTable .revisiFieldList { text-align: left; margin: 0; padding-left: 16px; }
   }
 
   @keyframes hepiPlaceholderWalk {

@@ -15,6 +15,7 @@
   <script src="/js/hepi-auth.js"></script>
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
+  <script src="/js/preview-modal.js"></script>
 </head>
 <body>
   <div id="loginModal" class="sold-modal">
@@ -51,8 +52,22 @@
       <div class="emptyState">Hanya admin atau adminkantor yang bisa akses halaman Input Listing.</div>
     </div>
 
+    <div id="previewModal" class="previewModal" onclick="if (event.target === this) closePreview();">
+      <div class="previewBox">
+        <button type="button" class="previewClose" onclick="closePreview()">Tutup ✕</button>
+        <div id="previewToolbar" class="previewToolbar">
+          <button type="button" onclick="previewZoomOut()">−</button>
+          <span id="previewZoomPct">100%</span>
+          <button type="button" onclick="previewZoomIn()">+</button>
+          <button type="button" onclick="previewZoomReset()">Reset</button>
+        </div>
+        <div id="previewBody" class="previewBody"></div>
+      </div>
+    </div>
+
     <div id="formBox" class="filterBox" style="display:none;">
       <div class="filterTitle">Input Listing</div>
+      <div id="fromFormBox" class="formHint" style="display:none; margin-bottom:16px;"></div>
       <div class="specGroup" style="max-width:420px;margin-bottom:20px;">
         <label class="specLabel" for="listingMonth">Bulan dan tahun folder</label>
         <input id="listingMonth" type="month" required>
@@ -668,10 +683,72 @@
     $("formBox").style.display = "block";
   }
 
+  // Opened from Review Form ("➕"): the submission's agent and narrative
+  // fill the first card, and its form and photos can be opened from here.
+  const _fromFormMatch = String(new URLSearchParams(location.search).get("fromForm") || "").match(/^[A-Za-z0-9_-]+$/);
+  let FROM_FORM = null;
+
+  function loadFromForm() {
+    if (!_fromFormMatch || FROM_FORM) return;
+    const fileId = _fromFormMatch[0];
+    hepiApi("/api/form-listing/queue", { body: {} })
+      .then(function(res) {
+        const row = ((res && res.rows) || []).find(function(r) { return r.fileId === fileId; });
+        if (!row) return;
+        FROM_FORM = row;
+        const isPdf = row.formMime === "application/pdf";
+        $("fromFormBox").innerHTML = "<b>Dari Form Listing:</b> " + escapeHtmlText(row.judul || "(tanpa judul)")
+          + " · " + escapeHtmlText(row.kodeAgen) + " · " + escapeHtmlText(row.tanggal)
+          + (row.status === "selesai" ? " · <b>sudah Selesai</b>" : "")
+          + '<div style="margin-top:6px;">'
+          + (row.formFileId ? '<button type="button" class="queueIconBtn" title="Lihat form fisik" onclick="openFormFilePreview(\'' + escapeHtmlText(row.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">' + (isPdf ? "📄" : "🖼️") + '</button>' : '')
+          + (row.propertyFileId ? '<button type="button" class="queueIconBtn" title="Lihat foto property" onclick="previewOpenPropertyGallery(\'' + escapeHtmlText(row.propertyFileId) + '\', true)">📷</button>' : '')
+          + (row.folderLink ? '<a class="queueIconBtn" title="Buka folder di Drive" href="' + escapeHtmlText(row.folderLink) + '" target="_blank">📁</a>' : '')
+          + '</div>';
+        $("fromFormBox").style.display = "block";
+        const card = document.querySelector("#listingRows .listingCard");
+        if (!card) return;
+        const agentSelect = card.querySelector(".agentSelect");
+        if (agentSelect && findAgent(row.kodeAgen)) agentSelect.value = row.kodeAgen;
+        if (safeStrText(row.narasi).trim()) {
+          card.querySelector(".narasiOwn").checked = true;
+          card.querySelector(".ownNarasiInput").value = row.narasi;
+        }
+        refreshCard(card);
+      })
+      .catch(function(err) {
+        $("fromFormBox").textContent = "Data Form Listing tidak bisa dimuat: " + (err && err.message ? err.message : String(err));
+        $("fromFormBox").style.display = "block";
+      });
+  }
+
+  function escapeHtmlText(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+  function safeStrText(v) { return String(v == null ? "" : v); }
+
+  // After saving the listing made from a submission, offer to close it.
+  function offerFormDone() {
+    const row = FROM_FORM;
+    if (!row || row.status === "selesai") return;
+    if (!confirm("Listing tersimpan. Tandai Form Listing \"" + (row.judul || row.tanggal) + "\" sebagai Selesai?")) return;
+    hepiApi("/api/form-listing/done", { body: { fileId: row.fileId } })
+      .then(function() {
+        row.status = "selesai";
+        $("fromFormBox").style.display = "none";
+        showMessage("Form Listing ditandai Selesai.");
+      })
+      .catch(function(err) {
+        showMessage("Form Listing belum ditandai Selesai: " + (err && err.message ? err.message : String(err)));
+      });
+  }
+
   function applyAgentList(list) {
     AGENT_LIST = Array.isArray(list) ? list : [];
     fillAgentSelects();
     ensureFirstCard();
+    loadFromForm();
     $("submitStatus").className = "smallHint";
     if (!AGENT_LIST.length) {
       $("submitStatus").className = "formHint";
@@ -774,14 +851,18 @@
       thumbExt: card._thumbExt || "jpg",
       origFile: card._origFile,
       origMime: card._origMime || "image/jpeg",
-      origExt: card._origExt || "jpg"
+      origExt: card._origExt || "jpg",
+      // Kept for a retry of this card, so a send that reached the server
+      // before the connection dropped is not saved as a second listing.
+      requestId: card.dataset.requestId || (card.dataset.requestId = hepiRequestId()),
+      card: card
     };
   }
 
   function runSubmit(payload) {
     var fd = new FormData();
     Object.keys(payload).forEach(function(k) {
-      if (k === "thumbFile" || k === "origFile") return;
+      if (k === "thumbFile" || k === "origFile" || k === "card") return;
       var v = payload[k];
       if (v === true || v === false) fd.append(k, v ? "true" : "false");
       else if (v != null) fd.append(k, String(v));
@@ -835,6 +916,7 @@
         $("submitStatus").textContent = "Listing tersimpan: " + names;
         resetListingCards();
         showMessage("Listing berhasil disimpan ke Drive.");
+        setTimeout(offerFormDone, 300);
         return;
       }
       btn.innerHTML = "Menyimpan " + (i + 1) + "/" + payloads.length + "...";
@@ -843,6 +925,12 @@
         .then(function(res) {
           if (!res || !res.ok) throw new Error("Gagal menyimpan listing " + (i + 1) + ".");
           saved.push(res);
+          // A saved card leaves the form at once, so pressing Simpan again
+          // after a later card fails cannot save it a second time.
+          if (document.querySelectorAll("#listingRows .listingCard").length > 1) {
+            payloads[i].card.remove();
+            refreshRemoveButtons();
+          }
           i += 1;
           next();
         })
@@ -854,9 +942,10 @@
           const msg = err && err.message ? err.message : String(err);
           $("submitStatus").className = "smallHint";
           const prefix = saved.length
-            ? "Sebagian tersimpan (" + saved.map(function(s) { return s.folderName; }).join(", ") + "). "
+            ? "Sebagian tersimpan dan sudah dihapus dari form (" + saved.map(function(s) { return s.folderName; }).join(", ") + "). "
             : "";
-          $("submitStatus").textContent = prefix + "Listing " + (i + 1) + " gagal: " + msg;
+          $("submitStatus").textContent = prefix + "Listing " + (payloads[i].daerah ? "\"" + payloads[i].daerah + "\"" : (i + 1)) + " gagal: " + msg + " Tekan Simpan lagi untuk mencoba ulang.";
+          if (payloads[i].card.scrollIntoView) payloads[i].card.scrollIntoView({ behavior: "smooth", block: "center" });
           if (/admin|akses|adminkantor/i.test(msg)) showDenied();
           if (/login|salah|ngawur/i.test(msg)) openLogin();
         });

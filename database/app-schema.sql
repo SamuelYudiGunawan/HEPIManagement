@@ -108,3 +108,37 @@ CREATE TABLE IF NOT EXISTS hepi_activity_reminders (
   sent_at DATETIME(3) NOT NULL,
   PRIMARY KEY (reminder_date, agent_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The three tables below are also created by the app at startup when
+-- missing (lib/supportDb.js), so an existing database needs no manual step.
+
+-- Listings taken down by the office; the Drive import never adds them back.
+CREATE TABLE IF NOT EXISTS hepi_listing_takedowns (
+  file_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  file_name VARCHAR(512) NOT NULL DEFAULT '',
+  taken_down_by VARCHAR(32) NOT NULL DEFAULT '',
+  taken_down_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (file_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- "This daily job already ran today", shared by every app process.
+-- Deleted after 60 days.
+CREATE TABLE IF NOT EXISTS hepi_job_runs (
+  job VARCHAR(64) CHARACTER SET ascii NOT NULL,
+  run_key VARCHAR(64) CHARACTER SET ascii NOT NULL,
+  claimed_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (job, run_key),
+  KEY ix_hepi_job_runs_claimed (claimed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One answer per client request ID, so a retry after a timeout does not
+-- save twice. Deleted after 3 days.
+CREATE TABLE IF NOT EXISTS hepi_request_keys (
+  request_key VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  agent_code VARCHAR(32) NOT NULL DEFAULT '',
+  status VARCHAR(16) CHARACTER SET ascii NOT NULL,
+  result MEDIUMTEXT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (request_key),
+  KEY ix_hepi_request_keys_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

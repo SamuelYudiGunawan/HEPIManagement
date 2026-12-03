@@ -8,7 +8,8 @@ function hepiApi(path, options) {
     var init = {
       method: method,
       credentials: "same-origin",
-      cache: "no-store",
+      // "no-cache" lets a GET reuse the browser's copy after a 304.
+      cache: options.cache || "no-store",
       headers: { "Accept": "application/json" }
     };
     var controller = typeof AbortController === "function" ? new AbortController() : null;
@@ -26,7 +27,9 @@ function hepiApi(path, options) {
       return res.text().then(function(raw) {
         var data = {};
         try { data = raw ? JSON.parse(raw) : {}; } catch (e) {
-          if (!res.ok) data = { error: raw || res.statusText || "Request failed" };
+          // A non-JSON error is a whole HTML page (maintenance, or the
+          // hosting's own "too large" / "busy" page): never show its markup.
+          if (!res.ok) data = { error: hepiStatusMessage(res.status) };
           else throw new Error("Server mengirim respons yang tidak valid.");
         }
         if (!res.ok) {
@@ -69,6 +72,57 @@ function hepiApi(path, options) {
 
   return request(0);
 }
+
+function hepiStatusMessage(status) {
+  if (status === 401) return "Login dulu.";
+  if (status === 413) return "File terlalu besar untuk dikirim. Kecilkan ukuran foto atau PDF, lalu coba lagi.";
+  if (status === 429) return "Terlalu banyak permintaan. Coba lagi sebentar.";
+  if (status === 503) return "Website sedang dalam perbaikan. Coba lagi beberapa saat lagi.";
+  if (status === 502 || status === 504) return "Server sedang sibuk. Coba lagi beberapa saat lagi.";
+  return "Permintaan gagal (kode " + status + "). Coba lagi.";
+}
+
+// A random ID for one save. The page keeps it until the save succeeds, so
+// when a slow connection makes the phone send the same save again, the
+// server recognises it and does not save twice.
+function hepiRequestId() {
+  var bytes = new Uint8Array(16);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+  else for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.prototype.map.call(bytes, function(b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+}
+
+// On phones the queue tables (Form Listing, Review Form, Revisi) are shown
+// as cards (see .queueTable in styles-v2.css); each cell gets its column
+// name from the table head so the card can show "Status: Menunggu".
+(function () {
+  function labelTables(root) {
+    if (!root || !root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.querySelectorAll("table.queueTable"), function (table) {
+      var heads = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) {
+        return th.textContent.trim();
+      });
+      Array.prototype.forEach.call(table.querySelectorAll("tbody tr"), function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) {
+          if (heads[i] && !td.hasAttribute("data-label")) td.setAttribute("data-label", heads[i]);
+        });
+      });
+    });
+  }
+  function start() {
+    labelTables(document.body);
+    if (typeof MutationObserver !== "function") return;
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        Array.prototype.forEach.call(record.addedNodes, function (node) {
+          if (node.nodeType === 1) labelTables(node.matches && node.matches("table.queueTable") ? node.parentNode : node);
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
 
 if ("serviceWorker" in navigator) {
   // server.js rewrites this literal path to a content-hashed

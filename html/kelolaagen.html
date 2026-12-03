@@ -275,6 +275,10 @@
         btn.disabled = false;
         closeAgentModal();
         let msg = res && res.created ? "Agen ditambahkan." : (res && res.changed ? "Perubahan disimpan." : "Tidak ada perubahan.");
+        if (res && res.listingsUpdated) {
+          msg += "\n\nNama/HP di " + res.listingsUpdated + " listing agen ini ikut diperbarui.";
+        }
+        if (res && res.listingWarning) msg += "\n\n" + res.listingWarning;
         if (res && res.driveWarnings && res.driveWarnings.length) {
           msg += "\n\nCatatan akses Drive Form Listing:\n- " + res.driveWarnings.join("\n- ");
         }

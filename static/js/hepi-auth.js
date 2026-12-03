@@ -8,6 +8,10 @@
   var loginRedirectStarted = false;
   var attendanceNavVisible = false;
   var attendanceNavCheckStarted = false;
+  // Waiting Review Form / Review Revisi requests, for editors.
+  var queueCounts = null;
+  var queueCountsStarted = false;
+  var lastRefreshAt = 0;
 
   function currentReturnTo() {
     return window.location.pathname + window.location.search + window.location.hash;
@@ -37,6 +41,10 @@
     var callbacks = readyCallbacks;
     readyCallbacks = [];
     callbacks.forEach(function (cb) { cb(session); });
+  }
+
+  function isAdminStatus() {
+    return String(session.status || "").toLowerCase().trim() === "admin";
   }
 
   function isListingEditor() {
@@ -74,7 +82,8 @@
       ["/scores", "Skor", false],
       ["/absen", "Absen", false, attendanceNavVisible],
       ["/history", "History", false],
-      ["/closing", "Closing", true],
+      // Closing is saved by admins only (adminkantor gets "akses ditolak").
+      ["/closing", "Closing", true, isAdminStatus()],
       ["/inputlisting", "Input Listing", true],
       ["/form-listing", "Tambah Listing", false],
       ["/form-listing-review", "Review Form", true],
@@ -84,14 +93,41 @@
       ["/kelola-agen", "Kelola Agen", false, session.canManageAgents === true]
     ];
 
+    var counts = queueCounts || {};
+    var countFor = { "/form-listing-review": counts.forms, "/revisi-review": counts.revisions };
+
     nav.innerHTML = links
       .filter(function (link) { return (!link[2] || admin) && (link[3] !== false); })
       .map(function (link) {
         var active = current === link[0] ? " active" : "";
-        return '<a class="appNavLink' + active + '" href="' + link[0] + '" target="_top">' + link[1] + '</a>';
+        var count = Number(countFor[link[0]]) || 0;
+        var badge = count > 0
+          ? ' <span class="navCount" title="' + count + ' menunggu review">' + (count > 99 ? "99+" : count) + '</span>'
+          : "";
+        return '<a class="appNavLink' + active + '" href="' + link[0] + '" target="_top">' + link[1] + badge + '</a>';
       })
       .join("");
   }
+
+  function loadQueueCounts() {
+    if (!session.loggedIn || !isListingEditor() || typeof window.hepiApi !== "function") return;
+    window.hepiApi("/api/review/counts").then(function (counts) {
+      queueCounts = counts || null;
+      renderNavbarLinks();
+    }).catch(function () {});
+  }
+
+  // Coming back to the app (switching tabs, reopening the home-screen app)
+  // refreshes the notification badge and the review counts, at most once
+  // a minute.
+  function refreshOnReturn() {
+    if (document.visibilityState !== "visible" || !session.loggedIn) return;
+    if (Date.now() - lastRefreshAt < 60000) return;
+    lastRefreshAt = Date.now();
+    loadNotifications();
+    loadQueueCounts();
+  }
+  document.addEventListener("visibilitychange", refreshOnReturn);
 
   function maybeShowAttendanceNav() {
     if (!session.loggedIn || attendanceNavCheckStarted || typeof window.hepiApi !== "function") return;
@@ -135,6 +171,11 @@
   function renderNavbar() {
     renderNavbarLinks();
     maybeShowAttendanceNav();
+    if (!queueCountsStarted && session.loggedIn) {
+      queueCountsStarted = true;
+      lastRefreshAt = Date.now();
+      loadQueueCounts();
+    }
     var nav = document.querySelector(".appNav");
     if (!nav) return;
     renderNotificationCenter();
@@ -188,6 +229,26 @@
       });
     });
     wrap.querySelector(".notificationItems").addEventListener("click", function (event) {
+      // Opening a notification also clears it, so the badge only counts
+      // what has not been looked at. keepalive lets the request finish
+      // while the page changes.
+      var opened = event.target.closest(".notificationItem a");
+      if (opened) {
+        var item = opened.closest(".notificationItem");
+        var idButton = item && item.querySelector("[data-notification-clear]");
+        if (idButton && typeof fetch === "function") {
+          try {
+            fetch("/api/notifications/clear", {
+              method: "POST",
+              credentials: "same-origin",
+              keepalive: true,
+              headers: { "Content-Type": "application/json", "Accept": "application/json" },
+              body: JSON.stringify({ id: idButton.getAttribute("data-notification-clear") })
+            }).catch(function () {});
+          } catch (e) {}
+        }
+        return;
+      }
       var clear = event.target.closest("[data-notification-clear]");
       if (!clear) return;
       event.stopPropagation();
@@ -311,7 +372,7 @@
     },
     getSession: function () { return session; },
     isLoggedIn: function () { return !!session.loggedIn; },
-    isAdmin: function () { return String(session.status || "").toLowerCase().trim() === "admin"; },
+    isAdmin: isAdminStatus,
     isListingEditor: isListingEditor,
     renderNavbar: renderNavbar,
     getNama: function () { return session.nama || session.agentCode || ""; },
