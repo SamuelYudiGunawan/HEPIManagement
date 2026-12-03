@@ -80,7 +80,8 @@
       ["/form-listing-review", "Review Form", true],
       ["/revisi-listing", "Revisi", false],
       ["/revisi-review", "Review Revisi", true],
-      ["/import-monitor", "Monitor Import", true]
+      ["/import-monitor", "Monitor Import", true],
+      ["/kelola-agen", "Kelola Agen", false, session.canManageAgents === true]
     ];
 
     nav.innerHTML = links

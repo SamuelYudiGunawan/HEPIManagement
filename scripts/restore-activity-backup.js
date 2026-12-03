@@ -2,13 +2,34 @@
 
 try { require("dotenv").config(); } catch (e) {}
 
-process.env.ACTIVITY_STORAGE = "mysql";
-
 const fs = require("fs");
-const activityDb = require("../lib/activityDb");
 
 const inputPath = process.argv[2];
 const doRestore = process.argv.includes("--restore");
+
+// Supports the activity-only v1 files and the v2 files that can also hold
+// the app tables (agents, form listings, revisions, push subscriptions).
+function readBackup(path) {
+  const backup = JSON.parse(fs.readFileSync(path, "utf8"));
+  if (backup.format === "hepi-activity-backup-v1") {
+    if (!Array.isArray(backup.activity) || !Array.isArray(backup.attendance)) {
+      throw new Error("Incomplete activity backup file.");
+    }
+    return { createdAt: backup.createdAt, activity: backup.activity, attendance: backup.attendance, app: null };
+  }
+  if (backup.format === "hepi-backup-v2") {
+    const hasActivity = Array.isArray(backup.activity) && Array.isArray(backup.attendance);
+    const app = backup.app && typeof backup.app === "object" ? backup.app : null;
+    if (!hasActivity && !app) throw new Error("Backup file has no data sections.");
+    return {
+      createdAt: backup.createdAt,
+      activity: hasActivity ? backup.activity : null,
+      attendance: hasActivity ? backup.attendance : null,
+      app
+    };
+  }
+  throw new Error("Unsupported backup file format.");
+}
 
 async function main() {
   if (!inputPath || inputPath === "--help") {
@@ -19,23 +40,38 @@ async function main() {
   if (!process.env.MYSQL_HOST || !process.env.MYSQL_USER || !process.env.MYSQL_DATABASE || !process.env.MYSQL_PASSWORD) {
     throw new Error("Set MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE before restoring.");
   }
-  const backup = JSON.parse(fs.readFileSync(inputPath, "utf8"));
-  if (backup.format !== "hepi-activity-backup-v1"
-    || !Array.isArray(backup.activity) || !Array.isArray(backup.attendance)) {
-    throw new Error("Unsupported or incomplete activity backup file.");
-  }
+  const backup = readBackup(inputPath);
   console.log("Backup created: " + String(backup.createdAt || "unknown"));
-  console.log("Daily Activity rows: " + backup.activity.length);
-  console.log("Absensi Meeting rows: " + backup.attendance.length);
+  if (backup.activity) {
+    console.log("Daily Activity rows: " + backup.activity.length);
+    console.log("Absensi Meeting rows: " + backup.attendance.length);
+  }
+  if (backup.app) {
+    Object.keys(backup.app).forEach((key) => {
+      if (Array.isArray(backup.app[key])) console.log("App table " + key + ": " + backup.app[key].length + " row(s)");
+    });
+  }
   if (!doRestore) {
     console.log("Dry run only; no database rows were written. Use --restore after reviewing this report.");
     return;
   }
-  const result = await activityDb.importRows(backup.activity, backup.attendance);
-  console.log("Restored rows: Daily Activity=" + result.activity + ", Absensi Meeting=" + result.attendance);
+
+  // Each restore writes only into empty tables and checks row counts.
+  if (backup.activity) {
+    process.env.ACTIVITY_STORAGE = "mysql";
+    const activityDb = require("../lib/activityDb");
+    const result = await activityDb.importRows(backup.activity, backup.attendance);
+    console.log("Restored rows: Daily Activity=" + result.activity + ", Absensi Meeting=" + result.attendance);
+  }
+  if (backup.app) {
+    process.env.APP_DATA_STORAGE = "mysql";
+    const appDb = require("../lib/appDb");
+    const counts = await appDb.importRows(backup.app);
+    console.log("Restored app rows: " + Object.keys(counts).map((key) => key + "=" + counts[key]).join(", "));
+  }
 }
 
 main().catch((error) => {
   console.error(error && error.message ? error.message : "Restore failed.");
   process.exitCode = 1;
-}).finally(() => activityDb.closePool().catch(() => {}));
+}).finally(() => require("../lib/db").closePool().catch(() => {}));

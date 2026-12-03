@@ -224,13 +224,7 @@
         downloadName: isPdf ? (p.name || "form.pdf") : null
       });
     } else {
-      previewShowMedia(isPdf
-        ? {
-            kind: "pdf",
-            src: "https://drive.google.com/file/d/" + encodeURIComponent(p.fileId) + "/preview",
-            downloadHref: "/api/file-download/" + encodeURIComponent(p.fileId)
-          }
-        : { kind: "image", src: "https://lh3.googleusercontent.com/d/" + encodeURIComponent(p.fileId) + "=w1600" });
+      openFormFilePreview(p.fileId, isPdf ? "pdf" : "image");
     }
   }
 
@@ -373,7 +367,7 @@
       + '<td>' + escapeHtml(r.tanggal) + '</td>'
       + '<td>' + statusPillHtml(r.status) + '</td>'
       + '<td>' + (r.narasi ? '<button type="button" class="queueIconBtn" title="Lihat narasi" onclick="previewNarasi(\'' + escapeHtml(r.fileId) + '\')">📃</button>' : "—") + '</td>'
-      + '<td>' + (r.formFileId ? '<button type="button" class="queueIconBtn" title="Lihat form fisik" onclick="openPreview(\'' + escapeHtml(r.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">' + (isPdf ? "📄" : "🖼️") + '</button>' : "—") + '</td>'
+      + '<td>' + (r.formFileId ? '<button type="button" class="queueIconBtn" title="Lihat form fisik" onclick="openFormFilePreview(\'' + escapeHtml(r.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">' + (isPdf ? "📄" : "🖼️") + '</button>' : "—") + '</td>'
       + '<td>' + (r.propertyFileId ? '<button type="button" class="queueIconBtn" title="Lihat foto property" onclick="previewOpenPropertyGallery(\'' + escapeHtml(r.propertyFileId) + '\')">📷</button>' : "—") + '</td>'
       + '<td>' + (r.feedback ? escapeHtml(r.feedback) : "—") + '</td>'
       + '<td>' + (canEdit ? '<button type="button" class="queueTextBtn" onclick="startEdit(\'' + escapeHtml(r.fileId) + '\')">Edit</button>' : "—") + '</td>'

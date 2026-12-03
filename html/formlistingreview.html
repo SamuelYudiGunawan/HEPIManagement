@@ -158,7 +158,7 @@
   function formIconHtml(r) {
     const isPdf = r.formMime === "application/pdf";
     return '<button type="button" class="queueIconBtn" title="Lihat form fisik' + (isPdf ? " (PDF)" : "") + '" '
-      + 'onclick="openPreview(\'' + escapeHtml(r.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">'
+      + 'onclick="openFormFilePreview(\'' + escapeHtml(r.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">'
       + (isPdf ? "📄" : "🖼️") + '</button>';
   }
 

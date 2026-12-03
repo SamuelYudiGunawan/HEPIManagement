@@ -192,6 +192,20 @@
     }
   };
 
+  // Form Listing files are private in Drive; the app serves them after
+  // checking that the viewer owns the submission or is admin/adminkantor.
+  window.formFileUrl = function (fileId, download) {
+    return "/api/form-listing/file/" + encodeURIComponent(fileId) + (download ? "?download=1" : "");
+  };
+
+  window.openFormFilePreview = function (fileId, kind) {
+    if (kind === "pdf") {
+      previewShowMedia({ kind: "pdf", src: formFileUrl(fileId), downloadHref: formFileUrl(fileId, true) });
+    } else {
+      previewShowMedia({ kind: "image", src: formFileUrl(fileId) });
+    }
+  };
+
   window.closePreview = function () {
     teardownZoom();
     galleryItems = null;
