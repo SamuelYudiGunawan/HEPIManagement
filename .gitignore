@@ -6,4 +6,5 @@ service-account.json
 decrypted-backup.json
 data/*.json
 data/*.lock
+data/*.log
 .DS_Store

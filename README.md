@@ -175,7 +175,9 @@ Setup, once:
    npm run move:form-listing:apply
    ```
 
-   For each submission it first removes public links from the folder and its files, then moves the folder. Folder and file IDs do not change, so Review Form data needs no edits. Emptied old folders go to Drive's trash (restorable for about 30 days); anything the script did not recognise stays in the old place for you to check. If some items fail, run the same command again; it continues with what is left.
+   Each submission folder is moved whole (form file and `Foto Property` together), then the public links on the folder and its files are removed. Moving first matters: in the old place the files may also inherit "anyone with the link" from the listing root, which Drive does not let you remove file by file. Folder and file IDs do not change, so Review Form data needs no edits. Emptied old folders go to Drive's trash (restorable for about 30 days); anything the script did not recognise stays in the old place for you to check.
+
+   **Run JS Script** only shows the output when the script ends, so progress is also written to `data/move-form-listing.log` (open it in File Manager while it runs; it shows `Dipindah N/total` with an estimate of the time left). The script exits by itself when done. If some items fail, run the same command again: it continues with what is still in the old place, and retries link removal that failed after a move (remembered in `data/move-form-listing-state.json`).
 4. To re-apply access by hand at any time (for example after editing Data Agen in phpMyAdmin), run `npm run sync:form-listing-access`.
 
 Revision reference photos (`REVISI FOTO`) and listing photos are not affected.
