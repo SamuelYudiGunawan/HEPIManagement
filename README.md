@@ -76,11 +76,34 @@ On the host run `npm install` after upload. Put secrets in hPanel env vars, not 
 
 CloudLinux Node.js Selector creates its own `public/` folder. Our assets are in `static/` so they do not clash. If the site shows **It works!**, delete `public/index.html` that the selector added, then restart the app.
 
-Application root for subdomain `management.hepiproperty.com` is OK as:
+Application root for subdomain `management.hepiproperty.com` is currently:
 
 `/home/u7047694/public_html/management.hepiproperty.com`
 
-as long as that folder contains `server.js` (not a nested extra `website/` folder).
+That folder must contain `server.js` (not a nested extra `website/` folder). It is also the subdomain's public web folder, and LiteSpeed serves any file that exists there directly, before the Node app sees the request. Without the rule below, anyone can download `server.js`, `lib/`, `stderr.log` and everything in `data/` (logs with agent emails, import state). Add this to the `.htaccess` in that folder, outside the `CLOUDLINUX PASSENGER CONFIGURATION` block, which hPanel manages:
+
+```apache
+# HEPI: the Node app serves every page and file itself. Refuse direct
+# downloads of anything stored in this folder (source, logs, data/).
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/$
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [F,L]
+</IfModule>
+```
+
+Then check: `https://management.hepiproperty.com/` and `/manifest.webmanifest` still load, while `/server.js`, `/stderr.log` and `/data/import-state.json` answer 403. Moving the application root outside `public_html` in hPanel also fixes this, but needs the env vars, cron jobs and Run JS Script set up again.
+
+Files the Node app serves must live in `static/`. LiteSpeed also serves the selector's `public/` folder directly, so a file there hides the app's own copy at the same address (the rule above does not cover `public/`). Keep `public/` empty. The first deploy left a copy of the old `static/` there (`manifest.webmanifest`, `sw.js`, `styles.css`, `js/`, `icons/icon-192.png`, `icons/icon-512.png`), which kept the old blue "H" icon on phones installed before 28 September 2026.
+
+### App icon
+
+- Pages always link `/manifest.webmanifest`. Chrome ties an installed app to that address, so never rename the manifest file.
+- To change the icon, add new icon files with a new name (for example `hepi-icon-192-v7.png`) and point the manifest at them. Chrome (version 144 and newer) only downloads icons whose address changed. It checks when the app is opened from the home screen and may ask the user to confirm the new icon ("Review app update" in the ⋮ menu).
+- iPhone/iPad home screen icons, and home screen shortcuts made by Brave, Samsung Internet and other browsers, never update. Remove the icon and add it to the home screen again.
+- The service worker never caches the manifest or icons.
 5. cPanel **Cron Jobs**, every 10 minutes:
 
 ```

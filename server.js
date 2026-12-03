@@ -87,8 +87,10 @@ function sendHtml(reply, filename) {
     .replace('src="/js/hepi-auth.js"', 'src="' + assetUrl("js/hepi-auth.js") + '"')
     .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
     .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"');
+  // Pages keep linking /manifest.webmanifest: Chrome ties an installed app to
+  // its manifest's address, so a renamed manifest can stop it from picking up
+  // a new icon. Change the icon file names inside the manifest instead.
   html = html
-    .replaceAll('href="/manifest.webmanifest"', 'href="/manifest-v5.webmanifest"')
     .replaceAll(
       '<link rel="icon" href="/icons/icon-192.png">',
       '<link rel="icon" type="image/png" sizes="64x64" href="/favicon-v4.png">'
@@ -639,14 +641,13 @@ async function build() {
     requireSession(req);
     const id = req.params.id;
     if (!/^[A-Za-z0-9_-]+$/.test(id)) return reply.code(400).send("bad id");
-    const { buffer, name, mimeType } = await listings.getActiveListingPhotoBytes(id);
-    if (!String(mimeType || "").startsWith("image/")) {
-      return reply.code(415).send("not an image");
-    }
-    reply.header("Content-Type", mimeType);
-    reply.header("Content-Disposition", 'attachment; filename="' + String(name || "foto-listing").replace(/["\\\r\n]/g, "") + '"');
+    const photo = await listings.openActiveListingPhoto(id, { withName: true });
+    const name = String(photo.name || "foto-listing").replace(/["\\\r\n]/g, "");
+    reply.header("Content-Type", photo.mimeType);
+    reply.header("Content-Disposition", 'attachment; filename="' + name + '"');
     reply.header("Cache-Control", "private, no-store");
-    return reply.send(buffer);
+    if (photo.size) reply.header("Content-Length", String(photo.size));
+    return reply.send(photo.stream);
   });
 
   app.get("/api/img-thumb/:id", async (req, reply) => {
@@ -665,13 +666,15 @@ async function build() {
     requireSession(req);
     const id = req.params.id;
     if (!/^[A-Za-z0-9_-]+$/.test(id)) return reply.code(400).send("bad id");
-    const image = await listings.getSharePhotoBytes(id);
-    if (!String(image.mimeType || "").startsWith("image/")) {
-      return reply.code(415).send("not an image");
-    }
-    reply.header("Content-Type", image.mimeType);
-    reply.header("Cache-Control", "private, no-store");
-    return reply.send(image.buffer);
+    const photo = await listings.openActiveListingPhoto(id);
+    // The page adds ?v=<active photo ID>. While that still matches, the
+    // browser may keep the bytes, so sharing the same listing again is
+    // instant; a new active photo gets a new URL.
+    const version = String(req.query.v || "");
+    reply.header("Content-Type", photo.mimeType);
+    reply.header("Cache-Control", version && version === photo.photoId ? "private, max-age=86400" : "private, no-store");
+    if (photo.size) reply.header("Content-Length", String(photo.size));
+    return reply.send(photo.stream);
   });
 
   app.post("/api/narratives", async (req) => {

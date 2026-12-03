@@ -1333,6 +1333,18 @@
     </div>
   </div>
 
+  <!-- SHARE READY MODAL: the photo took longer than the browser allows
+       between a tap and the share menu, so one more tap opens it. -->
+  <div id="shareReadyModal" class="sold-modal">
+    <div class="sold-box">
+      <div class="sold-text">✅ Foto sudah siap. Ketuk BAGIKAN untuk membuka menu share.</div>
+      <div class="sold-buttons">
+        <button type="button" onclick="closeShareReady()" style="background:#9ca3af;">Batal</button>
+        <button type="button" onclick="shareReadyTapped()">📤 BAGIKAN</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MESSAGE MODAL -->
   <div id="messageModal" class="sold-modal">
     <div class="sold-box">
@@ -2905,6 +2917,119 @@
         });
     }
 
+    // Prepared share photos and captions by listing, so sharing the same
+    // listing again skips the download. Kept small: each one is the
+    // full-quality original photo.
+    const SHARE_CACHE = new Map();
+    const SHARE_CACHE_MAX = 4;
+    const SHARE_CACHE_MS = 10 * 60 * 1000;
+
+    function sharePhotoVersion(fileId) {
+      const item = ALL_DATA.find(x => safeStr(x.fileId) === safeStr(fileId));
+      return item && item.thumbnail ? String(item.thumbnail) : "";
+    }
+
+    function imageExtensionFor(mime) {
+      return /png/i.test(mime) ? "png"
+        : /webp/i.test(mime) ? "webp"
+          : /heic/i.test(mime) ? "heic"
+            : /heif/i.test(mime) ? "heif"
+              : /avif/i.test(mime) ? "avif"
+                : /gif/i.test(mime) ? "gif"
+                  : /bmp/i.test(mime) ? "bmp"
+                    : /tiff?/i.test(mime) ? "tif" : "jpg";
+    }
+
+    // Fetches the active photo and the narrative in parallel. The photo URL
+    // carries the active photo ID, so the browser can also keep it between
+    // page loads until the listing gets a new photo.
+    async function prepareShare(fileId) {
+      const version = sharePhotoVersion(fileId);
+      const key = fileId + "|" + version;
+      const hit = SHARE_CACHE.get(key);
+      if (hit && Date.now() - hit.at < SHARE_CACHE_MS) {
+        SHARE_CACHE.delete(key);
+        SHARE_CACHE.set(key, hit);
+        return hit;
+      }
+
+      const imageUrl = "/api/listing-share-image/" + encodeURIComponent(fileId)
+        + (version ? "?v=" + encodeURIComponent(version) : "");
+      const imagePromise = fetch(imageUrl, { credentials: "same-origin" })
+        .then(function(res) {
+          if (!res.ok) throw new Error("Foto aktif tidak ditemukan atau tidak bisa diunduh.");
+          return res.blob();
+        });
+
+      const narrativePromise = hepiApi("/api/narrative/" + encodeURIComponent(fileId))
+        .then(function(res) {
+          if (res && res.success && res.content) return parseNarrative(res.content, fileId) || "";
+          return "";
+        })
+        .catch(function() { return ""; });
+
+      const results = await Promise.all([imagePromise, narrativePromise]);
+      const blob = results[0];
+      const mime = blob && blob.type ? blob.type : "image/jpeg";
+      const entry = {
+        file: blob ? new File([blob], "hepi-properti." + imageExtensionFor(mime), { type: mime }) : null,
+        text: results[1] || "",
+        at: Date.now()
+      };
+      // A missing caption may be a failed request, so it is not kept.
+      if (entry.file && entry.text) {
+        SHARE_CACHE.set(key, entry);
+        while (SHARE_CACHE.size > SHARE_CACHE_MAX) SHARE_CACHE.delete(SHARE_CACHE.keys().next().value);
+      }
+      return entry;
+    }
+
+    function copyCaption(text) {
+      if (text && navigator.clipboard && navigator.clipboard.writeText) {
+        // Not awaited, so it cannot use up the tap's share window.
+        navigator.clipboard.writeText(text).catch(function() {});
+      }
+    }
+
+    // Browsers only open the share menu shortly after a tap (about 5 seconds
+    // in Chrome, less in Safari). When the photo took longer than that, ask
+    // for one more tap instead of failing with "Must be handling a user
+    // gesture".
+    let pendingShare = null;
+
+    async function shareWithinGesture(shareData) {
+      const activation = navigator.userActivation;
+      if (!activation || activation.isActive) {
+        copyCaption(shareData.text);
+        try {
+          await navigator.share(shareData);
+          return;
+        } catch (err) {
+          if (!err || err.name !== "NotAllowedError") throw err;
+        }
+      }
+      pendingShare = shareData;
+      $("shareReadyModal").style.display = "block";
+    }
+
+    function closeShareReady() {
+      pendingShare = null;
+      $("shareReadyModal").style.display = "none";
+    }
+
+    function shareReadyTapped() {
+      const shareData = pendingShare;
+      closeShareReady();
+      if (!shareData) return;
+      copyCaption(shareData.text);
+      // Called directly from the tap, before anything is awaited.
+      navigator.share(shareData).catch(function(err) {
+        if (err && err.name !== "AbortError") {
+          showMessage("⚠️ Share gagal: " + escapeHtml(err.message || String(err)));
+        }
+      });
+    }
+
     async function shareCard(fileId, btnEl) {
       if (!fileId) { showMessage("⚠️ File ID tidak ditemukan."); return; }
 
@@ -2914,60 +3039,21 @@
 
       try {
         const shareUrl = getShareUrl(fileId);
-
-        // Fetch the raw photo bytes for the active Drive ID in Data Properti
-        // and the narrative text in parallel. This also matters for iOS:
-        // Safari only allows navigator.share() while the tap's "user
-        // activation" is still active, and a slow rendering step (this used
-        // to be an html2canvas screenshot of the whole card) can eat that
-        // window and make Safari silently refuse the share — a plain image
-        // fetch is far faster.
-        const imagePromise = fetch("/api/listing-share-image/" + encodeURIComponent(fileId), {
-          credentials: "same-origin"
-        })
-          .then(function(res) {
-            if (!res.ok) throw new Error("Foto aktif tidak ditemukan atau tidak bisa diunduh.");
-            return res.blob();
-          });
-
-        const narrativePromise = hepiApi("/api/narrative/" + encodeURIComponent(fileId))
-          .then(function(res) {
-            if (res && res.success && res.content) return parseNarrative(res.content, fileId) || "";
-            return "";
-          })
-          .catch(function() { return ""; });
-
-        const results = await Promise.all([imagePromise, narrativePromise]);
-        const blob = results[0];
-        const narasi = results[1];
-        const imageMime = blob && blob.type ? blob.type : "image/jpeg";
-        const imageExtension = /png/i.test(imageMime) ? "png"
-          : /webp/i.test(imageMime) ? "webp"
-            : /heic/i.test(imageMime) ? "heic"
-              : /heif/i.test(imageMime) ? "heif"
-                : /avif/i.test(imageMime) ? "avif"
-                  : /gif/i.test(imageMime) ? "gif"
-                    : /bmp/i.test(imageMime) ? "bmp"
-                      : /tiff?/i.test(imageMime) ? "tif" : "jpg";
-        const imageFile = blob ? new File([blob], "hepi-properti." + imageExtension, { type: imageMime }) : null;
+        const prepared = await prepareShare(fileId);
 
         // No link in the shared text — Instagram (the main reason for
         // this) doesn't even accept a "text" field on a native share at
         // all, so the caption also gets copied to the clipboard: share the
         // photo, then just paste this in as the caption.
-        const shareText = narasi || "";
+        const shareText = prepared.text || "";
+        const imageFile = prepared.file;
 
         if (navigator.share) {
           const shareData = { title: "Properti HEPI", text: shareText };
           if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
             shareData.files = [imageFile];
           }
-          if (shareText && navigator.clipboard && navigator.clipboard.writeText) {
-            // Fire-and-forget: not awaited, so it can't eat into iOS's
-            // narrow user-activation window for navigator.share() below.
-            navigator.clipboard.writeText(shareText).catch(function() {});
-          }
-          await navigator.share(shareData);
+          await shareWithinGesture(shareData);
         } else {
           // Desktop fallback: copy link to clipboard
           if (navigator.clipboard && navigator.clipboard.writeText) {

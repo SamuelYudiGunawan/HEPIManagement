@@ -1,17 +1,17 @@
-const CACHE = "hepi-static-v15";
+const CACHE = "hepi-static-v16";
 console.log("[SW] Loaded:", self.location.href);
 // styles/js are now served from content-hashed /assets/<hash>/... URLs (see
 // server.js) — a given hash never changes meaning, so those are safe to
 // cache-first forever and don't need to be precached by exact path here.
-const ASSETS = [
-  "/manifest-v5.webmanifest",
-  "/apple-touch-icon.png",
-  "/apple-touch-icon-v5.png",
-  "/apple-touch-icon-v4.png",
-  "/favicon-v4.png",
-  "/icons/hepi-icon-192-v4.png",
-  "/icons/hepi-icon-512-v4.png"
-];
+// The manifest and app icons are never cached here (see isAppIdentity), so
+// an icon change always reaches the phone.
+const ASSETS = [];
+
+function isAppIdentity(pathname) {
+  return /\.webmanifest$/.test(pathname)
+    || pathname.indexOf("/icons/") === 0
+    || /^\/(apple-touch-icon|favicon)/.test(pathname);
+}
 
 self.addEventListener("install", function(event) {
   event.waitUntil(
@@ -44,6 +44,7 @@ self.addEventListener("fetch", function(event) {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   if (url.pathname.indexOf("/api/") === 0) return;
+  if (isAppIdentity(url.pathname)) return;
 
   if (req.mode === "navigate") {
     event.respondWith(fetch(req).catch(function() {
