@@ -353,6 +353,7 @@
   }
   #previewZoomPct { font-size: 13px; color: #666; min-width: 44px; text-align: center; }
   .previewImgWrap { display: flex; align-items: center; justify-content: center; min-width: 100%; min-height: 100%; }
+  .previewImgStatus { padding: 24px; color: #555; font-size: 15px; text-align: center; }
   .previewBody.zoomed { align-items: flex-start; justify-content: flex-start; }
   .previewGalleryNav { position: absolute; inset: 0; pointer-events: none; }
   .previewNavBtn {

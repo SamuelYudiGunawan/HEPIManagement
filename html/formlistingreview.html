@@ -162,9 +162,15 @@
       + (isPdf ? "📄" : "🖼️") + '</button>';
   }
 
+  // Rows still waiting for review (Menunggu, Menunggu Revisi) load the rest
+  // of their photos in the background; finished rows only load what is shown.
+  function isWaiting(r) {
+    return r.status !== "selesai";
+  }
+
   function propertyIconHtml(r) {
     return '<button type="button" class="queueIconBtn" title="Lihat foto property" '
-      + 'onclick="previewOpenPropertyGallery(\'' + escapeHtml(r.propertyFileId) + '\')">📷</button>';
+      + 'onclick="previewOpenPropertyGallery(\'' + escapeHtml(r.propertyFileId) + '\', ' + (isWaiting(r) ? "true" : "false") + ')">📷</button>';
   }
 
   function feedbackIconHtml(r) {

@@ -64,7 +64,7 @@ const PUBLIC_ROUTES = new Set([]);
 
 // Content-hashed asset URLs: the hash is derived from the file's own
 // bytes, so any edit to styles-v2.css / hepi-api.js / textsize.js /
-// preview-modal.js changes
+// preview-modal.js / image-compress.js changes
 // the URL automatically — both the browser's Service Worker cache and the
 // host's edge cache (which was ignoring cache-busting query strings) treat
 // a changed path as a brand-new resource, no manual rename needed anymore.
@@ -88,7 +88,8 @@ function sendHtml(reply, filename) {
     .replace('src="/js/hepi-api.js"', 'src="' + assetUrl("js/hepi-api.js") + '"')
     .replace('src="/js/hepi-auth.js"', 'src="' + assetUrl("js/hepi-auth.js") + '"')
     .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
-    .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"');
+    .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"')
+    .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"');
   // Pages keep linking /manifest.webmanifest: Chrome ties an installed app to
   // its manifest's address, so a renamed manifest can stop it from picking up
   // a new icon. Change the icon file names inside the manifest instead.
@@ -622,16 +623,24 @@ async function build() {
     const { agentCode } = requireSession(req);
     const id = req.params.id;
     if (!/^[A-Za-z0-9_-]+$/.test(id)) return reply.code(400).send("bad id");
-    const { buffer, name, mimeType } = await formListing.getAuthorizedFile(agentCode, id);
-    const type = String(mimeType || "").toLowerCase();
+    const file = await formListing.openAuthorizedFile(agentCode, id, req.headers["if-none-match"]);
+    // Photos never change (an edit uploads new photo files), so the browser
+    // may keep them for a day. The form file is rewritten when a submission
+    // is edited: the browser keeps it but asks first, and gets a quick
+    // "not modified" (no Drive download) when it is still the same.
+    reply.header("Cache-Control", file.changesInPlace ? "private, no-cache" : "private, max-age=86400");
+    reply.header("ETag", file.tag);
+    if (file.notModified) return reply.code(304).send();
+    const type = String(file.mimeType || "").toLowerCase();
     const inline = !forceDownload && String(req.query.download || "") !== "1" && INLINE_FORM_TYPES.has(type);
-    const safeName = String(name || "download").replace(/["\\\r\n]/g, "");
+    const safeName = String(file.name || "download").replace(/["\\\r\n]/g, "");
     reply.header("Content-Type", inline ? type : (type === "application/pdf" ? type : "application/octet-stream"));
     reply.header("Content-Disposition", (inline ? "inline" : "attachment") + '; filename="' + safeName + '"');
-    reply.header("Cache-Control", "private, max-age=3600");
+    // Lets the browser and the PDF viewer show how far the download is.
+    if (file.size) reply.header("Content-Length", String(file.size));
     // The PDF preview shows this response in an iframe on our own pages.
     if (inline && type === "application/pdf") reply.header("X-Frame-Options", "SAMEORIGIN");
-    return reply.send(buffer);
+    return reply.send(file.stream);
   }
 
   app.get("/api/form-listing/file/:id", async (req, reply) => sendFormListingFile(req, reply, false));

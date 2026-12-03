@@ -245,6 +245,22 @@
     }
     $("queueArea").innerHTML = html;
     loadNarasiEditors();
+    preloadWaitingPhotos(waiting.concat(waitingRevision));
+  }
+
+  // The photos of requests still waiting (Menunggu, Menunggu Revisi) load in
+  // the background, one at a time and at most 10 requests, so tapping 📷 is
+  // instant. Finished requests are not preloaded.
+  let photosPreloaded = false;
+  function preloadWaitingPhotos(rows) {
+    if (photosPreloaded || typeof previewPreloadImages !== "function") return;
+    photosPreloaded = true;
+    const urls = [];
+    rows.slice(0, 10).forEach(function(r) {
+      if (r.fotoBaruId) urls.push(previewImageUrl(r.fotoBaruId));
+      if (r.thumbnailId) urls.push(previewImageUrl(r.thumbnailId));
+    });
+    previewPreloadImages(urls);
   }
 
   function toggleDone() {

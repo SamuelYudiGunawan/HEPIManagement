@@ -1293,6 +1293,7 @@
   <script src="/js/hepi-auth.js"></script>
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
+  <script src="/js/image-compress.js"></script>
 </head>
 <body>
   <!-- LOGIN MODAL -->
@@ -3202,9 +3203,16 @@
       if (revisiTargetRevisionId) fd.append("revisionId", revisiTargetRevisionId);
       fd.append("perubahan", JSON.stringify(perubahan));
       fd.append("catatan", catatan);
-      if (fotoFile) fd.append("foto", fotoFile, fotoFile.name);
-
-      hepiApi("/api/revision/submit", { formData: fd })
+      // The reference photo is only for the reviewer, so it is shrunk like
+      // the Form Listing photos; this also makes the upload faster.
+      const fotoReady = fotoFile && window.hepiShrinkPhoto
+        ? hepiShrinkPhoto(fotoFile, { maxDim: 1920, quality: 0.85 })
+        : Promise.resolve(fotoFile);
+      fotoReady
+        .then(function(foto) {
+          if (foto) fd.append("foto", foto, foto.name);
+          return hepiApi("/api/revision/submit", { formData: fd });
+        })
         .then(function() {
           btn.disabled = false;
           btn.innerHTML = original;

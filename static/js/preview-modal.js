@@ -151,9 +151,23 @@
       body.classList.remove("pdfMode");
       var container = document.createElement("div");
       container.className = "previewImgWrap";
+      // Shown until the photo arrives, so a slow photo does not look like an
+      // empty box.
+      var status = document.createElement("div");
+      status.className = "previewImgStatus";
+      status.textContent = "Memuat foto...";
       var img = document.createElement("img");
-      img.src = opts.src;
       img.alt = "preview";
+      img.addEventListener("load", function () {
+        if (status.parentNode) status.parentNode.removeChild(status);
+      }, { once: true });
+      img.addEventListener("error", function () {
+        status.textContent = "Gagal memuat foto.";
+        img.style.display = "none";
+        if (!status.parentNode && img.parentNode) img.parentNode.insertBefore(status, img);
+      }, { once: true });
+      img.src = opts.src;
+      if (!img.complete) container.appendChild(status);
       container.appendChild(img);
       body.innerHTML = "";
       body.appendChild(container);
@@ -177,6 +191,10 @@
     $("previewModal").style.display = "block";
   };
 
+  window.previewImageUrl = function (fileId) {
+    return "https://lh3.googleusercontent.com/d/" + encodeURIComponent(fileId) + "=w1600";
+  };
+
   window.openPreview = function (fileId, kind) {
     if (kind === "pdf") {
       previewShowMedia({
@@ -185,10 +203,7 @@
         downloadHref: "/api/file-download/" + encodeURIComponent(fileId)
       });
     } else {
-      previewShowMedia({
-        kind: "image",
-        src: "https://lh3.googleusercontent.com/d/" + encodeURIComponent(fileId) + "=w1600"
-      });
+      previewShowMedia({ kind: "image", src: previewImageUrl(fileId) });
     }
   };
 
@@ -271,14 +286,39 @@
     renderGalleryFrame();
   };
 
+  // Loads images into the browser cache one at a time, so opening them
+  // later is instant. Skipped when the phone asks to save data or is on a
+  // very slow connection.
+  window.previewPreloadImages = function (urls, limit) {
+    var conn = navigator.connection || {};
+    if (conn.saveData || /(^|-)2g$/.test(String(conn.effectiveType || ""))) return;
+    var queue = [];
+    (urls || []).forEach(function (u) { if (u && queue.indexOf(u) < 0) queue.push(u); });
+    if (limit) queue = queue.slice(0, limit);
+    function next() {
+      var url = queue.shift();
+      if (!url) return;
+      var img = new Image();
+      img.onload = img.onerror = function () { setTimeout(next, 0); };
+      img.src = url;
+    }
+    next();
+  };
+
   // Fetches the actual photo list for a Form Listing property_file_id (which
   // may be a single legacy file or a folder of up to 5 photos — the server
   // resolves either shape into the same array) and opens it as a gallery.
-  window.previewOpenPropertyGallery = function (propertyFileId) {
+  // With preload, the other photos load in the background while the first
+  // one is shown, so the next/previous buttons are instant.
+  window.previewOpenPropertyGallery = function (propertyFileId, preload) {
     previewShowHtml('<div class="narasiPreviewText">Memuat...</div>');
     hepiApi("/api/form-listing/property-photos/" + encodeURIComponent(propertyFileId))
       .then(function (res) {
-        previewShowGallery((res && res.photos) || []);
+        var photos = (res && res.photos) || [];
+        previewShowGallery(photos);
+        if (preload && photos.length > 1) {
+          previewPreloadImages(photos.slice(1).map(galleryItemSrc));
+        }
       })
       .catch(function (err) {
         previewShowHtml('<div class="narasiPreviewText">Gagal memuat foto: ' + escAttr(err && err.message ? err.message : String(err)) + '</div>');
