@@ -95,6 +95,10 @@ async function removeRows(groups) {
 
 async function main() {
   if (!SHEETS_ID) throw new Error("GOOGLE_SHEETS_ID belum diatur.");
+  if (process.argv.includes("--apply") && require("../lib/propertyStore").enabled()) {
+    throw new Error("LISTING_STORAGE=mysql: Data Properti ada di MySQL dan sheet hanya salinan backup yang ditimpa website. "
+      + "Script ini hanya mengubah sheet, jadi --apply hanya boleh dengan LISTING_STORAGE=sheets.");
+  }
   const values = await sheets.getValues(SHEET_NAMES.PROPERTIES, "A1:AZ");
   const groups = findDuplicateGroups(values);
   const report = {

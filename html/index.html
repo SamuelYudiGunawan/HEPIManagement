@@ -1759,6 +1759,8 @@
 
     let ALL_DATA = [];
     let TODAY_REVIEW_ITEMS = null;
+    let TODAY_REVIEW_REQUEST = null;
+    let TODAY_REVIEW_KEY = "";
     let TODAY_REVIEW_MODE_ACTIVE = false;
     let HOT_FILTER_MODE_ACTIVE = false;
     let soldFileId = "";
@@ -2250,20 +2252,31 @@
       });
     }
 
+    // Fetches today's items. Items already on hand (from the page-load
+    // preload or an earlier visit) stay on screen while this runs, and the
+    // list is only redrawn when the fresh copy differs.
     function loadTodayReviewItems() {
-      TODAY_REVIEW_ITEMS = null;
-      hepiApi("/api/review/today", { body: {} })
+      if (TODAY_REVIEW_REQUEST) return TODAY_REVIEW_REQUEST;
+      TODAY_REVIEW_REQUEST = hepiApi("/api/review/today", { body: {} })
         .then(function(res) {
-          TODAY_REVIEW_ITEMS = (res && Array.isArray(res.items)) ? res.items : [];
-          if (TODAY_REVIEW_MODE_ACTIVE) render();
+          const items = (res && Array.isArray(res.items)) ? res.items : [];
+          const key = JSON.stringify(items);
+          const changed = TODAY_REVIEW_ITEMS === null || key !== TODAY_REVIEW_KEY;
+          TODAY_REVIEW_ITEMS = items;
+          TODAY_REVIEW_KEY = key;
+          if (changed && TODAY_REVIEW_MODE_ACTIVE) render();
         })
         .catch(function(err) {
-          TODAY_REVIEW_ITEMS = [];
+          if (TODAY_REVIEW_ITEMS !== null) return;
           if (TODAY_REVIEW_MODE_ACTIVE) {
             $("stats").innerHTML = "Gagal memuat listing & revisi hari ini: " + escapeHtml(err && err.message ? err.message : "Unknown error");
             $("results").innerHTML = "";
           }
+        })
+        .finally(function() {
+          TODAY_REVIEW_REQUEST = null;
         });
+      return TODAY_REVIEW_REQUEST;
     }
 
     function applyFilterState(state) {
@@ -2283,8 +2296,12 @@
       $("hotFilterBtn").classList.remove("active");
       TODAY_REVIEW_MODE_ACTIVE = true;
       $("todayReviewBtn").classList.add("active");
-      $("stats").innerHTML = "⏳ Memuat listing & revisi hari ini...";
-      $("results").innerHTML = "";
+      if (TODAY_REVIEW_ITEMS !== null) {
+        render();
+      } else {
+        $("stats").innerHTML = "⏳ Memuat listing & revisi hari ini...";
+        $("results").innerHTML = "";
+      }
       loadTodayReviewItems();
     }
 

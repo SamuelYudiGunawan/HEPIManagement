@@ -2,7 +2,7 @@
 
 **This folder is the whole Node website.** Zip it (or push only `website/`) to cPanel. Leave the Apps Script files (`code.gs`, HTML at the repo root) on Google — do not upload those.
 
-Node.js + Fastify. Listing metadata and listing files continue to use **Google Sheets** and **Google Drive**. Daily Activity and Meeting Attendance can use MySQL after the full history is imported, and so can Data Agen, Review Form, Review Revisi, notifications, push subscriptions and activity reminders. Search, Input Listing, scores, history, and closing work on your own domain. The site is a PWA so you can wrap it as an Android `.apk` later.
+Node.js + Fastify. Listing photos and files stay in **Google Drive**. Listing data (Data Properti) lives in **Google Sheets** until `LISTING_STORAGE=mysql`; after that MySQL is the main store and the sheet is kept as a backup copy. Daily Activity and Meeting Attendance can use MySQL after the full history is imported, and so can Data Agen, Review Form, Review Revisi, notifications, push subscriptions and activity reminders. Search, Input Listing, scores, history, and closing work on your own domain. The site is a PWA so you can wrap it as an Android `.apk` later.
 
 The `thumbnail` cell in `Data Properti` points to the edited/designed photo used for the listing. The page may request a resized preview, but Share and Download read the original bytes of that same Drive file ID. The untouched uploaded source is stored separately with a `- Original` filename; it does not replace the edited photo in the sheet.
 
@@ -121,7 +121,7 @@ Until this cron is stable, you can leave GAS import on.
 
 ## Move Activity and Attendance to MySQL
 
-The app defaults to Google Sheets until `ACTIVITY_STORAGE=mysql` is set. Listing metadata, photos, and documents stay in Google Sheets/Drive.
+The app defaults to Google Sheets until `ACTIVITY_STORAGE=mysql` is set. Listing data has its own switch (see **Move Data Properti to MySQL**); photos and documents stay in Google Drive.
 
 1. In hPanel, create a MySQL database and user. Import [`database/activity-schema.sql`](database/activity-schema.sql) through phpMyAdmin. If you already created the tables from an earlier version of the schema, run [`database/activity-schema-upgrade-signed-counts.sql`](database/activity-schema-upgrade-signed-counts.sql) before importing; this allows historical negative activity corrections such as `-1` to be stored. The runtime app only needs `SELECT`, `INSERT`, and `UPDATE` on these two tables; schema setup is done separately.
 2. Set `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_CONNECTION_LIMIT=5`, and `MYSQL_SSL` in the Node app environment. Keep the database limited to local hosting access unless remote access is required for a controlled recovery.
@@ -169,6 +169,28 @@ Hostinger shared hosting limits each database to about 3 GB and suspends writes 
 - Review Form and Review Revisi rows are kept permanently; they are business records and stay small.
 - `LOG_LEVEL` defaults to `warn`, so the hosting log no longer records every request. Expected 4xx answers (not logged in, no access, invalid input) are not logged as errors.
 
+## Move Data Properti to MySQL
+
+The app reads and writes the `Data Properti` sheet until `LISTING_STORAGE=mysql` is set. With MySQL, search, "Listing & Revisi Hari Ini", SOLD, HOT, revisions, takedown and the Drive import all use the `hepi_listings` table, which is much faster than reading the whole sheet. Photos and `.txt` narratives stay in Google Drive; the table stores the same columns as the sheet, including the Drive IDs.
+
+**The sheet stays up to date as a backup copy.** About 15 seconds after any listing change, the website rewrites the whole `Data Properti` sheet from MySQL (same columns and order; rows of deleted listings are cleared at the bottom). The 10-minute import cron checks again, so a copy missed by an app restart is caught up, and its response includes `listingSheetBackup`. If Google Sheets is unavailable, the website keeps working and the next run copies again. The website never reads the sheet in this mode, so **do not edit Data Properti in Google Sheets after the switch**: those edits are overwritten by the next copy. `LOG SOLD` and `LOG HOT` stay in Google Sheets and are written in the background, so a slow Sheets API no longer delays the SOLD and HOT buttons.
+
+1. In phpMyAdmin, import [`database/listing-schema.sql`](database/listing-schema.sql) into the existing database. The runtime app needs `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `hepi_listings` (`DELETE` is used by takedown).
+2. Deploy this version with `LISTING_STORAGE=sheets` (unchanged behaviour), then run the dry run from **Setup Node.js App → Run JS Script** (`migrate:listings`) or:
+
+   ```bash
+   npm run migrate:listings
+   ```
+
+   It prints the number of listings and warnings for rows it will leave out or merge. A row without a valid file ID is left out. When a file ID appears on more than one row, only the last row is kept; it keeps SOLD/HOT if any copy had it and the newest `last_updated`. Fix anything unexpected in the sheet and run it again.
+3. In Google Sheets, make a copy of the spreadsheet (**File → Make a copy**) as an extra rollback point.
+4. During a quiet window set `MAINTENANCE_MODE=true` and restart (this also pauses the import cron), run `npm run migrate:listings:import`, then set `LISTING_STORAGE=mysql`, `MAINTENANCE_MODE=false` and restart. The import only writes into an empty table, runs in one transaction and checks the final row count. If the table is missing, the app does not start instead of falling back to the sheet.
+5. Check that search shows the listings, then mark one listing SOLD and back. Within a minute the Data Properti sheet shows the change.
+
+To roll back, set `LISTING_STORAGE=sheets` and restart: the website then uses the backup sheet, which has every change up to the last copy. To switch to MySQL again later, empty `hepi_listings` first (the import refuses a table that has rows) and repeat step 4.
+
+The maintenance scripts `dedupe-listings.js`, `repair-folder-links.js` and `migrate-legacy-folders.js` edit the sheet directly, so with `LISTING_STORAGE=mysql` they refuse `--apply`. `share-existing-thumbnails.js` only reads the sheet and still works.
+
 ## Private Form Listing Folders
 
 By default, Form Listing uploads sit in `FORM LISTING` inside the listing root and every file has an "anyone with the link" share, so everyone who can open the listing root can also see every agent's forms. With `FORM_LISTING_ROOT_FOLDER_ID` set, they move to a separate private root instead:
@@ -212,7 +234,7 @@ Revision reference photos (`REVISI FOTO`) and listing photos are not affected.
 
 ## Encrypted Drive Backups
 
-Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`) and Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
+Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), and Data Properti (`LISTING_STORAGE=mysql`). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
 
 1. Create a private Drive folder that is not shared with agents. Set its ID as `ACTIVITY_BACKUP_FOLDER_ID`.
 2. Generate a key pair on a trusted computer, storing the private key outside the website project:
@@ -228,7 +250,7 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
    curl -fsS -X POST -H "X-Cron-Token: CRON_SECRET" "https://YOUR-DOMAIN/api/cron/activity-backup"
    ```
 
-   The endpoint requires the cron token in a header, at least one of the two storage switches set to MySQL, Google Drive credentials, the private folder ID, and the public key. New backup files are named `hepi-data-<timestamp>.enc.json`.
+   The endpoint requires the cron token in a header, at least one of the three storage switches set to MySQL, Google Drive credentials, the private folder ID, and the public key. New backup files are named `hepi-data-<timestamp>.enc.json`.
 
    After each successful upload, older backups are rotated. The newest backup of each of the last `BACKUP_KEEP_DAILY` (7) days, `BACKUP_KEEP_WEEKLY` (8) weeks and `BACKUP_KEEP_MONTHLY` (12) months is kept, which is about 25 files with a daily cron. Everything older is moved to Drive's trash, where it can still be restored for about 30 days. Only files named `hepi-data-*.enc.json` or `hepi-activity-*.enc.json` are touched, the newest backup is always kept, and at most 100 files are trashed per run. Set `BACKUP_ROTATION=off` to keep every backup. The cron response includes a `rotation` summary.
 4. To recover a backup, download the encrypted file from Drive and decrypt it on the trusted computer:

@@ -2,7 +2,7 @@
   "name": "hepi-listings",
   "version": "1.0.0",
   "private": true,
-  "description": "HEPI Property Listings — Node.js Fastify website (Google Sheets/Drive with MySQL for activity, attendance, agents, reviews and notifications)",
+  "description": "HEPI Property Listings — Node.js Fastify website (Google Sheets/Drive with MySQL for listings, activity, attendance, agents, reviews and notifications)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -10,6 +10,8 @@
     "migrate:activity:import": "node --disable-wasm-trap-handler scripts/migrate-activity-to-mysql.js --import",
     "migrate:app": "node --disable-wasm-trap-handler scripts/migrate-app-data-to-mysql.js",
     "migrate:app:import": "node --disable-wasm-trap-handler scripts/migrate-app-data-to-mysql.js --import",
+    "migrate:listings": "node --disable-wasm-trap-handler scripts/migrate-listings-to-mysql.js",
+    "migrate:listings:import": "node --disable-wasm-trap-handler scripts/migrate-listings-to-mysql.js --import",
     "move:form-listing": "node --disable-wasm-trap-handler scripts/move-form-listing-private.js",
     "move:form-listing:apply": "node --disable-wasm-trap-handler scripts/move-form-listing-private.js --apply",
     "sync:form-listing-access": "node --disable-wasm-trap-handler scripts/move-form-listing-private.js --sync-only --apply",

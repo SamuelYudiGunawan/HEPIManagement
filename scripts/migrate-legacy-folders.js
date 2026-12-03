@@ -138,6 +138,10 @@ async function applyPlan(plan) {
 
 async function main() {
   if (!SHEETS_ID || !ROOT_FOLDER_ID) throw new Error("GOOGLE_SHEETS_ID dan GOOGLE_DRIVE_ROOT_FOLDER_ID wajib diatur.");
+  if (process.argv.includes("--apply") && require("../lib/propertyStore").enabled()) {
+    throw new Error("LISTING_STORAGE=mysql: Data Properti ada di MySQL dan sheet hanya salinan backup yang ditimpa website. "
+      + "Script ini hanya mengubah sheet, jadi --apply hanya boleh dengan LISTING_STORAGE=sheets.");
+  }
   const plan = await buildPlan();
   console.log(JSON.stringify({
     groups: plan.length,

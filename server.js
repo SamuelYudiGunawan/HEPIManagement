@@ -20,6 +20,8 @@ const activity = require("./lib/activity");
 const attendance = require("./lib/attendance");
 const activityDb = require("./lib/activityDb");
 const appDb = require("./lib/appDb");
+const propertyStore = require("./lib/propertyStore");
+const listingMirror = require("./lib/listingMirror");
 const appMaintenance = require("./lib/appMaintenance");
 const agentManage = require("./lib/agentManage");
 const formListingDrive = require("./lib/formListingDrive");
@@ -338,6 +340,7 @@ async function build() {
 
   if (activityDb.enabled()) await activityDb.checkSchema();
   if (appDb.enabled()) await appDb.checkSchema();
+  if (propertyStore.enabled()) await propertyStore.checkSchema();
 
   await app.register(rateLimit, {
     global: true,
@@ -992,10 +995,13 @@ async function build() {
     const importResult = force
       ? await importer.runImport(true, req.log)
       : await importer.handleCron(req.log);
+    // Data Properti sheet as a backup copy of MySQL (LISTING_STORAGE=mysql).
+    const listingSheetBackup = await listingMirror.syncIfChanged(req.log);
     return Object.assign({}, importResult, {
       activityReminder: reminderResult,
       databaseCleanup: cleanupResult,
-      formListingDriveSync: driveSyncResult
+      formListingDriveSync: driveSyncResult,
+      listingSheetBackup
     });
   });
 
@@ -1010,8 +1016,8 @@ async function build() {
     if (!hasCredentials()) {
       return reply.status(503).send({ error: "Google Drive backup is not configured." });
     }
-    if (!activityDb.enabled() && !appDb.enabled()) {
-      return reply.status(409).send({ error: "Neither activity nor app data storage is using MySQL." });
+    if (!activityDb.enabled() && !appDb.enabled() && !propertyStore.enabled()) {
+      return reply.status(409).send({ error: "None of the data storages is using MySQL." });
     }
     const result = await activityBackup.createDriveBackup();
     // Rotation runs only after a successful upload and never fails the
