@@ -47,6 +47,11 @@
     return String(session.status || "").toLowerCase().trim() === "admin";
   }
 
+  // Admins and the agents in CLOSING_AGENT_CODES (the server decides).
+  function canInputClosing() {
+    return session.canInputClosing === true || isAdminStatus();
+  }
+
   function isListingEditor() {
     var status = String(session.status || "").toLowerCase().trim();
     return status === "admin" || status === "adminkantor";
@@ -82,8 +87,8 @@
       ["/scores", "Skor", false],
       ["/absen", "Absen", false, attendanceNavVisible],
       ["/history", "History", false],
-      // Closing is saved by admins only (adminkantor gets "akses ditolak").
-      ["/closing", "Closing", true, isAdminStatus()],
+      // Admins and the agents in CLOSING_AGENT_CODES (default HPHER).
+      ["/closing", "Closing", false, canInputClosing()],
       ["/inputlisting", "Input Listing", true],
       ["/form-listing", "Tambah Listing", false],
       ["/form-listing-review", "Review Form", true],
@@ -373,6 +378,7 @@
     getSession: function () { return session; },
     isLoggedIn: function () { return !!session.loggedIn; },
     isAdmin: isAdminStatus,
+    canInputClosing: canInputClosing,
     isListingEditor: isListingEditor,
     renderNavbar: renderNavbar,
     getNama: function () { return session.nama || session.agentCode || ""; },

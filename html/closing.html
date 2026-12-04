@@ -20,7 +20,7 @@
   <div id="loginModal" class="sold-modal">
     <div class="sold-box">
       <h2>VERIFIKASI AKSES AGEN</h2>
-      <div class="sold-text" style="margin-bottom:10px;">Login admin untuk isi Closing</div>
+      <div class="sold-text" style="margin-bottom:10px;">Login untuk isi Closing</div>
       <div class="sold-buttons">
         <button id="btnSubmitLogin" onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
       </div>
@@ -48,7 +48,7 @@
 
   <div class="pageWrap">
     <div id="deniedBox" class="filterBox" style="display:none;">
-      <div class="emptyState">Hanya admin yang bisa akses halaman Closing.</div>
+      <div class="emptyState">Akun ini belum punya akses ke halaman Closing.</div>
     </div>
 
     <div id="formBox" class="filterBox" style="display:none;">
@@ -218,7 +218,7 @@
       openLogin();
       return;
     }
-    if (!hepiAuth.isAdmin()) {
+    if (!hepiAuth.canInputClosing()) {
       showDenied();
       return;
     }
@@ -230,7 +230,7 @@
       openLogin();
       return;
     }
-    if (!hepiAuth.isAdmin()) {
+    if (!hepiAuth.canInputClosing()) {
       showDenied();
       return;
     }

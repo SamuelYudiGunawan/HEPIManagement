@@ -630,7 +630,8 @@ async function build() {
       nama: s.nama,
       status: s.status,
       email: s.email,
-      canManageAgents: agents.canManageAgents(s.agentCode)
+      canManageAgents: agents.canManageAgents(s.agentCode),
+      canInputClosing: agents.canInputClosing({ kode: s.agentCode, status: s.status })
     };
   });
 

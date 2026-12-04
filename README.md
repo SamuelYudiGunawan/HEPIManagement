@@ -284,7 +284,7 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/scores` | Skor agen |
 | `/absen` | Absensi meeting (Rabu, 18.00–22.30 WIB) |
 | `/history` | History |
-| `/closing` | Closing (admin) |
+| `/closing` | Closing (admin and `CLOSING_AGENT_CODES`, default HPHER) |
 | `/inputlisting` | Input listing (admin / adminkantor) |
 | `/form-listing-review` | Review Form (admin / adminkantor) |
 | `/revisi-review` | Review Revisi (admin / adminkantor) |
