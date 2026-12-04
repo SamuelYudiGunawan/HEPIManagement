@@ -52,6 +52,19 @@
       <div class="emptyState">Hanya admin atau adminkantor yang bisa akses halaman Input Listing.</div>
     </div>
 
+    <div id="formPickerModal" class="sold-modal" onclick="if (event.target === this) closeFormPicker();">
+      <div class="sold-box formPickerBox">
+        <h2>Ambil dari Review Form</h2>
+        <div class="smallHint">Form Listing yang masih Menunggu. Tiap form yang dicentang jadi satu kartu yang sudah terisi.</div>
+        <label class="checkRow formPickAllRow"><input type="checkbox" id="formPickAll" onchange="toggleAllPicked(this.checked)"> Pilih semua</label>
+        <div id="formPickList" class="formPickList"></div>
+        <div class="formPickButtons">
+          <button type="button" class="btnSecondary" onclick="closeFormPicker()">Batal</button>
+          <button type="button" id="btnFormPickAdd" onclick="addPickedForms()" disabled>Tambahkan</button>
+        </div>
+      </div>
+    </div>
+
     <div id="previewModal" class="previewModal" onclick="if (event.target === this) closePreview();">
       <div class="previewBox">
         <button type="button" class="previewClose" onclick="closePreview()">Tutup ✕</button>
@@ -67,6 +80,9 @@
 
     <div id="formBox" class="filterBox" style="display:none;">
       <div class="filterTitle">Input Listing</div>
+      <div class="formPickRow">
+        <button type="button" id="btnPickForms" class="btnSecondary" onclick="openFormPicker()">📥 Ambil dari Review Form</button>
+      </div>
       <div id="fromFormBox" class="formHint" style="display:none; margin-bottom:16px;"></div>
       <div class="specGroup" style="max-width:420px;margin-bottom:20px;">
         <label class="specLabel" for="listingMonth">Bulan dan tahun folder</label>
@@ -662,6 +678,7 @@
     wrap.appendChild(card);
     refreshCard(card);
     refreshRemoveButtons();
+    return card;
   }
 
   function ensureFirstCard() {
@@ -683,64 +700,312 @@
     $("formBox").style.display = "block";
   }
 
-  // Opened from Review Form ("➕"): the submission's agent and narrative
-  // fill the first card, and its form and photos can be opened from here.
+  // ---- Input Listing from Review Form ----
+  //
+  // A card made from a Form Listing remembers it (dataset.fromForm). Its
+  // fields are read from the agent's narrative, its photos can be taken
+  // from the form, and the server marks the form Selesai once the listing
+  // is saved. Opened from Review Form ("➕") with ?fromForm=<id>, or by
+  // picking forms here.
   const _fromFormMatch = String(new URLSearchParams(location.search).get("fromForm") || "").match(/^[A-Za-z0-9_-]+$/);
-  let FROM_FORM = null;
+  let fromFormLoaded = false;
+  let PICK_ROWS = [];
+
+  function isWaitingForm(row) {
+    return row && row.status !== "selesai" && row.status !== "revisi";
+  }
+
+  function cardForForm(fileId) {
+    const cards = document.querySelectorAll("#listingRows .listingCard");
+    for (let i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.fromForm === fileId) return cards[i];
+    }
+    return null;
+  }
+
+  // An untouched card (the empty first card) is filled instead of adding one.
+  function isBlankCard(card) {
+    if (card.dataset.fromForm || card._thumbFile || card._origFile) return false;
+    const fields = card.querySelectorAll("input, select, textarea");
+    for (let i = 0; i < fields.length; i++) {
+      const el = fields[i];
+      if (el.classList.contains("narrativePreview") || el.type === "file") continue;
+      if (el.type === "checkbox" ? el.checked : safeStr(el.value).trim()) return false;
+    }
+    return true;
+  }
+
+  function agentLabel(kode) {
+    const a = findAgent(kode);
+    return a ? safeStr(a.nama || a.kode) + " (" + safeStr(a.kode) + ")" : safeStr(kode);
+  }
+
+  function formToolsHtml(row) {
+    const isPdf = row.formMime === "application/pdf";
+    return (row.formFileId ? '<button type="button" class="queueIconBtn" title="Lihat form fisik" onclick="event.preventDefault(); event.stopPropagation(); openFormFilePreview(\'' + escapeHtml(row.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">' + (isPdf ? "📄" : "🖼️") + '</button>' : '')
+      + (row.propertyFileId ? '<button type="button" class="queueIconBtn" title="Lihat foto property" onclick="event.preventDefault(); event.stopPropagation(); previewOpenPropertyGallery(\'' + escapeHtml(row.propertyFileId) + '\', true)">📷</button>' : '')
+      + (row.folderLink ? '<a class="queueIconBtn" title="Buka folder di Drive" href="' + escapeHtml(row.folderLink) + '" target="_blank" onclick="event.stopPropagation()">📁</a>' : '');
+  }
+
+  function setField(card, sel, value) {
+    const el = card.querySelector(sel);
+    const v = safeStr(value).trim();
+    if (!el || !v) return false;
+    if (el.tagName === "SELECT" && !Array.prototype.some.call(el.options, function(o) { return o.value === v; })) return false;
+    el.value = v;
+    return true;
+  }
+
+  function fillCardFromForm(card, row, fields) {
+    fields = fields || {};
+    card.dataset.fromForm = row.fileId;
+    card._fromForm = row;
+
+    const notes = [];
+    if (!setField(card, ".agentSelect", row.kodeAgen)) notes.push("Agen " + row.kodeAgen + " tidak ada di daftar agen aktif. Pilih agen manual.");
+    const got = {
+      "Jual / Sewa": setField(card, ".kategoriSelect", fields.kategori),
+      "Tipe": setField(card, ".tipeSelect", fields.tipe),
+      "Nama Daerah": setField(card, ".daerahInput", fields.daerah),
+      "Harga": setField(card, ".hargaInput", fields.harga)
+    };
+    if (fields.nego) card.querySelector(".negoCheck").checked = true;
+    setField(card, ".ltInput", fields.luasTanah);
+    setField(card, ".lbInput", fields.luasBangunan);
+    setField(card, ".ktInput", fields.kamarTidur);
+    setField(card, ".kmInput", fields.kamarMandi);
+    setField(card, ".listrikInput", fields.listrik);
+    setField(card, ".airInput", fields.air);
+    setField(card, ".sertifikatInput", fields.sertifikat);
+    setField(card, ".hadapSelect", fields.hadap);
+    setField(card, ".furnishedSelect", fields.furnished);
+    setField(card, ".garasiInput", fields.garasi);
+    setField(card, ".carportInput", fields.carport);
+    if (fields.fullBangunan) card.querySelector(".fullBangunanCheck").checked = true;
+    if (safeStr(row.narasi).trim()) {
+      card.querySelector(".narasiOwn").checked = true;
+      card.querySelector(".ownNarasiInput").value = row.narasi;
+    }
+    const missing = Object.keys(got).filter(function(k) { return !got[k]; });
+    notes.push(missing.length
+      ? "Belum terbaca dari narasi agen: " + missing.join(", ") + ". Isi manual."
+      : "Jual/Sewa, Tipe, Daerah dan Harga diisi dari narasi agen. Cek lagi sebelum simpan.");
+
+    const info = document.createElement("div");
+    info.className = "fromFormInfo";
+    info.innerHTML = '<div><b>📥 Dari Form Listing:</b> ' + escapeHtml(row.judul || "(tanpa judul)")
+      + ' · ' + escapeHtml(agentLabel(row.kodeAgen)) + ' · ' + escapeHtml(row.tanggal) + '</div>'
+      + '<div class="fromFormTools">' + formToolsHtml(row)
+      + '<button type="button" class="queueTextBtn btnUnlinkForm">Lepas dari form</button></div>'
+      + '<div class="smallHint">Form ini ditandai Selesai otomatis setelah listing-nya tersimpan.</div>'
+      + '<div class="smallHint fromFormNote">' + notes.map(escapeHtml).join("<br>") + '</div>';
+    card.querySelector(".listingCardHead").after(info);
+    info.querySelector(".btnUnlinkForm").addEventListener("click", function() { unlinkForm(card); });
+
+    if (row.propertyFileId) {
+      const pick = document.createElement("div");
+      pick.className = "formPhotoPick";
+      pick.innerHTML = '<button type="button" class="queueTextBtn btnFormPhotos">🖼️ Pakai foto dari form</button>'
+        + '<div class="formPhotoStrip" style="display:none;"></div>';
+      card.querySelector(".photoGrid").before(pick);
+      pick.querySelector(".btnFormPhotos").addEventListener("click", function() { toggleFormPhotos(card); });
+    }
+    refreshCard(card);
+  }
+
+  function unlinkForm(card) {
+    if (!confirm("Lepas kartu ini dari Form Listing? Isinya tetap, tapi form tidak ditandai Selesai otomatis.")) return;
+    delete card.dataset.fromForm;
+    card._fromForm = null;
+    ["fromFormInfo", "formPhotoPick"].forEach(function(cls) {
+      const el = card.querySelector("." + cls);
+      if (el) el.remove();
+    });
+  }
+
+  // Each form becomes a card; the narratives are read on the server.
+  function addFormCards(rows) {
+    rows = rows.filter(function(r) { return !cardForForm(r.fileId); });
+    if (!rows.length) return Promise.resolve(0);
+    return hepiApi("/api/input-listing/read-narrative", { body: { narasi: rows.map(function(r) { return safeStr(r.narasi).slice(0, 20000); }) } })
+      .then(function(res) { return (res && res.items) || []; }, function() { return []; })
+      .then(function(items) {
+        let first = null;
+        rows.forEach(function(row, i) {
+          const blank = Array.prototype.find.call(document.querySelectorAll("#listingRows .listingCard"), isBlankCard);
+          const card = blank || addListingCard();
+          fillCardFromForm(card, row, items[i]);
+          if (!first) first = card;
+        });
+        refreshRemoveButtons();
+        if (first && first.scrollIntoView) first.scrollIntoView({ behavior: "smooth", block: "start" });
+        return rows.length;
+      });
+  }
 
   function loadFromForm() {
-    if (!_fromFormMatch || FROM_FORM) return;
+    if (!_fromFormMatch || fromFormLoaded) return;
+    fromFormLoaded = true;
     const fileId = _fromFormMatch[0];
     hepiApi("/api/form-listing/queue", { body: {} })
       .then(function(res) {
         const row = ((res && res.rows) || []).find(function(r) { return r.fileId === fileId; });
-        if (!row) return;
-        FROM_FORM = row;
-        const isPdf = row.formMime === "application/pdf";
-        $("fromFormBox").innerHTML = "<b>Dari Form Listing:</b> " + escapeHtmlText(row.judul || "(tanpa judul)")
-          + " · " + escapeHtmlText(row.kodeAgen) + " · " + escapeHtmlText(row.tanggal)
-          + (row.status === "selesai" ? " · <b>sudah Selesai</b>" : "")
-          + '<div style="margin-top:6px;">'
-          + (row.formFileId ? '<button type="button" class="queueIconBtn" title="Lihat form fisik" onclick="openFormFilePreview(\'' + escapeHtmlText(row.formFileId) + '\', \'' + (isPdf ? "pdf" : "image") + '\')">' + (isPdf ? "📄" : "🖼️") + '</button>' : '')
-          + (row.propertyFileId ? '<button type="button" class="queueIconBtn" title="Lihat foto property" onclick="previewOpenPropertyGallery(\'' + escapeHtmlText(row.propertyFileId) + '\', true)">📷</button>' : '')
-          + (row.folderLink ? '<a class="queueIconBtn" title="Buka folder di Drive" href="' + escapeHtmlText(row.folderLink) + '" target="_blank">📁</a>' : '')
-          + '</div>';
-        $("fromFormBox").style.display = "block";
-        const card = document.querySelector("#listingRows .listingCard");
-        if (!card) return;
-        const agentSelect = card.querySelector(".agentSelect");
-        if (agentSelect && findAgent(row.kodeAgen)) agentSelect.value = row.kodeAgen;
-        if (safeStrText(row.narasi).trim()) {
-          card.querySelector(".narasiOwn").checked = true;
-          card.querySelector(".ownNarasiInput").value = row.narasi;
-        }
-        refreshCard(card);
+        if (!row) throw new Error("Form Listing tidak ditemukan.");
+        if (row.status === "selesai") throw new Error("Form Listing \"" + (row.judul || row.tanggal) + "\" sudah Selesai.");
+        return addFormCards([row]);
       })
       .catch(function(err) {
-        $("fromFormBox").textContent = "Data Form Listing tidak bisa dimuat: " + (err && err.message ? err.message : String(err));
+        $("fromFormBox").textContent = err && err.message ? err.message : String(err);
         $("fromFormBox").style.display = "block";
       });
   }
 
-  function escapeHtmlText(v) {
-    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-  }
-  function safeStrText(v) { return String(v == null ? "" : v); }
+  // ---- picking forms ----
 
-  // After saving the listing made from a submission, offer to close it.
-  function offerFormDone() {
-    const row = FROM_FORM;
-    if (!row || row.status === "selesai") return;
-    if (!confirm("Listing tersimpan. Tandai Form Listing \"" + (row.judul || row.tanggal) + "\" sebagai Selesai?")) return;
-    hepiApi("/api/form-listing/done", { body: { fileId: row.fileId } })
-      .then(function() {
-        row.status = "selesai";
-        $("fromFormBox").style.display = "none";
-        showMessage("Form Listing ditandai Selesai.");
+  function openFormPicker() {
+    $("formPickerModal").style.display = "block";
+    $("formPickAll").checked = false;
+    $("formPickList").innerHTML = '<div class="smallHint">Memuat Form Listing...</div>';
+    updatePickButton();
+    hepiApi("/api/form-listing/queue", { body: {} })
+      .then(function(res) {
+        PICK_ROWS = ((res && res.rows) || []).filter(isWaitingForm);
+        renderPickList();
       })
       .catch(function(err) {
-        showMessage("Form Listing belum ditandai Selesai: " + (err && err.message ? err.message : String(err)));
+        $("formPickList").innerHTML = '<div class="formHint">Gagal memuat: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>';
+      });
+  }
+
+  function closeFormPicker() {
+    $("formPickerModal").style.display = "none";
+  }
+
+  function renderPickList() {
+    if (!PICK_ROWS.length) {
+      $("formPickList").innerHTML = '<div class="smallHint">Tidak ada Form Listing yang Menunggu.</div>';
+      updatePickButton();
+      return;
+    }
+    $("formPickList").innerHTML = PICK_ROWS.map(function(row, i) {
+      const taken = !!cardForForm(row.fileId);
+      const narasi = safeStr(row.narasi).replace(/\s+/g, " ").trim();
+      return '<label class="formPickItem' + (taken ? " isTaken" : "") + '">'
+        + '<input type="checkbox" class="formPickCheck" data-index="' + i + '"' + (taken ? " disabled" : "") + ' onchange="updatePickButton()">'
+        + '<div class="formPickText"><div class="formPickTitle">' + escapeHtml(row.judul || "(tanpa judul)") + '</div>'
+        + '<div class="smallHint">' + escapeHtml(agentLabel(row.kodeAgen)) + ' · ' + escapeHtml(row.tanggal)
+        + (taken ? " · sudah ada di kartu" : "") + '</div>'
+        + '<div class="formPickNarasi">' + escapeHtml(narasi ? narasi.slice(0, 160) : "(tanpa narasi)") + '</div></div>'
+        + '<div class="formPickTools">' + formToolsHtml(row) + '</div>'
+        + '</label>';
+    }).join("");
+    updatePickButton();
+  }
+
+  function pickedRows() {
+    return Array.prototype.filter.call(document.querySelectorAll("#formPickList .formPickCheck"), function(el) { return el.checked && !el.disabled; })
+      .map(function(el) { return PICK_ROWS[Number(el.dataset.index)]; })
+      .filter(Boolean);
+  }
+
+  function toggleAllPicked(on) {
+    document.querySelectorAll("#formPickList .formPickCheck").forEach(function(el) {
+      if (!el.disabled) el.checked = on;
+    });
+    updatePickButton();
+  }
+
+  function updatePickButton() {
+    const n = pickedRows().length;
+    $("btnFormPickAdd").disabled = !n;
+    $("btnFormPickAdd").textContent = n ? "Tambahkan (" + n + ")" : "Tambahkan";
+  }
+
+  function addPickedForms() {
+    const rows = pickedRows();
+    if (!rows.length) return;
+    const btn = $("btnFormPickAdd");
+    btn.disabled = true;
+    btn.textContent = "Mengisi kartu...";
+    addFormCards(rows).then(function() {
+      closeFormPicker();
+    }, function(err) {
+      alert(err && err.message ? err.message : String(err));
+      updatePickButton();
+    });
+  }
+
+  // ---- photos from the form ----
+
+  function toggleFormPhotos(card) {
+    const strip = card.querySelector(".formPhotoStrip");
+    if (strip.style.display !== "none") {
+      strip.style.display = "none";
+      return;
+    }
+    strip.style.display = "flex";
+    if (strip.dataset.loaded) return;
+    strip.innerHTML = '<div class="smallHint">Memuat foto...</div>';
+    const row = card._fromForm || {};
+    hepiApi("/api/form-listing/property-photos/" + encodeURIComponent(row.propertyFileId))
+      .then(function(res) {
+        const photos = (res && res.photos) || [];
+        strip.dataset.loaded = "1";
+        if (!photos.length) {
+          strip.innerHTML = '<div class="smallHint">Form ini tidak punya foto property.</div>';
+          return;
+        }
+        strip.innerHTML = photos.map(function(p, i) {
+          return '<div class="formPhotoItem" data-src="' + escapeHtml(p.src) + '">'
+            + '<img src="' + escapeHtml(p.src) + '" alt="Foto ' + (i + 1) + '" loading="lazy">'
+            + '<div class="formPhotoBtns">'
+            + '<button type="button" class="queueTextBtn" data-kind="thumb">Thumbnail</button>'
+            + '<button type="button" class="queueTextBtn" data-kind="orig">Original</button>'
+            + '</div></div>';
+        }).join("");
+        strip.querySelectorAll(".formPhotoBtns button").forEach(function(btn) {
+          btn.addEventListener("click", function() { useFormPhoto(card, btn); });
+        });
+      })
+      .catch(function(err) {
+        strip.innerHTML = '<div class="formHint">Gagal memuat foto: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>';
+      });
+  }
+
+  const PHOTO_EXT_MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", heic: "image/heic", heif: "image/heif", avif: "image/avif" };
+
+  // The chosen form photo goes through the same steps as a photo picked
+  // from the device.
+  function useFormPhoto(card, btn) {
+    const kind = btn.dataset.kind;
+    const item = btn.closest(".formPhotoItem");
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Memuat...";
+    fetch(item.dataset.src, { credentials: "same-origin" })
+      .then(function(res) {
+        if (!res.ok) throw new Error("Foto tidak bisa dimuat (" + res.status + ").");
+        const disposition = res.headers.get("Content-Disposition") || "";
+        const nameMatch = disposition.match(/filename="([^"]+)"/i);
+        return res.blob().then(function(blob) { return { blob: blob, name: nameMatch ? nameMatch[1] : "" }; });
+      })
+      .then(function(got) {
+        const ext = (safeStr(got.name).match(/\.([a-z0-9]+)$/i) || [])[1] || "";
+        const type = /^image\//i.test(got.blob.type) ? got.blob.type : (PHOTO_EXT_MIME[ext.toLowerCase()] || "image/jpeg");
+        const name = got.name || ("foto-form." + (type.split("/")[1] || "jpg"));
+        const file = new File([got.blob], name, { type: type });
+        const input = card.querySelector(kind === "thumb" ? ".thumbInput" : ".origInput");
+        const preview = card.querySelector(kind === "thumb" ? ".thumbPreviewBox" : ".origPreviewBox");
+        applyPhotoFile_(card, input, preview, kind, file);
+        card.querySelectorAll(".formPhotoItem").forEach(function(el) { el.classList.remove(kind === "thumb" ? "isThumb" : "isOrig"); });
+        item.classList.add(kind === "thumb" ? "isThumb" : "isOrig");
+      })
+      .catch(function(err) {
+        alert(err && err.message ? err.message : String(err));
+      })
+      .then(function() {
+        btn.disabled = false;
+        btn.textContent = original;
       });
   }
 
@@ -855,6 +1120,8 @@
       // Kept for a retry of this card, so a send that reached the server
       // before the connection dropped is not saved as a second listing.
       requestId: card.dataset.requestId || (card.dataset.requestId = hepiRequestId()),
+      // Made from a Form Listing: the server marks that form Selesai.
+      fromFormId: card.dataset.fromForm || "",
       card: card
     };
   }
@@ -903,6 +1170,8 @@
     $("submitStatus").textContent = "";
 
     const saved = [];
+    const formsDone = [];
+    const formWarnings = [];
     let i = 0;
 
     function next() {
@@ -915,8 +1184,9 @@
         $("submitStatus").className = "successBanner";
         $("submitStatus").textContent = "Listing tersimpan: " + names;
         resetListingCards();
-        showMessage("Listing berhasil disimpan ke Drive.");
-        setTimeout(offerFormDone, 300);
+        showMessage("Listing berhasil disimpan ke Drive."
+          + (formsDone.length ? "\n\n" + formsDone.length + " Form Listing ditandai Selesai." : "")
+          + (formWarnings.length ? "\n\n" + formWarnings.join("\n") : ""));
         return;
       }
       btn.innerHTML = "Menyimpan " + (i + 1) + "/" + payloads.length + "...";
@@ -925,6 +1195,11 @@
         .then(function(res) {
           if (!res || !res.ok) throw new Error("Gagal menyimpan listing " + (i + 1) + ".");
           saved.push(res);
+          if (payloads[i].fromFormId) {
+            const judul = (payloads[i].card._fromForm && payloads[i].card._fromForm.judul) || payloads[i].daerah;
+            if (res.formDone) formsDone.push(judul);
+            else formWarnings.push("Form \"" + judul + "\" belum ditandai Selesai: " + (res.formDoneError || "coba tandai di Review Form."));
+          }
           // A saved card leaves the form at once, so pressing Simpan again
           // after a later card fails cannot save it a second time.
           if (document.querySelectorAll("#listingRows .listingCard").length > 1) {
@@ -942,7 +1217,8 @@
           const msg = err && err.message ? err.message : String(err);
           $("submitStatus").className = "smallHint";
           const prefix = saved.length
-            ? "Sebagian tersimpan dan sudah dihapus dari form (" + saved.map(function(s) { return s.folderName; }).join(", ") + "). "
+            ? "Sebagian tersimpan dan sudah dihapus dari form (" + saved.map(function(s) { return s.folderName; }).join(", ") + ")"
+              + (formsDone.length ? "; " + formsDone.length + " Form Listing ditandai Selesai" : "") + ". "
             : "";
           $("submitStatus").textContent = prefix + "Listing " + (payloads[i].daerah ? "\"" + payloads[i].daerah + "\"" : (i + 1)) + " gagal: " + msg + " Tekan Simpan lagi untuk mencoba ulang.";
           if (payloads[i].card.scrollIntoView) payloads[i].card.scrollIntoView({ behavior: "smooth", block: "center" });

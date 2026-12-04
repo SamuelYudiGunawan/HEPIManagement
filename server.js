@@ -30,6 +30,7 @@ const activityBackup = require("./lib/activityBackup");
 const activityReminder = require("./lib/activityReminder");
 const importer = require("./lib/import");
 const formListing = require("./lib/formListing");
+const parser = require("./lib/parser");
 const revision = require("./lib/revision");
 const review = require("./lib/review");
 const push = require("./lib/push");
@@ -811,6 +812,44 @@ async function build() {
     return listings.getActiveAgentsForListing(agentCode);
   });
 
+  // A card made from a Form Listing carries fromFormId. The submission must
+  // still be open, only one admin at a time can save it, and it is marked
+  // Selesai once its listing is saved. (Marked after the save, not inside
+  // it: both use the same write lock.)
+  const formInputBusy = new Set();
+  async function saveInputListing(agentCode, payload, files) {
+    const fromFormId = String((payload && payload.fromFormId) || "").trim();
+    if (!fromFormId) return listings.submitOneListing(agentCode, payload, files);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(fromFormId)) {
+      const err = new Error("Form Listing untuk kartu ini tidak valid.");
+      err.statusCode = 400;
+      throw err;
+    }
+    const busy = () => {
+      const err = new Error("Form Listing ini sedang disimpan oleh admin lain. Tunggu sebentar, lalu cek Review Form.");
+      err.statusCode = 409;
+      return err;
+    };
+    if (formInputBusy.has(fromFormId)) throw busy();
+    formInputBusy.add(fromFormId);
+    try {
+      const run = await supportDb.withNamedLock("form-input:" + fromFormId, async () => {
+        await formListing.requireOpenForInput(agentCode, fromFormId);
+        const result = await listings.submitOneListing(agentCode, payload, files);
+        try {
+          await formListing.markDone(agentCode, fromFormId);
+          return Object.assign({}, result, { formDone: true });
+        } catch (err) {
+          return Object.assign({}, result, { formDone: false, formDoneError: (err && err.message) || String(err) });
+        }
+      });
+      if (!run.locked) throw busy();
+      return run.value;
+    } finally {
+      formInputBusy.delete(fromFormId);
+    }
+  }
+
   app.post("/api/input-listing", {
     config: { rateLimit: { max: 10, timeWindow: "15 minutes", groupId: "listing-upload" } }
   }, async (req) => {
@@ -825,11 +864,20 @@ async function build() {
     if (isMulti) {
       const { fields, files } = await readMultipart(req);
       return supportDb.runOnce("input-listing", fields.requestId, agentCode,
-        () => listings.submitOneListing(agentCode, fields, files));
+        () => saveInputListing(agentCode, fields, files));
     }
     const body = req.body || {};
     return supportDb.runOnce("input-listing", body.requestId, agentCode,
-      () => listings.submitOneListing(agentCode, body, {}));
+      () => saveInputListing(agentCode, body, {}));
+  });
+
+  // Input Listing from a Form Listing: the agent's narrative read into the
+  // card's fields, for the admin to check.
+  app.post("/api/input-listing/read-narrative", async (req) => {
+    const { agentCode } = requireSession(req);
+    await agents.requireListingEditor(agentCode);
+    const list = Array.isArray((req.body || {}).narasi) ? req.body.narasi.slice(0, 50) : [];
+    return { items: list.map((text) => parser.readListingFields_(String(text || "").slice(0, 20000))) };
   });
 
   app.post("/api/activity", {
