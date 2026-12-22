@@ -414,6 +414,10 @@
     border: 1px solid #ececff !important;
   }
 
+  .pemilikBtn {
+    color: #6a1b9a !important;
+  }
+
   .hotBtn {
     color: #d97706 !important;
     background: #fff !important;
@@ -1867,6 +1871,15 @@
       return agentIdentities.includes(owner);
     }
 
+    // Pemilik (FEATURE_PEMILIK): only the listing's own agent, never an
+    // admin bypass. The server checks the same.
+    function canSeeOwnerData(item) {
+      const s = hepiAuth.getSession ? hepiAuth.getSession() : null;
+      if (!s || !s.features || !s.features.pemilik) return false;
+      const mine = String(hepiAuth.getAgentCode() || "").toUpperCase();
+      return !!mine && String((item && item.kodeAgen) || "").toUpperCase() === mine;
+    }
+
     // Revision requests use a different bypass than SOLD: adminkantor (not
     // admin) may request a revision for any listing — admin already has
     // direct edit tools and doesn't need this queue for their own listings.
@@ -2498,6 +2511,16 @@
         >🔥 ${hot ? "UNHOT" : "HOT"}</button>
         ` : ""}
       </div>
+
+      ${isDetailMode && canSeeOwnerData(x) ? `
+      <div class="actionsRow actionsRow3">
+        <a
+          class="pemilikBtn"
+          target="_top"
+          href="/pemilik?id=${encodeURIComponent(x.fileId)}"
+        >👤 PEMILIK</a>
+      </div>
+      ` : ""}
 
       ${hepiAuth.getStatus() === "adminkantor" ? `
       <div class="actionsRow actionsRow2">

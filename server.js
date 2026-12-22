@@ -41,6 +41,7 @@ const googleSignIn = require("./lib/googleSignIn");
 const access = require("./lib/access");
 const extraDb = require("./lib/extraDb");
 const adminLog = require("./lib/adminLog");
+const owners = require("./lib/owners");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
 const BODY_LIMIT = 40 * 1024 * 1024;
@@ -59,7 +60,8 @@ const PAGE_FILES = {
   "/revisi-review": "revisireview.html",
   "/import-monitor": "importmonitor.html",
   "/kelola-agen": "kelolaagen.html",
-  "/log-harian": "logharian.html"
+  "/log-harian": "logharian.html",
+  "/pemilik": "pemilik.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -874,6 +876,10 @@ async function build() {
       const run = await supportDb.withNamedLock("form-input:" + fromFormId, async () => {
         await formListing.requireOpenForInput(agentCode, fromFormId);
         const result = await listings.submitOneListing(agentCode, payload, files);
+        // The owner given on Tambah Listing now belongs to the listing.
+        await owners.moveFormToListing(fromFormId, result.fileId).catch((err) => {
+          app.log.warn({ err }, "Owner could not be moved to the new listing");
+        });
         try {
           await formListing.markDone(agentCode, fromFormId);
           return Object.assign({}, result, { formDone: true });
@@ -949,6 +955,22 @@ async function build() {
     return activity.getAgentMonthHistory(agentCode);
   });
 
+  // ---- Pemilik (FEATURE_PEMILIK) ----
+
+  app.post("/api/pemilik", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return owners.listForAgent(agentCode);
+  });
+
+  app.post("/api/pemilik/save", {
+    config: { rateLimit: { max: 60, timeWindow: "10 minutes", groupId: "pemilik-save" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return owners.save(agentCode, req.body || {});
+  });
+
   // ---- Log Harian (FEATURE_ADMIN_LOG) ----
 
   app.post("/api/log-harian", async (req) => {
@@ -986,14 +1008,31 @@ async function build() {
     credsOrThrow();
     const { agentCode } = requireSession(req);
     const { fields, files } = await readMultipart(req);
-    return supportDb.runOnce("form-listing", fields.requestId, agentCode,
-      () => formListing.submitOneForm(agentCode, fields, files));
+    // Optional owner name and phone (FEATURE_PEMILIK), checked before the
+    // photos go to Drive.
+    const owner = owners.readOwnerFields(fields);
+    return supportDb.runOnce("form-listing", fields.requestId, agentCode, async () => {
+      const result = await formListing.submitOneForm(agentCode, fields, files);
+      if (!owners.hasOwner(owner)) return result;
+      try {
+        const agent = await agents.requireAgent(agentCode);
+        await owners.saveForNewForm(agent, result.fileId, owner);
+        return result;
+      } catch (err) {
+        req.log.warn({ err }, "Owner of a new Form Listing could not be saved");
+        return Object.assign({}, result, { ownerError: "Data pemilik belum tersimpan. Isi lagi di menu Pemilik." });
+      }
+    });
   });
 
   app.post("/api/form-listing/mine", async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
-    return formListing.listForAgent(agentCode);
+    const result = await formListing.listForAgent(agentCode);
+    await owners.attachToForms(agentCode, result.rows).catch((err) => {
+      req.log.warn({ err }, "Owners for Tambah Listing could not be read");
+    });
+    return result;
   });
 
   app.post("/api/form-listing/queue", async (req) => {
@@ -1176,7 +1215,11 @@ async function build() {
     credsOrThrow();
     const body = req.body || {};
     const { agentCode } = requireSession(req);
-    return listings.deleteListing(agentCode, body.fileId);
+    const result = await listings.deleteListing(agentCode, body.fileId);
+    await owners.forgetListing(String(body.fileId || "").trim()).catch((err) => {
+      req.log.warn({ err }, "Owner of a deleted listing could not be removed");
+    });
+    return result;
   });
 
   app.get("/api/push/vapid-public-key", async () => {

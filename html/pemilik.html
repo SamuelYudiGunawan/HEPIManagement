@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Pemilik</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .pmTools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+    .pmTools input[type="search"] { flex: 1 1 200px; min-width: 0; }
+    .pmChip { border: 1px solid #b0bec5; background: #fff; color: #37474f; border-radius: 999px; padding: 7px 14px; font-weight: 600; cursor: pointer; width: auto; }
+    .pmChip.active { background: #0d47a1; border-color: #0d47a1; color: #fff; }
+    .pmCount { font-size: 0.9em; color: #546e7a; margin-top: 8px; }
+    .pmItem { display: flex; gap: 12px; border: 1px solid #dbe3ef; border-radius: 12px; padding: 10px; margin-top: 10px; background: #fff; scroll-margin-top: 80px; }
+    .pmItem.pmFocus { border-color: #1565c0; box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.18); }
+    .pmThumb { width: 76px; height: 76px; flex: none; border-radius: 8px; object-fit: cover; background: #eceff1; }
+    .pmThumbEmpty { display: flex; align-items: center; justify-content: center; font-size: 0.7em; color: #90a4ae; text-align: center; }
+    .pmBody { flex: 1; min-width: 0; }
+    .pmTitle { font-weight: 700; color: #0d47a1; overflow-wrap: anywhere; }
+    .pmSub { font-size: 0.88em; color: #546e7a; margin-top: 2px; }
+    .pmOwner { margin-top: 6px; overflow-wrap: anywhere; }
+    .pmOwner.pmEmpty { color: #c62828; font-weight: 600; }
+    .pmActions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .pmActions a, .pmActions button { width: auto; padding: 6px 12px; font-size: 0.85em; border-radius: 8px; text-decoration: none; }
+    .pmWa { background: #2e7d32; color: #fff; }
+    .pmCall { background: #eceff1; color: #263238; }
+    .pmEdit { display: grid; gap: 8px; margin-top: 8px; }
+    .pmEdit input { width: 100%; box-sizing: border-box; }
+    .pmEditBtns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pmEditBtns button { width: auto; padding: 7px 14px; }
+    .pmSold { display: inline-block; background: #c62828; color: #fff; font-size: 0.72em; font-weight: 700; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+    .pmSection { margin-top: 20px; font-weight: 700; color: #37474f; }
+    .pmPrivacy { font-size: 0.88em; color: #546e7a; margin-top: 4px; }
+    .pmBtnGhost { background: #fff; color: #37474f; border: 1px solid #b0bec5; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk buka Pemilik</div>
+      <div class="sold-buttons">
+        <button onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/pemilik" target="_top">Pemilik</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div class="filterBox">
+      <div class="filterTitle">Pemilik Listing</div>
+      <div class="pmPrivacy">Hanya kamu yang bisa melihat pemilik listing kamu.</div>
+      <div class="pmTools">
+        <input id="search" type="search" placeholder="Cari area, tipe atau nama pemilik">
+        <button type="button" class="pmChip active" data-filter="all">Semua</button>
+        <button type="button" class="pmChip" data-filter="empty">Belum lengkap</button>
+      </div>
+      <div id="count" class="pmCount"></div>
+      <div id="list"><div class="emptyState">Memuat...</div></div>
+      <div id="formsWrap" style="display:none;">
+        <div class="pmSection">Menunggu diinput admin</div>
+        <div class="pmPrivacy">Dari Tambah Listing. Pemiliknya ikut pindah ke listing setelah admin menginputnya.</div>
+        <div id="forms"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+
+  function formatRupiah(n) {
+    const value = Number(n) || 0;
+    if (!value) return "-";
+    return "Rp " + value.toLocaleString("id-ID");
+  }
+
+  // 0812..., +62 812..., 62812... and 812... all become 62812... for wa.me.
+  function waNumber(hp) {
+    let digits = safeStr(hp).replace(/\D/g, "");
+    if (digits.indexOf("0") === 0) digits = "62" + digits.slice(1);
+    else if (digits.indexOf("8") === 0) digits = "62" + digits;
+    return digits;
+  }
+
+  const FOCUS_ID = (String(new URLSearchParams(location.search).get("id") || "").match(/^[A-Za-z0-9_-]+/) || [""])[0];
+  let data = { listings: [], forms: [] };
+  let filter = "all";
+  let openEditor = "";
+  let focusDone = false;
+
+  function isComplete(item) {
+    return !!(item.ownerName && item.ownerHp);
+  }
+
+  function ownerHtml(item) {
+    if (!item.ownerName && !item.ownerHp) return '<div class="pmOwner pmEmpty">Pemilik belum diisi</div>';
+    const parts = [];
+    parts.push(item.ownerName ? '<b>' + escapeHtml(item.ownerName) + '</b>' : '<span class="pmEmpty">Nama belum diisi</span>');
+    parts.push(item.ownerHp ? escapeHtml(item.ownerHp) : '<span class="pmEmpty">No HP belum diisi</span>');
+    return '<div class="pmOwner">' + parts.join(" · ") + '</div>';
+  }
+
+  function itemKey(item) { return item.type + ":" + item.id; }
+
+  function itemHtml(item) {
+    const key = itemKey(item);
+    const title = item.type === "listing"
+      ? (item.area || item.fileName || "Listing")
+      : (item.judul || "Submission " + item.tanggal);
+    const sub = item.type === "listing"
+      ? [item.kategori, item.tipe, formatRupiah(item.harga)].filter(Boolean).join(" · ")
+      : "Dikirim " + item.tanggal;
+    const thumb = item.type === "listing" && item.thumbnail
+      ? '<img class="pmThumb" loading="lazy" alt="" src="https://lh3.googleusercontent.com/d/' + escapeHtml(item.thumbnail) + '=w200">'
+      : '<div class="pmThumb pmThumbEmpty">' + (item.type === "listing" ? "NO PHOTO" : "FORM") + '</div>';
+    const wa = item.ownerHp ? waNumber(item.ownerHp) : "";
+    const actions = '<div class="pmActions">'
+      + '<button type="button" data-act="edit" data-key="' + escapeHtml(key) + '">✏️ ' + (item.ownerName || item.ownerHp ? "Ubah" : "Isi pemilik") + '</button>'
+      + (wa ? '<a class="pmWa" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(wa) + '">💬 WA</a>'
+        + '<a class="pmCall" href="tel:+' + escapeHtml(wa) + '">📞 Telepon</a>' : '')
+      + (item.type === "listing" ? '<a class="pmCall" href="/?id=' + encodeURIComponent(item.id) + '">🔍 Listing</a>' : '')
+      + '</div>';
+    const editor = openEditor === key
+      ? '<div class="pmEdit">'
+        + '<input data-field="ownerName" maxlength="160" placeholder="Nama pemilik" value="' + escapeHtml(item.ownerName) + '">'
+        + '<input data-field="ownerHp" maxlength="32" inputmode="tel" placeholder="No HP pemilik (contoh 0812...)" value="' + escapeHtml(item.ownerHp) + '">'
+        + '<div class="pmEditBtns">'
+        + '<button type="button" data-act="save" data-key="' + escapeHtml(key) + '">SIMPAN</button>'
+        + '<button type="button" class="pmBtnGhost" data-act="cancel">Batal</button>'
+        + (item.ownerName || item.ownerHp ? '<button type="button" class="btnDanger" data-act="clear" data-key="' + escapeHtml(key) + '">Hapus data</button>' : '')
+        + '</div></div>'
+      : actions;
+    return '<div class="pmItem' + (item.id === FOCUS_ID ? " pmFocus" : "") + '" id="pm-' + escapeHtml(key.replace(":", "-")) + '">'
+      + thumb
+      + '<div class="pmBody">'
+      + '<div class="pmTitle">' + escapeHtml(title) + (item.sold ? '<span class="pmSold">SOLD</span>' : '') + '</div>'
+      + '<div class="pmSub">' + escapeHtml(sub) + '</div>'
+      + ownerHtml(item)
+      + editor
+      + '</div></div>';
+  }
+
+  function matches(item, q) {
+    if (!q) return true;
+    const text = [item.area, item.fileName, item.tipe, item.kategori, item.judul, item.ownerName, item.ownerHp].join(" ").toLowerCase();
+    return q.split(/\s+/).every(function(word) { return text.indexOf(word) >= 0; });
+  }
+
+  function render() {
+    const q = $("search").value.trim().toLowerCase();
+    const all = data.listings || [];
+    const missing = all.filter(function(item) { return !isComplete(item); }).length;
+    const shown = all.filter(function(item) {
+      return (filter !== "empty" || !isComplete(item)) && matches(item, q);
+    });
+    $("count").textContent = all.length
+      ? (missing ? missing + " dari " + all.length + " listing belum lengkap." : "Semua " + all.length + " listing sudah lengkap.")
+      : "";
+    $("list").innerHTML = shown.length
+      ? shown.map(itemHtml).join("")
+      : '<div class="emptyState">' + (all.length ? "Tidak ada yang cocok." : "Belum ada listing atas nama kamu.") + '</div>';
+    const forms = (data.forms || []).filter(function(item) { return matches(item, q); });
+    $("formsWrap").style.display = forms.length ? "" : "none";
+    $("forms").innerHTML = forms.map(itemHtml).join("");
+  }
+
+  function findItem(key) {
+    return (data.listings || []).concat(data.forms || []).find(function(item) { return itemKey(item) === key; });
+  }
+
+  function load() {
+    return hepiApi("/api/pemilik", { body: {} }).then(function(result) {
+      data = result || { listings: [], forms: [] };
+      if (FOCUS_ID && !focusDone) {
+        focusDone = true;
+        const target = findItem("listing:" + FOCUS_ID);
+        if (target) {
+          openEditor = itemKey(target);
+          if (filter === "empty" && isComplete(target)) filter = "all";
+        }
+      }
+      render();
+      if (FOCUS_ID) {
+        const el = document.getElementById("pm-listing-" + FOCUS_ID);
+        if (el) el.scrollIntoView({ block: "center" });
+      }
+    }).catch(function(err) {
+      const msg = err && err.message ? err.message : String(err);
+      $("list").innerHTML = '<div class="emptyState">' + escapeHtml(msg) + '</div>';
+      if (/login/i.test(msg)) $("loginModal").style.display = "block";
+    });
+  }
+
+  function saveItem(key, clear, button) {
+    const item = findItem(key);
+    if (!item) return;
+    const box = button.closest(".pmItem");
+    const body = { type: item.type, id: item.id, ownerName: "", ownerHp: "" };
+    if (!clear) {
+      body.ownerName = box.querySelector('[data-field="ownerName"]').value.trim();
+      body.ownerHp = box.querySelector('[data-field="ownerHp"]').value.trim();
+      if (body.ownerHp && body.ownerHp.replace(/\D/g, "").length < 8) return showMessage("No HP pemilik terlalu pendek.");
+    } else if (!confirm("Hapus nama dan No HP pemilik listing ini?")) {
+      return;
+    }
+    button.disabled = true;
+    hepiApi("/api/pemilik/save", { body: body }).then(function(result) {
+      item.ownerName = result.ownerName;
+      item.ownerHp = result.ownerHp;
+      openEditor = "";
+      render();
+    }).catch(function(err) {
+      button.disabled = false;
+      showMessage(err && err.message ? err.message : String(err));
+    });
+  }
+
+  document.addEventListener("click", function(e) {
+    const btn = e.target.closest ? e.target.closest("[data-act]") : null;
+    if (!btn) return;
+    const act = btn.getAttribute("data-act");
+    const key = btn.getAttribute("data-key");
+    if (act === "edit") {
+      openEditor = key;
+      render();
+      const box = document.getElementById("pm-" + key.replace(":", "-"));
+      const input = box && box.querySelector('[data-field="ownerName"]');
+      if (input) input.focus();
+    } else if (act === "cancel") {
+      openEditor = "";
+      render();
+    } else if (act === "save") {
+      saveItem(key, false, btn);
+    } else if (act === "clear") {
+      saveItem(key, true, btn);
+    }
+  });
+
+  document.querySelectorAll(".pmChip").forEach(function(chip) {
+    chip.addEventListener("click", function() {
+      filter = chip.getAttribute("data-filter");
+      document.querySelectorAll(".pmChip").forEach(function(c) { c.classList.toggle("active", c === chip); });
+      render();
+    });
+  });
+  $("search").addEventListener("input", render);
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("list").innerHTML = '<div class="emptyState">Login dulu untuk buka Pemilik.</div>';
+      return;
+    }
+    load();
+  });
+</script>
+</body>
+</html>

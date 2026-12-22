@@ -268,7 +268,13 @@
       + '<input class="judulInput" type="text" placeholder="Judul"></div>'
       + '<div class="specGroup" style="margin-top:16px;">'
       + '<div class="specLabel">Narasi (opsional)</div>'
-      + '<textarea class="narasiInput" placeholder="Narasi listing"></textarea></div>';
+      + '<textarea class="narasiInput" placeholder="Narasi listing"></textarea></div>'
+      + '<div class="specGroup ownerGroup" style="margin-top:16px;' + (ownerFieldsOn() ? '' : 'display:none;') + '">'
+      + '<div class="specLabel">Pemilik (opsional, hanya kamu yang bisa lihat)</div>'
+      + '<div class="filterRow">'
+      + '<input class="ownerNameInput" type="text" maxlength="160" placeholder="Nama pemilik" autocomplete="off">'
+      + '<input class="ownerHpInput" type="tel" inputmode="tel" maxlength="32" placeholder="No HP pemilik" autocomplete="off">'
+      + '</div></div>';
 
     card.querySelector(".formFileInput").addEventListener("change", function() {
       setLocalPreview(card, "form", this.files[0] || null);
@@ -311,6 +317,19 @@
     return card;
   }
 
+  // Owner name and phone (FEATURE_PEMILIK): shown once /api/me says so.
+  function ownerFieldsOn() {
+    const s = window.hepiAuth && hepiAuth.getSession ? hepiAuth.getSession() : null;
+    return !!(s && s.features && s.features.pemilik);
+  }
+
+  function showOwnerFields() {
+    const on = ownerFieldsOn();
+    document.querySelectorAll("#listingCards .ownerGroup").forEach(function(el) {
+      el.style.display = on ? "" : "none";
+    });
+  }
+
   function resetListingCards() {
     document.querySelectorAll("#listingCards .listingCard").forEach(revokeCardPreviews);
     $("listingCards").innerHTML = "";
@@ -340,6 +359,9 @@
     card.querySelector(".judulGroup").style.display = "none";
     card.querySelector(".narasiInput").value = row.narasi || "";
     card._originalNarasi = safeStr(row.narasi).trim();
+    card.querySelector(".ownerNameInput").value = row.ownerName || "";
+    card.querySelector(".ownerHpInput").value = row.ownerHp || "";
+    card._originalOwner = safeStr(row.ownerName).trim() + "|" + safeStr(row.ownerHp).trim();
     setRemotePreview(card, "form", row.formFileId, row.formMime);
     setRemotePropertyPreview(card, row.propertyFileId);
     $("btnAddCard").style.display = "none";
@@ -435,15 +457,26 @@
     const propertyItems = (card._preview.property || []).filter(function(p) { return p.kind === "local"; });
     const judul = safeStr(card.querySelector(".judulInput").value).trim();
     const narasi = safeStr(card.querySelector(".narasiInput").value).trim();
+    const withOwner = ownerFieldsOn();
+    const ownerName = withOwner ? safeStr(card.querySelector(".ownerNameInput").value).replace(/\s+/g, " ").trim() : "";
+    const ownerHp = withOwner ? safeStr(card.querySelector(".ownerHpInput").value).trim() : "";
+    if (ownerHp && (!/^[+0-9 ().-]+$/.test(ownerHp) || ownerHp.replace(/\D/g, "").length < 8 || ownerHp.replace(/\D/g, "").length > 15)) {
+      throw new Error("No HP pemilik harus 8-15 angka.");
+    }
+    const ownerChanged = withOwner && !!editingFileId && (ownerName + "|" + ownerHp) !== safeStr(card._originalOwner || "|");
+    const otherChanged = !editingFileId || !!formFile || propertyItems.length > 0 || narasi !== safeStr(card._originalNarasi);
 
     if (!editingFileId) {
       if (!formFile) throw new Error("Upload Foto Form Fisik (foto atau PDF).");
       if (!propertyItems.length) throw new Error("Upload Foto Property.");
-    } else if (!formFile && !propertyItems.length && narasi === safeStr(card._originalNarasi)) {
+    } else if (!otherChanged && !ownerChanged) {
       throw new Error("Tidak ada perubahan untuk disimpan.");
     }
 
-    return { card: card, formFile: formFile, propertyItems: propertyItems, judul: judul, narasi: narasi };
+    return {
+      card: card, formFile: formFile, propertyItems: propertyItems, judul: judul, narasi: narasi,
+      ownerName: ownerName, ownerHp: ownerHp, ownerChanged: ownerChanged, otherChanged: otherChanged
+    };
   }
 
   // Editing replaces files on Drive, so the agent confirms first.
@@ -461,7 +494,22 @@
   // handwriting, a fraction of a camera photo's size); PDFs are sent as is.
   const FORM_PHOTO_MAX_DIM = 2400;
 
+  // Edit mode: a changed owner is saved on its own (it is not reviewed, so
+  // the submission keeps its status when only the owner changed).
   function runSubmitCard(payload) {
+    if (editingFileId && payload.ownerChanged) {
+      const fileId = editingFileId;
+      return hepiApi("/api/pemilik/save", {
+        body: { type: "form", id: fileId, ownerName: payload.ownerName, ownerHp: payload.ownerHp }
+      }).then(function(res) {
+        payload.card._originalOwner = res.ownerName + "|" + res.ownerHp;
+        return payload.otherChanged ? runSubmitFiles(payload) : { ok: true, ownerOnly: true };
+      });
+    }
+    return runSubmitFiles(payload);
+  }
+
+  function runSubmitFiles(payload) {
     const formReady = payload.formFile && window.hepiShrinkPhoto
       ? hepiShrinkPhoto(payload.formFile, { maxDim: FORM_PHOTO_MAX_DIM, quality: 0.85 })
       : Promise.resolve(payload.formFile);
@@ -469,6 +517,10 @@
       const fd = new FormData();
       fd.append("judul", payload.judul);
       fd.append("narasi", payload.narasi);
+      if (!editingFileId && (payload.ownerName || payload.ownerHp)) {
+        fd.append("ownerName", payload.ownerName);
+        fd.append("ownerHp", payload.ownerHp);
+      }
       if (formFile) fd.append("form", formFile, formFile.name);
       payload.propertyItems.forEach(function(item, i) {
         fd.append("property" + (i + 1), item.blob, item.name || ("property" + (i + 1) + ".jpg"));
@@ -510,6 +562,8 @@
 
     let i = 0;
     let savedCount = 0;
+    let ownerOnly = false;
+    const ownerErrors = [];
 
     function next() {
       if (i >= payloads.length) {
@@ -517,9 +571,10 @@
         btn.disabled = false;
         $("btnAddCard").disabled = false;
         $("submitStatus").className = "successBanner";
-        $("submitStatus").textContent = editingFileId
-          ? "Perubahan tersimpan, menunggu review lagi."
-          : (payloads.length > 1 ? savedCount + " listing terkirim, menunggu review adminkantor." : "Form listing terkirim, menunggu review adminkantor.");
+        $("submitStatus").textContent = (editingFileId
+          ? (ownerOnly ? "Data pemilik tersimpan." : "Perubahan tersimpan, menunggu review lagi.")
+          : (payloads.length > 1 ? savedCount + " listing terkirim, menunggu review adminkantor." : "Form listing terkirim, menunggu review adminkantor."))
+          + (ownerErrors.length ? " " + ownerErrors[0] : "");
         cancelEdit();
         loadMine();
         return;
@@ -529,6 +584,8 @@
         .then(function(res) {
           if (!res || !res.ok) throw new Error("Gagal menyimpan listing " + (i + 1) + ".");
           savedCount += 1;
+          if (res.ownerOnly) ownerOnly = true;
+          if (res.ownerError) ownerErrors.push(res.ownerError);
           // A saved card leaves the form at once, so pressing Kirim again
           // after a later card fails cannot send it a second time.
           if (!editingFileId && document.querySelectorAll("#listingCards .listingCard").length > 1) {
@@ -558,6 +615,7 @@
 
   ensureFirstCard();
   hepiAuth.onReady(function() {
+    showOwnerFields();
     if (hepiAuth.isLoggedIn()) {
       loadMine();
       if (typeof initPushNotifications === "function") initPushNotifications();
