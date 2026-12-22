@@ -38,6 +38,11 @@ const notifications = require("./lib/notifications");
 const { hashFile } = require("./lib/assetVersion");
 const session = require("./lib/session");
 const googleSignIn = require("./lib/googleSignIn");
+const access = require("./lib/access");
+const extraDb = require("./lib/extraDb");
+const adminLog = require("./lib/adminLog");
+const owners = require("./lib/owners");
+const leads = require("./lib/leads");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
 const BODY_LIMIT = 40 * 1024 * 1024;
@@ -55,7 +60,10 @@ const PAGE_FILES = {
   "/revisi-listing": "revisilisting.html",
   "/revisi-review": "revisireview.html",
   "/import-monitor": "importmonitor.html",
-  "/kelola-agen": "kelolaagen.html"
+  "/kelola-agen": "kelolaagen.html",
+  "/log-harian": "logharian.html",
+  "/pemilik": "pemilik.html",
+  "/leads": "leads.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -92,6 +100,16 @@ function sendHtml(reply, filename) {
     .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
     .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"')
     .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"');
+  // The role menu (bottom bar on phones, sidebar on computers). It stays
+  // idle unless /api/me says this account uses the new menu.
+  // Dark mode is set in <head>, before the page is drawn, so it never
+  // flashes white first.
+  const themeScript = '<script src="' + assetUrl("js/hepi-theme.js") + '"></script>';
+  const headEnd = html.indexOf("</head>");
+  if (headEnd >= 0) html = html.slice(0, headEnd) + themeScript + "\n" + html.slice(headEnd);
+  const navScript = '<script src="' + assetUrl("js/hepi-nav.js") + '"></script>';
+  const bodyEnd = html.lastIndexOf("</body>");
+  html = bodyEnd >= 0 ? html.slice(0, bodyEnd) + navScript + "\n" + html.slice(bodyEnd) : html + navScript;
   // Pages keep linking /manifest.webmanifest: Chrome ties an installed app to
   // its manifest's address, so a renamed manifest can stop it from picking up
   // a new icon. Change the icon file names inside the manifest instead.
@@ -397,6 +415,7 @@ async function build() {
   if (appDb.enabled()) await appDb.checkSchema();
   if (propertyStore.enabled()) await propertyStore.checkSchema();
   await supportDb.ensureSchema(app.log);
+  await extraDb.ensureSchema(app.log);
 
   await app.register(rateLimit, {
     global: true,
@@ -497,11 +516,22 @@ async function build() {
     if (SESSION_CHECK_SKIP.has(path) || path.startsWith("/api/cron/")) return;
     const s = sessionFrom(req);
     if (!s || !s.agentCode) return;
+    let agent = null;
     try {
-      await agents.requireAgent(s.agentCode);
-      return;
+      agent = await agents.requireAgent(s.agentCode);
     } catch (err) {
       if (err && err.statusCode !== 401) return;
+    }
+    if (agent) {
+      // FEATURE_NAV=on: a page outside this role's menu goes back to Cari
+      // Listing, and its page-only API answers 403. Leads, Pemilik and Log
+      // Harian are checked this way whatever FEATURE_NAV is.
+      const page = isPage ? path : access.pageForApi(path);
+      if (page && !access.canOpenPage(agent, page)) {
+        if (isPage) return reply.redirect("/");
+        return reply.code(403).send({ error: "Menu ini tidak tersedia untuk akun kamu." });
+      }
+      return;
     }
     clearCookie(reply, req, session.COOKIE_NAME);
     if (path === "/api/me") return reply.send({ loggedIn: false });
@@ -625,14 +655,26 @@ async function build() {
   app.get("/api/me", async (req) => {
     const s = sessionFrom(req);
     if (!s) return { loggedIn: false };
+    // Fresh status from Data Agen when it can be read (cached 30 seconds),
+    // so a role changed in Kelola Agen shows in the menu right away.
+    let agent = { kode: s.agentCode, status: s.status };
+    try {
+      agent = await agents.requireAgent(s.agentCode);
+    } catch (e) {}
     return {
       loggedIn: true,
       agentCode: s.agentCode,
       nama: s.nama,
       status: s.status,
       email: s.email,
-      canManageAgents: agents.canManageAgents(s.agentCode),
-      canInputClosing: agents.canInputClosing({ kode: s.agentCode, status: s.status })
+      canManageAgents: agents.canManageAgents(agent),
+      canInputClosing: agents.canInputClosing(agent),
+      // The agent's own phone, for the optional "Hubungi" line in narratives.
+      hp: agent.hp || "",
+      listingEditor: agents.isListingEditor(agent),
+      adminPowers: agents.hasAdminPowers(agent),
+      nav: access.navFor(agent),
+      features: access.featuresFor(agent)
     };
   });
 
@@ -836,6 +878,10 @@ async function build() {
       const run = await supportDb.withNamedLock("form-input:" + fromFormId, async () => {
         await formListing.requireOpenForInput(agentCode, fromFormId);
         const result = await listings.submitOneListing(agentCode, payload, files);
+        // The owner given on Tambah Listing now belongs to the listing.
+        await owners.moveFormToListing(fromFormId, result.fileId).catch((err) => {
+          app.log.warn({ err }, "Owner could not be moved to the new listing");
+        });
         try {
           await formListing.markDone(agentCode, fromFormId);
           return Object.assign({}, result, { formDone: true });
@@ -905,7 +951,68 @@ async function build() {
   app.post("/api/history", async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
+    // Adminkantor who use Log Harian see those logs as their history.
+    const agent = await agents.requireAgent(agentCode);
+    if (adminLog.usesLog(agent)) return adminLog.history(agent);
     return activity.getAgentMonthHistory(agentCode);
+  });
+
+  // ---- Pemilik (FEATURE_PEMILIK) ----
+
+  app.post("/api/pemilik", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return owners.listForAgent(agentCode);
+  });
+
+  app.post("/api/pemilik/save", {
+    config: { rateLimit: { max: 60, timeWindow: "10 minutes", groupId: "pemilik-save" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return owners.save(agentCode, req.body || {});
+  });
+
+  // ---- Leads (FEATURE_LEADS): each agent's own leads only ----
+
+  const leadRoute = (url, fn, limit) => app.post(url, limit
+    ? { config: { rateLimit: { max: limit, timeWindow: "10 minutes", groupId: "leads-write" } } }
+    : {}, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {});
+  });
+  leadRoute("/api/leads", (code) => leads.list(code));
+  leadRoute("/api/leads/get", (code, body) => leads.get(code, body.id));
+  leadRoute("/api/leads/save", (code, body) => leads.save(code, body), 120);
+  leadRoute("/api/leads/hot", (code, body) => leads.setHot(code, body.id, body.hot), 120);
+  leadRoute("/api/leads/status", (code, body) => leads.setStatus(code, body.id, body.status), 120);
+  leadRoute("/api/leads/note", (code, body) => leads.addNote(code, body), 120);
+  leadRoute("/api/leads/delete", (code, body) => leads.remove(code, body.id), 120);
+  leadRoute("/api/leads/link", (code, body) => leads.link(code, body.id, body.fileId), 120);
+  leadRoute("/api/leads/unlink", (code, body) => leads.unlink(code, body.id, body.fileId), 120);
+  leadRoute("/api/leads/listing-search", (code, body) => leads.searchListings(code, body.q));
+
+  // ---- Log Harian (FEATURE_ADMIN_LOG) ----
+
+  app.post("/api/log-harian", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return adminLog.getPage(agentCode, req.body || {});
+  });
+
+  app.post("/api/log-harian/submit", {
+    config: { rateLimit: { max: 20, timeWindow: "15 minutes", groupId: "log-harian-submit" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return adminLog.submit(agentCode, req.body || {});
+  });
+
+  app.post("/api/log-harian/delete", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return adminLog.remove(agentCode, (req.body || {}).id);
   });
 
   app.post("/api/closings", {
@@ -923,14 +1030,31 @@ async function build() {
     credsOrThrow();
     const { agentCode } = requireSession(req);
     const { fields, files } = await readMultipart(req);
-    return supportDb.runOnce("form-listing", fields.requestId, agentCode,
-      () => formListing.submitOneForm(agentCode, fields, files));
+    // Optional owner name and phone (FEATURE_PEMILIK), checked before the
+    // photos go to Drive.
+    const owner = owners.readOwnerFields(fields);
+    return supportDb.runOnce("form-listing", fields.requestId, agentCode, async () => {
+      const result = await formListing.submitOneForm(agentCode, fields, files);
+      if (!owners.hasOwner(owner)) return result;
+      try {
+        const agent = await agents.requireAgent(agentCode);
+        await owners.saveForNewForm(agent, result.fileId, owner);
+        return result;
+      } catch (err) {
+        req.log.warn({ err }, "Owner of a new Form Listing could not be saved");
+        return Object.assign({}, result, { ownerError: "Data pemilik belum tersimpan. Isi lagi di menu Pemilik." });
+      }
+    });
   });
 
   app.post("/api/form-listing/mine", async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
-    return formListing.listForAgent(agentCode);
+    const result = await formListing.listForAgent(agentCode);
+    await owners.attachToForms(agentCode, result.rows).catch((err) => {
+      req.log.warn({ err }, "Owners for Tambah Listing could not be read");
+    });
+    return result;
   });
 
   app.post("/api/form-listing/queue", async (req) => {
@@ -1113,7 +1237,14 @@ async function build() {
     credsOrThrow();
     const body = req.body || {};
     const { agentCode } = requireSession(req);
-    return listings.deleteListing(agentCode, body.fileId);
+    const result = await listings.deleteListing(agentCode, body.fileId);
+    await owners.forgetListing(String(body.fileId || "").trim()).catch((err) => {
+      req.log.warn({ err }, "Owner of a deleted listing could not be removed");
+    });
+    await leads.forgetListing(String(body.fileId || "").trim()).catch((err) => {
+      req.log.warn({ err }, "Lead links to a deleted listing could not be removed");
+    });
+    return result;
   });
 
   app.get("/api/push/vapid-public-key", async () => {
@@ -1171,6 +1302,17 @@ async function build() {
       req.log.error({ err }, "Daily activity reminder failed");
       reminderResult = { ok: false, error: "Daily activity reminder failed" };
     }
+    // Log Harian (16:45 / Saturday 14:45) and the 08:00 Leads follow-up
+    // reminder. Each runs once a day per person.
+    const workReminders = {};
+    for (const [name, job] of [["logHarian", adminLog.handleReminderCron], ["leads", leads.handleReminderCron]]) {
+      try {
+        workReminders[name] = await job(new Date());
+      } catch (err) {
+        req.log.error({ err }, name + " reminder failed");
+        workReminders[name] = { ok: false, error: name + " reminder failed" };
+      }
+    }
     let cleanupResult;
     try {
       cleanupResult = await appMaintenance.handleCron(new Date(), req.log);
@@ -1206,6 +1348,7 @@ async function build() {
     }
     return Object.assign({}, importResult, {
       activityReminder: reminderResult,
+      workReminders,
       databaseCleanup: cleanupResult,
       formListingDriveSync: driveSyncResult,
       listingSheetBackup

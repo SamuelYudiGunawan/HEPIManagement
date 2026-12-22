@@ -32,6 +32,9 @@
     });
   }
 
+  // Used by the text size buttons in the new menu (hepi-nav.js).
+  window.hepiTextSize = { apply: apply, current: currentSize };
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

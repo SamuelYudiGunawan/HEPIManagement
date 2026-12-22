@@ -234,7 +234,7 @@ Revision reference photos (`REVISI FOTO`) and listing photos are not affected.
 
 ## Encrypted Drive Backups
 
-Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), and Data Properti (`LISTING_STORAGE=mysql`). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
+Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik and Leads (the `work` section, whenever their tables exist). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
 
 1. Create a private Drive folder that is not shared with agents. Set its ID as `ACTIVITY_BACKUP_FOLDER_ID`.
 2. Generate a key pair on a trusted computer, storing the private key outside the website project:
@@ -289,6 +289,60 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/form-listing-review` | Review Form (admin / adminkantor) |
 | `/revisi-review` | Review Revisi (admin / adminkantor) |
 | `/kelola-agen` | Kelola Agen (`AGENT_MANAGER_CODES`, default HPSAM; MySQL only) |
+| `/leads` | Leads (`FEATURE_LEADS`; each agent's own; MySQL only) |
+| `/pemilik` | Pemilik listing (`FEATURE_PEMILIK`; each agent's own listings; MySQL only) |
+| `/log-harian` | Log Harian (`FEATURE_ADMIN_LOG`; adminkantor, and the summary for `SUPER_CODES`; MySQL only) |
+
+## Role menu (`FEATURE_NAV`)
+
+`FEATURE_NAV` switches on the new menu: a bottom bar with a Menu sheet on phones, a sidebar on computers. The menu is drawn by `static/js/hepi-nav.js`, which the server adds to every page. Which pages each role has is decided in [`lib/access.js`](lib/access.js).
+
+| Value | Effect |
+|---|---|
+| `off` (default) | Nothing changes: old top links, old permissions. `SUPER_CODES` has no effect. |
+| `preview` | `PREVIEW_CODES` (default HPSAM, HPELS) get the new menu. `SUPER_CODES` get every menu and admin/adminkantor permissions. Everyone else is unchanged. |
+| `on` | Everyone gets the new menu. A page outside a role's menu sends that account back to Cari Listing, and that page's own API answers 403. |
+
+Menus per role:
+
+| Role | Pages |
+|---|---|
+| `SUPER_CODES` (HPSAM, HPELS) | Every page, including Kelola Agen |
+| Agent | Cari, Tambah Listing, Revisi, Leads, Pemilik, Aktivitas, Skor, History, Absen (banner during the Wednesday meeting), Closing for `CLOSING_AGENT_CODES` |
+| adminkantor | Cari, Review (Form and Revisi), Input Listing, Log Harian, History (their own Log Harian) |
+| admin | Every page it has today, plus its own Leads and Pemilik |
+
+Leads, Pemilik and Log Harian appear only once their own switch (below) is on for that account.
+
+Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu bawah), stored per agent code like the text size. Release: set `FEATURE_NAV=on` and restart; roll back with `off`.
+
+Two more settings live in the Menu, each kept per phone:
+
+- **Tampilan**: Terang (default), Gelap, or Ikuti HP. `static/js/hepi-theme.js` is added to every page's `<head>` so the page never flashes white. Dark mode inverts the page colors and turns photos, PDFs and the photo viewer back to their real colors. An account that is not on the new menu goes back to Terang.
+- **Kontak saya di narasi** (off by default): when on, Cari Listing ends narratives it copies, shares and shows with "Hubungi <nama>" and the logged-in agent's own number from Data Agen. The listing agent's original contact is still removed as before.
+
+## Log Harian, Pemilik and Leads
+
+Three features, each with its own switch: `off` (default, nobody), `preview` (`PREVIEW_CODES` only) or `on` (everyone the feature is for). Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
+
+They need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings` ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. Without the tables these pages stay closed and the rest of the site runs as before.
+
+| Switch | What it adds |
+|---|---|
+| `FEATURE_ADMIN_LOG` | **Log Harian** for adminkantor: Nama (from the login), today's date, jam masuk, jam keluar and aktivitas hari ini, sent once a day and not editable. It replaces Aktivitas for them: History shows their logs, and they no longer get the 22:00 Aktivitas reminder. A push "Sebentar lagi jam 5 jangan lupa isi aktivitas" reaches whoever has not sent it at 16:45 Monday to Friday ("jam 3" at 14:45 on Saturday). `SUPER_CODES` see every adminkantor's logs on the same page, filtered by date and person, with who has not sent today; they can delete a log so it can be sent again (only today's can be). |
+| `FEATURE_PEMILIK` | **Pemilik**: optional Nama pemilik and No HP pemilik on Tambah Listing. They move to the listing when Input Listing saves it from that submission. The Pemilik page lists the agent's own listings with their owners (filter "Belum lengkap", WhatsApp and call buttons) so older listings can be completed. The listing detail on Cari Listing has a Pemilik button for its own agent. |
+| `FEATURE_LEADS` | **Leads**: each agent's buyers and renters, with source, needs, budget, status (Baru, Dihubungi, Survey, Negosiasi, Closing, Batal), a HOT mark, WhatsApp, the next follow-up date, a timeline of notes, and listings offered to the lead. At 08:00 WIB an agent with follow-ups due gets one push. |
+
+Privacy: Pemilik and Leads are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads or owners. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links.
+
+The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), once per person per day.
+
+Suggested release, after a deploy and a check of the log for the "tables could not be created" warning:
+
+1. `FEATURE_ADMIN_LOG=preview`, `FEATURE_PEMILIK=preview`, `FEATURE_LEADS=preview` with `FEATURE_NAV=preview`: HPSAM and HPELS try Leads, Pemilik and the Log Harian summary. Adminkantor cannot send a log in preview.
+2. `FEATURE_NAV=on` together with `FEATURE_ADMIN_LOG=on`, so adminkantor get Log Harian at the same time as their new menu. Then `FEATURE_PEMILIK=on` and `FEATURE_LEADS=on` when ready.
+
+Roll back any of them by setting it to `off` and restarting; the data stays in the tables.
 
 ## Android APK later
 

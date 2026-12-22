@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Log Harian</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .lhCard { border: 1px solid #dbe3ef; border-radius: 12px; padding: 12px 14px; margin-top: 10px; background: #fff; }
+    .lhCardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .lhCardTitle { font-weight: 700; color: #0d47a1; }
+    .lhCardMeta { font-size: 0.9em; color: #546e7a; margin-top: 2px; }
+    .lhText { white-space: pre-wrap; word-break: break-word; margin-top: 8px; line-height: 1.45; }
+    .lhDone { background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 12px; padding: 12px 14px; }
+    .lhDone b { color: #1b5e20; }
+    .lhCount { font-size: 0.85em; color: #78909c; text-align: right; margin-top: 4px; }
+    .lhMissing { background: #fff8e1; border: 1px solid #ffe082; border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+    .lhFilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+    .lhFilters button { width: 100%; }
+    #aktivitas { min-height: 160px; width: 100%; box-sizing: border-box; }
+    .lhDeleteBtn { flex: none; padding: 6px 12px; font-size: 0.85em; }
+    .lhSection { margin-top: 18px; font-weight: 700; color: #37474f; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk buka Log Harian</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/log-harian" target="_top">Log Harian</a>
+      <a class="appNavLink" href="/history" target="_top">History</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+
+    <!-- Adminkantor: today's log, sent once. -->
+    <div id="formView" class="filterBox" style="display:none;">
+      <div class="filterTitle">Log Harian</div>
+      <div id="todayDone" style="display:none;"></div>
+      <div id="todayForm">
+        <div class="filterRow">
+          <div class="specGroup specFull">
+            <div class="specLabel">Nama</div>
+            <input id="nama" readonly>
+          </div>
+          <div class="specGroup specFull">
+            <div class="specLabel">Tanggal</div>
+            <input id="tanggal" readonly>
+          </div>
+          <div class="specGroup">
+            <div class="specLabel">Jam masuk</div>
+            <input id="jamMasuk" type="time" required>
+          </div>
+          <div class="specGroup">
+            <div class="specLabel">Jam keluar</div>
+            <input id="jamKeluar" type="time" required>
+          </div>
+        </div>
+        <div class="specGroup" style="margin-top:12px;">
+          <div class="specLabel">Aktivitas hari ini</div>
+          <textarea id="aktivitas" maxlength="5000" placeholder="Tulis apa saja yang dikerjakan hari ini"></textarea>
+          <div class="lhCount"><span id="aktivitasCount">0</span>/5000</div>
+        </div>
+        <div class="smallHint">Log Harian hanya bisa dikirim sekali sehari dan tidak bisa diedit. Cek lagi sebelum kirim.</div>
+        <div class="formActions">
+          <button id="btnSubmit" type="button" onclick="submitLog()">KIRIM LOG HARIAN</button>
+        </div>
+        <div id="submitStatus" class="smallHint"></div>
+      </div>
+      <div class="lhSection">30 hari terakhir</div>
+      <div id="myLogs"></div>
+    </div>
+
+    <!-- HPSAM / HPELS: every adminkantor's logs. -->
+    <div id="summaryView" class="filterBox" style="display:none;">
+      <div class="filterTitle">Rekap Log Harian Admin Kantor</div>
+      <div class="lhFilters">
+        <div class="specGroup">
+          <div class="specLabel">Dari</div>
+          <input id="fromDate" type="date">
+        </div>
+        <div class="specGroup">
+          <div class="specLabel">Sampai</div>
+          <input id="toDate" type="date">
+        </div>
+        <div class="specGroup">
+          <div class="specLabel">Admin kantor</div>
+          <select id="staffFilter"><option value="">Semua</option></select>
+        </div>
+        <div class="specGroup">
+          <button type="button" onclick="loadSummary()">TAMPILKAN</button>
+        </div>
+      </div>
+      <div id="missingToday"></div>
+      <div id="summaryLogs"></div>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+
+  const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  function formatDate(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeStr(key));
+    if (!m) return safeStr(key);
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    return HARI[d.getUTCDay()] + ", " + Number(m[3]) + " " + BULAN[Number(m[2]) - 1] + " " + m[1];
+  }
+
+  let pageData = null;
+
+  function logCardHtml(log, withName, canDelete) {
+    return '<div class="lhCard">'
+      + '<div class="lhCardHead"><div>'
+      + '<div class="lhCardTitle">' + escapeHtml(withName ? log.nama + " — " + formatDate(log.tanggal) : formatDate(log.tanggal)) + '</div>'
+      + '<div class="lhCardMeta">Masuk ' + escapeHtml(log.jamMasuk) + ' · Keluar ' + escapeHtml(log.jamKeluar) + '</div>'
+      + '</div>'
+      + (canDelete ? '<button type="button" class="btnDanger lhDeleteBtn" data-id="' + escapeHtml(log.id) + '" data-label="'
+        + escapeHtml(log.nama + ", " + formatDate(log.tanggal)) + '">Hapus</button>' : '')
+      + '</div>'
+      + '<div class="lhText">' + escapeHtml(log.aktivitas) + '</div>'
+      + '</div>';
+  }
+
+  function renderForm(data) {
+    $("formView").style.display = "";
+    $("nama").value = data.nama || "";
+    $("tanggal").value = formatDate(data.today);
+    if (data.todayLog) {
+      $("todayForm").style.display = "none";
+      $("todayDone").style.display = "";
+      $("todayDone").innerHTML = '<div class="lhDone"><b>Log Harian hari ini sudah dikirim.</b>'
+        + '<div class="lhCardMeta">Masuk ' + escapeHtml(data.todayLog.jamMasuk) + ' · Keluar ' + escapeHtml(data.todayLog.jamKeluar) + '</div>'
+        + '<div class="lhText">' + escapeHtml(data.todayLog.aktivitas) + '</div></div>';
+    } else {
+      $("todayForm").style.display = "";
+      $("todayDone").style.display = "none";
+    }
+    const older = (data.logs || []).filter(function(log) { return log.tanggal !== data.today; });
+    $("myLogs").innerHTML = older.length
+      ? older.map(function(log) { return logCardHtml(log, false, false); }).join("")
+      : '<div class="smallHint">Belum ada log sebelumnya.</div>';
+  }
+
+  function renderSummary(data) {
+    $("summaryView").style.display = "";
+    $("fromDate").value = data.from;
+    $("toDate").value = data.to;
+    const select = $("staffFilter");
+    select.innerHTML = '<option value="">Semua</option>' + (data.staff || []).map(function(a) {
+      return '<option value="' + escapeHtml(a.kode) + '"' + (a.kode === data.kode ? " selected" : "") + '>' + escapeHtml(a.nama) + '</option>';
+    }).join("");
+    if (data.missingToday) {
+      $("missingToday").innerHTML = '<div class="lhMissing">' + (data.missingToday.length
+        ? '<b>Belum isi hari ini:</b> ' + data.missingToday.map(function(a) { return escapeHtml(a.nama); }).join(", ")
+        : '<b>Semua admin kantor sudah isi hari ini.</b>') + '</div>';
+    } else {
+      $("missingToday").innerHTML = "";
+    }
+    const logs = data.logs || [];
+    $("summaryLogs").innerHTML = logs.length
+      ? logs.map(function(log) { return logCardHtml(log, true, true); }).join("")
+      : '<div class="emptyState">Tidak ada Log Harian di tanggal ini.</div>';
+  }
+
+  function render(data) {
+    pageData = data;
+    $("pageStatus").style.display = "none";
+    if (data.mode === "form") renderForm(data);
+    else renderSummary(data);
+  }
+
+  function showError(err) {
+    const msg = err && err.message ? err.message : String(err);
+    $("pageStatus").style.display = "";
+    $("pageStatus").textContent = msg;
+    if (/login/i.test(msg)) $("loginModal").style.display = "block";
+  }
+
+  function loadPage(body) {
+    return hepiApi("/api/log-harian", { body: body || {} }).then(render).catch(showError);
+  }
+
+  function loadSummary() {
+    loadPage({ from: $("fromDate").value, to: $("toDate").value, kode: $("staffFilter").value });
+  }
+
+  let sending = false;
+  function submitLog() {
+    if (sending || !pageData) return;
+    const jamMasuk = $("jamMasuk").value;
+    const jamKeluar = $("jamKeluar").value;
+    const aktivitas = $("aktivitas").value.trim();
+    if (!jamMasuk) return showMessage("Isi jam masuk.");
+    if (!jamKeluar) return showMessage("Isi jam keluar.");
+    if (jamKeluar <= jamMasuk) return showMessage("Jam keluar harus setelah jam masuk.");
+    if (!aktivitas) return showMessage("Isi aktivitas hari ini.");
+    if (!confirm("Kirim Log Harian?\n\nSetelah dikirim tidak bisa diedit.")) return;
+    sending = true;
+    $("btnSubmit").disabled = true;
+    $("submitStatus").textContent = "Mengirim...";
+    hepiApi("/api/log-harian/submit", {
+      body: { tanggal: pageData.today, jamMasuk: jamMasuk, jamKeluar: jamKeluar, aktivitas: aktivitas }
+    }).then(function() {
+      $("submitStatus").textContent = "";
+      showMessage("Log Harian hari ini tersimpan. Terima kasih!");
+      return loadPage();
+    }).catch(function(err) {
+      $("submitStatus").textContent = "";
+      showMessage(err && err.message ? err.message : String(err));
+      // Sent from another phone already: show what was saved.
+      if (/sudah dikirim/i.test(String(err && err.message))) loadPage();
+    }).then(function() {
+      sending = false;
+      $("btnSubmit").disabled = false;
+    });
+  }
+
+  $("aktivitas").addEventListener("input", function() {
+    $("aktivitasCount").textContent = this.value.length;
+  });
+
+  $("summaryLogs").addEventListener("click", function(e) {
+    const btn = e.target.closest ? e.target.closest(".lhDeleteBtn") : null;
+    if (!btn) return;
+    if (!confirm("Hapus Log Harian " + btn.getAttribute("data-label") + "?\n\nAdmin kantor itu bisa mengisi ulang hari tersebut hanya jika tanggalnya hari ini.")) return;
+    btn.disabled = true;
+    hepiApi("/api/log-harian/delete", { body: { id: Number(btn.getAttribute("data-id")) } })
+      .then(loadSummary)
+      .catch(function(err) {
+        btn.disabled = false;
+        showMessage(err && err.message ? err.message : String(err));
+      });
+  });
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("pageStatus").textContent = "Login dulu untuk buka Log Harian.";
+      return;
+    }
+    loadPage();
+  });
+</script>
+</body>
+</html>

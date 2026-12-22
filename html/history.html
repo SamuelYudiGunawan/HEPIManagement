@@ -60,7 +60,7 @@
       <div class="calLegend">
         <span><i class="calSwatch"></i> Belum isi</span>
         <span><i class="calSwatch calSwatchFilled"></i> Sudah isi</span>
-        <span><i class="calSwatch calSwatchClosing"></i> Ada closing</span>
+        <span id="legendClosing"><i class="calSwatch calSwatchClosing"></i> Ada closing</span>
       </div>
       <div id="calStatus"></div>
       <div class="monthNav">
@@ -189,7 +189,10 @@
   function renderCalendar(data) {
     historyData = data;
     const nama = data && data.nama ? data.nama : "";
-    $("historyTitle").textContent = (nama ? nama + " — " : "");
+    // Adminkantor who use Log Harian get their logs instead of Aktivitas.
+    const isLog = !!(data && data.kind === "adminLog");
+    $("historyTitle").textContent = (nama ? nama + " — " : "") + (isLog ? "Log Harian" : "");
+    $("legendClosing").style.display = isLog ? "none" : "";
 
     $("calStatus").innerHTML = "";
     const months = (data && data.months) || [];
@@ -230,6 +233,17 @@
 
     if (!rec) {
       $("dayDetail").innerHTML = '<div class="calDetailEmpty">Tanggal ' + escapeHtml(dateKey) + ' belum diisi.</div>';
+      return;
+    }
+
+    if (historyData.kind === "adminLog") {
+      $("dayDetail").innerHTML =
+        '<div class="calDetailTitle">' + escapeHtml(dateKey) + '</div>'
+        + '<div class="calDetailGrid">'
+        + '<div><span>Jam masuk</span><b>' + escapeHtml(rec.jamMasuk) + '</b></div>'
+        + '<div><span>Jam keluar</span><b>' + escapeHtml(rec.jamKeluar) + '</b></div>'
+        + '</div>'
+        + '<div style="white-space:pre-wrap;word-break:break-word;margin-top:10px;line-height:1.45;">' + escapeHtml(rec.aktivitas) + '</div>';
       return;
     }
 

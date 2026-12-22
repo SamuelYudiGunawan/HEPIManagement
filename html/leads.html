@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Leads</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .ldHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .ldHead button { width: auto; padding: 9px 16px; }
+    .ldPrivacy { font-size: 0.88em; color: #546e7a; margin-top: 4px; }
+    .ldSearch { width: 100%; box-sizing: border-box; margin-top: 10px; }
+    .ldChips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; -webkit-overflow-scrolling: touch; }
+    .ldChip { flex: none; border: 1px solid #b0bec5; background: #fff; color: #37474f; border-radius: 999px; padding: 7px 12px; font-weight: 600; cursor: pointer; width: auto; white-space: nowrap; }
+    .ldChip.active { background: #0d47a1; border-color: #0d47a1; color: #fff; }
+    .ldChip .ldNum { opacity: 0.75; font-weight: 500; }
+    .ldItem { border: 1px solid #dbe3ef; border-radius: 12px; padding: 10px 12px; margin-top: 10px; background: #fff; cursor: pointer; }
+    .ldItem.ldIsHot { border-color: #ffb74d; background: #fffaf2; }
+    .ldRow { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .ldName { font-weight: 700; color: #0d47a1; overflow-wrap: anywhere; }
+    .ldMeta { font-size: 0.88em; color: #546e7a; margin-top: 3px; overflow-wrap: anywhere; }
+    .ldDue { color: #c62828; font-weight: 700; }
+    .ldPill { flex: none; font-size: 0.75em; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #e3f2fd; color: #0d47a1; }
+    .ldPill.st-survey { background: #ede7f6; color: #4527a0; }
+    .ldPill.st-negosiasi { background: #fff3e0; color: #e65100; }
+    .ldPill.st-closing { background: #e8f5e9; color: #1b5e20; }
+    .ldPill.st-batal { background: #eceff1; color: #546e7a; }
+    .ldHotTag { color: #e65100; font-weight: 800; font-size: 0.8em; margin-left: 6px; }
+    .ldQuick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .ldQuick a, .ldQuick button { width: auto; padding: 6px 12px; font-size: 0.85em; border-radius: 8px; text-decoration: none; }
+    .ldWa { background: #2e7d32; color: #fff; }
+    .ldGhost { background: #fff; color: #37474f; border: 1px solid #b0bec5; }
+    .ldHotBtn { background: #fff; color: #e65100; border: 1px solid #ffb74d; }
+    .ldHotBtn.on { background: #e65100; color: #fff; border-color: #e65100; }
+    .ldBack { width: auto; padding: 7px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
+    .ldTitle { font-size: 1.3em; font-weight: 800; color: #0d47a1; margin-top: 10px; overflow-wrap: anywhere; }
+    .ldSection { margin-top: 18px; font-weight: 700; color: #37474f; }
+    .ldStatusRow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .ldInfo { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+    .ldInfo div { background: #f5f7fb; border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+    .ldInfo span { display: block; font-size: 0.78em; color: #78909c; }
+    .ldNoteText { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10px; }
+    .ldFollow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    .ldFollow input { width: auto; flex: 1 1 150px; }
+    .ldFollow button { width: auto; padding: 7px 12px; }
+    .ldTextarea { width: 100%; box-sizing: border-box; min-height: 80px; margin-top: 8px; }
+    .ldTimeline { margin-top: 8px; border-left: 3px solid #dbe3ef; padding-left: 12px; }
+    .ldEvent { margin-top: 10px; }
+    .ldEventTime { font-size: 0.78em; color: #78909c; }
+    .ldEventText { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ldEvent.kind-status .ldEventText, .ldEvent.kind-followup .ldEventText, .ldEvent.kind-listing .ldEventText { color: #546e7a; font-style: italic; }
+    .ldListing { display: flex; gap: 10px; align-items: center; border: 1px solid #dbe3ef; border-radius: 10px; padding: 8px; margin-top: 8px; background: #fff; }
+    .ldListing img, .ldListing .ldThumbEmpty { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; background: #eceff1; flex: none; }
+    .ldListingBody { flex: 1; min-width: 0; font-size: 0.92em; overflow-wrap: anywhere; }
+    .ldListing a, .ldListing button { flex: none; width: auto; padding: 6px 10px; font-size: 0.82em; text-decoration: none; border-radius: 8px; }
+    .ldResults { margin-top: 6px; }
+    .ldBottom { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
+    .ldBottom button { width: auto; padding: 9px 16px; }
+    .ldForm { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+    .ldForm .ldFull { grid-column: 1 / -1; }
+    .ldForm input, .ldForm select, .ldForm textarea { width: 100%; box-sizing: border-box; }
+    .ldHint { font-size: 0.8em; color: #78909c; min-height: 1em; }
+    .ldCheck { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #e65100; }
+    .ldCheck input { width: auto; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk buka Leads</div>
+      <div class="sold-buttons">
+        <button onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/leads" target="_top">Leads</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="listView" class="filterBox">
+      <div class="ldHead">
+        <div class="filterTitle">Leads</div>
+        <button type="button" onclick="location.hash = '#baru'">+ Lead Baru</button>
+      </div>
+      <div class="ldPrivacy">Hanya kamu yang bisa melihat leads kamu.</div>
+      <input id="search" class="ldSearch" type="search" placeholder="Cari nama, No HP, area, tipe">
+      <div id="chips" class="ldChips"></div>
+      <div id="list"><div class="emptyState">Memuat...</div></div>
+    </div>
+
+    <div id="detailView" class="filterBox" style="display:none;"></div>
+
+    <div id="formView" class="filterBox" style="display:none;">
+      <button type="button" class="ldBack" onclick="history.back()">‹ Kembali</button>
+      <div class="ldTitle" id="formTitle">Lead Baru</div>
+      <div class="ldForm">
+        <div class="specGroup ldFull"><div class="specLabel">Nama *</div><input id="fNama" maxlength="160" autocomplete="off"></div>
+        <div class="specGroup"><div class="specLabel">No HP / WhatsApp</div><input id="fHp" type="tel" inputmode="tel" maxlength="32" autocomplete="off" placeholder="0812..."></div>
+        <div class="specGroup"><div class="specLabel">Sumber</div><input id="fSumber" list="sumberList" maxlength="64" placeholder="IG, Website, Referensi..."></div>
+        <div class="specGroup"><div class="specLabel">Kebutuhan</div>
+          <select id="fKebutuhan"><option value="">-</option><option value="beli">Beli</option><option value="sewa">Sewa</option></select></div>
+        <div class="specGroup"><div class="specLabel">Tipe</div><input id="fTipe" list="tipeList" maxlength="64" placeholder="Rumah, Ruko..."></div>
+        <div class="specGroup"><div class="specLabel">Area</div><input id="fArea" maxlength="160" placeholder="Darmo, Citraland..."></div>
+        <div class="specGroup"><div class="specLabel">Kamar tidur</div><input id="fKt" maxlength="8" inputmode="numeric" placeholder="3"></div>
+        <div class="specGroup"><div class="specLabel">Budget minimal (Rp)</div><input id="fMin" inputmode="numeric" maxlength="20"><div class="ldHint" id="fMinHint"></div></div>
+        <div class="specGroup"><div class="specLabel">Budget maksimal (Rp)</div><input id="fMax" inputmode="numeric" maxlength="20"><div class="ldHint" id="fMaxHint"></div></div>
+        <div class="specGroup"><div class="specLabel">Status</div><select id="fStatus"></select></div>
+        <div class="specGroup"><div class="specLabel">Follow-up berikutnya</div><input id="fFollow" type="date"></div>
+        <div class="specGroup ldFull"><div class="specLabel">Catatan kebutuhan</div><textarea id="fCatatan" maxlength="5000" class="ldTextarea"></textarea></div>
+        <label class="ldCheck ldFull"><input id="fHot" type="checkbox"> 🔥 Tandai HOT</label>
+      </div>
+      <div class="ldBottom">
+        <button id="btnSave" type="button" onclick="saveLead()">SIMPAN</button>
+        <button type="button" class="ldGhost" onclick="history.back()">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="sumberList">
+    <option value="Instagram"><option value="Facebook"><option value="TikTok"><option value="Website">
+    <option value="Rumah123"><option value="OLX"><option value="Walk-in"><option value="Referensi"><option value="Spanduk">
+  </datalist>
+  <datalist id="tipeList">
+    <option value="Rumah"><option value="Ruko"><option value="Tanah"><option value="Apartemen">
+    <option value="Gudang"><option value="Kantor"><option value="Villa"><option value="Kost">
+  </datalist>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  const STATUS_LABELS = { baru: "Baru", dihubungi: "Dihubungi", survey: "Survey", negosiasi: "Negosiasi", closing: "Closing", batal: "Batal" };
+  const STATUSES = Object.keys(STATUS_LABELS);
+  const OPEN = ["baru", "dihubungi", "survey", "negosiasi"];
+  const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+  let leads = [];
+  let today = "";
+  let filter = new URLSearchParams(location.search).get("due") === "1" ? "due" : "open";
+  let current = null;
+
+  function shortRp(n) {
+    const v = Number(n);
+    if (!isFinite(v) || n === null || n === "") return "";
+    if (v >= 1e9) return "Rp " + (v / 1e9).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " M";
+    if (v >= 1e6) return "Rp " + (v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " jt";
+    return "Rp " + v.toLocaleString("id-ID");
+  }
+  function budgetText(lead) {
+    const a = lead.budgetMin, b = lead.budgetMax;
+    if (a == null && b == null) return "";
+    if (a != null && b != null) return a === b ? shortRp(a) : shortRp(a) + " – " + shortRp(b);
+    return a != null ? "mulai " + shortRp(a) : "maks " + shortRp(b);
+  }
+  function formatDay(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeStr(key));
+    return m ? Number(m[3]) + " " + BULAN[Number(m[2]) - 1] + " " + m[1] : safeStr(key);
+  }
+  function formatTime(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  function addDays(key, days) {
+    const d = new Date(key + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function waNumber(hp) {
+    let digits = safeStr(hp).replace(/\D/g, "");
+    if (digits.indexOf("0") === 0) digits = "62" + digits.slice(1);
+    else if (digits.indexOf("8") === 0) digits = "62" + digits;
+    return digits;
+  }
+  function isOpen(lead) { return OPEN.indexOf(lead.status) >= 0; }
+  function isDue(lead) { return isOpen(lead) && !!lead.nextFollowup && lead.nextFollowup <= today; }
+  function pill(status) {
+    return '<span class="ldPill st-' + escapeHtml(status) + '">' + escapeHtml(STATUS_LABELS[status] || status) + '</span>';
+  }
+
+  // ---- list ----
+
+  const FILTERS = [
+    ["open", "Aktif", function(l) { return isOpen(l); }],
+    ["hot", "🔥 HOT", function(l) { return l.hot && l.status !== "batal"; }],
+    ["due", "Perlu follow-up", isDue],
+    ["all", "Semua", function() { return true; }],
+    ["closing", "Closing", function(l) { return l.status === "closing"; }],
+    ["batal", "Batal", function(l) { return l.status === "batal"; }]
+  ];
+
+  function renderChips() {
+    $("chips").innerHTML = FILTERS.map(function(f) {
+      const n = leads.filter(f[2]).length;
+      return '<button type="button" class="ldChip' + (filter === f[0] ? " active" : "") + '" data-filter="' + f[0] + '">'
+        + escapeHtml(f[1]) + ' <span class="ldNum">' + n + '</span></button>';
+    }).join("");
+  }
+
+  function matches(lead, q) {
+    if (!q) return true;
+    const hay = [lead.nama, lead.hp, lead.area, lead.tipe, lead.sumber, lead.catatan, STATUS_LABELS[lead.status]].join(" ").toLowerCase();
+    return q.split(/\s+/).every(function(w) { return hay.indexOf(w) >= 0; });
+  }
+
+  function leadCardHtml(lead) {
+    const wants = [lead.kebutuhan ? (lead.kebutuhan === "beli" ? "Beli" : "Sewa") : "", lead.tipe, lead.area].filter(Boolean).join(" · ");
+    const extra = [budgetText(lead), lead.kamarTidur ? lead.kamarTidur + " KT" : ""].filter(Boolean).join(" · ");
+    const follow = lead.nextFollowup && isOpen(lead)
+      ? '<div class="ldMeta ' + (isDue(lead) ? "ldDue" : "") + '">Follow-up: ' + escapeHtml(lead.nextFollowup === today ? "hari ini" : formatDay(lead.nextFollowup)) + (lead.nextFollowup < today ? " (terlewat)" : "") + '</div>'
+      : "";
+    const wa = lead.hp ? waNumber(lead.hp) : "";
+    return '<div class="ldItem' + (lead.hot ? " ldIsHot" : "") + '" data-open="' + lead.id + '">'
+      + '<div class="ldRow"><div class="ldName">' + escapeHtml(lead.nama) + (lead.hot ? '<span class="ldHotTag">🔥 HOT</span>' : '') + '</div>' + pill(lead.status) + '</div>'
+      + (wants ? '<div class="ldMeta">' + escapeHtml(wants) + '</div>' : '')
+      + (extra ? '<div class="ldMeta">' + escapeHtml(extra) + '</div>' : '')
+      + follow
+      + '<div class="ldQuick">'
+      + (wa ? '<a class="ldWa" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(wa) + '">💬 WA</a>' : '')
+      + '<button type="button" class="ldHotBtn' + (lead.hot ? " on" : "") + '" data-hot="' + lead.id + '">🔥 ' + (lead.hot ? "HOT" : "Tandai HOT") + '</button>'
+      + (lead.listingCount ? '<span class="ldMeta">🏠 ' + lead.listingCount + ' listing</span>' : '')
+      + '</div></div>';
+  }
+
+  function renderList() {
+    renderChips();
+    const f = FILTERS.find(function(x) { return x[0] === filter; }) || FILTERS[0];
+    const q = $("search").value.trim().toLowerCase();
+    let shown = leads.filter(function(l) { return f[2](l) && matches(l, q); });
+    if (filter === "due") {
+      shown = shown.slice().sort(function(a, b) { return a.nextFollowup < b.nextFollowup ? -1 : a.nextFollowup > b.nextFollowup ? 1 : 0; });
+    } else {
+      // HOT first, then follow-ups due, then the most recently changed.
+      shown = shown.slice().sort(function(a, b) {
+        return (Number(b.hot) - Number(a.hot)) || (Number(isDue(b)) - Number(isDue(a))) || (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0);
+      });
+    }
+    $("list").innerHTML = shown.length
+      ? shown.map(leadCardHtml).join("")
+      : '<div class="emptyState">' + (leads.length ? "Tidak ada lead di sini." : "Belum ada lead. Tekan + Lead Baru untuk mulai.") + '</div>';
+  }
+
+  function loadList() {
+    return hepiApi("/api/leads", { body: {} }).then(function(res) {
+      leads = res.leads || [];
+      today = res.today || "";
+      renderList();
+    }).catch(function(err) {
+      const msg = errText(err);
+      $("list").innerHTML = '<div class="emptyState">' + escapeHtml(msg) + '</div>';
+      if (/login/i.test(msg)) $("loginModal").style.display = "block";
+    });
+  }
+
+  function toggleHot(id, button) {
+    const lead = (current && current.id === id) ? current : leads.find(function(l) { return l.id === id; });
+    if (!lead) return;
+    button.disabled = true;
+    hepiApi("/api/leads/hot", { body: { id: id, hot: !lead.hot } }).then(function(res) {
+      lead.hot = res.hot;
+      const inList = leads.find(function(l) { return l.id === id; });
+      if (inList) inList.hot = res.hot;
+      if (current && current.id === id) { current.hot = res.hot; renderDetail(); }
+      renderList();
+    }).catch(function(err) {
+      button.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  // ---- detail ----
+
+  function infoCell(label, value) {
+    return value ? '<div><span>' + escapeHtml(label) + '</span>' + escapeHtml(value) + '</div>' : '';
+  }
+
+  function listingHtml(item, mode) {
+    if (item.missing) {
+      return '<div class="ldListing"><div class="ldThumbEmpty"></div><div class="ldListingBody">Listing sudah tidak ada</div>'
+        + (mode === "linked" ? '<button type="button" class="ldGhost" data-unlink="' + escapeHtml(item.fileId) + '">Lepas</button>' : '') + '</div>';
+    }
+    const img = item.thumbnail
+      ? '<img loading="lazy" alt="" src="https://lh3.googleusercontent.com/d/' + escapeHtml(item.thumbnail) + '=w120">'
+      : '<div class="ldThumbEmpty"></div>';
+    const spec = [item.luasTanah ? "LT " + item.luasTanah : "", item.luasBangunan ? "LB " + item.luasBangunan : "", item.kamarTidur ? "KT " + item.kamarTidur : ""].filter(Boolean).join(" | ");
+    const body = '<div class="ldListingBody"><b>' + escapeHtml([item.tipe, item.area].filter(Boolean).join(" · ") || "Listing") + '</b>'
+      + (item.sold ? ' <span class="ldPill st-batal">SOLD</span>' : '')
+      + '<div class="ldMeta">' + escapeHtml([item.kategori, shortRp(item.harga)].filter(Boolean).join(" · ")) + '</div>'
+      + (spec ? '<div class="ldMeta">' + escapeHtml(spec) + '</div>' : '')
+      + '<div class="ldMeta">Agen: ' + escapeHtml(item.agen || "-") + '</div></div>';
+    const actions = mode === "linked"
+      ? '<a class="ldGhost" target="_top" href="/?id=' + encodeURIComponent(item.fileId) + '">Lihat</a>'
+        + '<button type="button" class="ldGhost" data-unlink="' + escapeHtml(item.fileId) + '">Lepas</button>'
+      : '<button type="button" data-link="' + escapeHtml(item.fileId) + '">+ Tawarkan</button>';
+    return '<div class="ldListing">' + img + body + actions + '</div>';
+  }
+
+  function renderDetail() {
+    const l = current;
+    if (!l) return;
+    const wa = l.hp ? waNumber(l.hp) : "";
+    const wants = l.kebutuhan ? (l.kebutuhan === "beli" ? "Beli" : "Sewa") : "";
+    $("detailView").innerHTML =
+      '<button type="button" class="ldBack" onclick="location.hash = \'\'">‹ Semua leads</button>'
+      + '<div class="ldTitle">' + escapeHtml(l.nama) + '</div>'
+      + '<div class="ldMeta">' + escapeHtml(l.hp || "Tanpa No HP") + (l.sumber ? " · dari " + escapeHtml(l.sumber) : "") + '</div>'
+      + '<div class="ldQuick">'
+      + (wa ? '<a class="ldWa" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(wa) + '">💬 WhatsApp</a>'
+        + '<a class="ldGhost" href="tel:+' + escapeHtml(wa) + '">📞 Telepon</a>' : '')
+      + '<button type="button" class="ldHotBtn' + (l.hot ? " on" : "") + '" data-hot="' + l.id + '">🔥 ' + (l.hot ? "HOT" : "Tandai HOT") + '</button>'
+      + '</div>'
+      + '<div class="ldSection">Status</div>'
+      + '<div class="ldStatusRow">' + STATUSES.map(function(s) {
+          return '<button type="button" class="ldChip' + (l.status === s ? " active" : "") + '" data-status="' + s + '">' + escapeHtml(STATUS_LABELS[s]) + '</button>';
+        }).join("") + '</div>'
+      + '<div class="ldInfo">'
+      + infoCell("Kebutuhan", wants) + infoCell("Tipe", l.tipe) + infoCell("Area", l.area)
+      + infoCell("Budget", budgetText(l)) + infoCell("Kamar tidur", l.kamarTidur)
+      + '</div>'
+      + (l.catatan ? '<div class="ldNoteText">' + escapeHtml(l.catatan) + '</div>' : '')
+      + '<div class="ldSection">Follow-up berikutnya</div>'
+      + '<div class="ldFollow">'
+      + '<input id="dFollow" type="date" value="' + escapeHtml(l.nextFollowup) + '">'
+      + '<button type="button" class="ldGhost" data-follow="1">Besok</button>'
+      + '<button type="button" class="ldGhost" data-follow="3">+3 hari</button>'
+      + '<button type="button" class="ldGhost" data-follow="7">+1 minggu</button>'
+      + '</div>'
+      + (l.nextFollowup && isOpen(l) && l.nextFollowup <= today ? '<div class="ldMeta ldDue">Sudah waktunya follow-up.</div>' : '')
+      + '<div class="ldSection">Catatan</div>'
+      + '<textarea id="dNote" class="ldTextarea" maxlength="2000" placeholder="Hasil telepon, survey, nego..."></textarea>'
+      + '<div class="ldQuick"><button type="button" id="btnNote">SIMPAN CATATAN</button></div>'
+      + '<div class="ldSection">Listing ditawarkan (' + (l.listings || []).length + ')</div>'
+      + ((l.listings || []).length ? l.listings.map(function(x) { return listingHtml(x, "linked"); }).join("") : '<div class="ldMeta">Belum ada.</div>')
+      + '<input id="dSearch" class="ldSearch" type="search" placeholder="Cari listing (area, tipe, harga)">'
+      + '<div id="dResults" class="ldResults"></div>'
+      + '<div class="ldSection">Riwayat</div>'
+      + '<div class="ldTimeline">' + (l.notes || []).map(function(n) {
+          return '<div class="ldEvent kind-' + escapeHtml(n.kind) + '"><div class="ldEventTime">' + escapeHtml(formatTime(n.createdAt)) + '</div>'
+            + '<div class="ldEventText">' + escapeHtml(n.note) + '</div></div>';
+        }).join("") + '</div>'
+      + '<div class="ldBottom">'
+      + '<button type="button" onclick="location.hash = \'#ubah/' + l.id + '\'">✏️ UBAH DATA</button>'
+      + '<button type="button" class="btnDanger" id="btnDelete">Hapus lead</button>'
+      + '</div>';
+    $("btnNote").addEventListener("click", saveNote);
+    // A picked date is saved right away.
+    $("dFollow").addEventListener("change", function() { setFollowDate(this.value); });
+    $("btnDelete").addEventListener("click", deleteLead);
+    $("dSearch").addEventListener("input", searchSoon);
+  }
+
+  function loadDetail(id) {
+    $("detailView").innerHTML = '<div class="emptyState">Memuat...</div>';
+    return hepiApi("/api/leads/get", { body: { id: id } }).then(function(res) {
+      current = res.lead;
+      renderDetail();
+    }).catch(function(err) {
+      $("detailView").innerHTML = '<button type="button" class="ldBack" onclick="location.hash = \'\'">‹ Semua leads</button>'
+        + '<div class="emptyState">' + escapeHtml(errText(err)) + '</div>';
+    });
+  }
+
+  function refreshDetail() {
+    if (!current) return Promise.resolve();
+    const id = current.id;
+    return Promise.all([loadDetail(id), loadList()]);
+  }
+
+  function setStatus(status, button) {
+    if (!current || current.status === status) return;
+    if (status === "batal" && !confirm("Tandai lead ini Batal?")) return;
+    button.disabled = true;
+    hepiApi("/api/leads/status", { body: { id: current.id, status: status } }).then(refreshDetail).catch(function(err) {
+      button.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  function saveNote() {
+    if (!current) return;
+    const note = $("dNote").value.trim();
+    const body = { id: current.id, note: note };
+    if (!note) return showMessage("Tulis catatan dulu.");
+    $("btnNote").disabled = true;
+    hepiApi("/api/leads/note", { body: body }).then(refreshDetail).catch(function(err) {
+      $("btnNote").disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  function setFollowDate(date) {
+    if (!current || date === (current.nextFollowup || "")) return;
+    hepiApi("/api/leads/note", { body: { id: current.id, note: "", nextFollowup: date } })
+      .then(refreshDetail).catch(function(err) { showMessage(errText(err)); });
+  }
+
+  function setFollowQuick(days) {
+    if (today) setFollowDate(addDays(today, days));
+  }
+
+  function deleteLead() {
+    if (!current) return;
+    if (!confirm("Hapus lead " + current.nama + " beserta catatannya?\n\nTidak bisa dikembalikan.")) return;
+    hepiApi("/api/leads/delete", { body: { id: current.id } }).then(function() {
+      current = null;
+      location.hash = "";
+      loadList();
+    }).catch(function(err) { showMessage(errText(err)); });
+  }
+
+  let searchTimer = null;
+  let searchSeq = 0;
+  function searchSoon() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 300);
+  }
+  function runSearch() {
+    const input = $("dSearch");
+    if (!input || !current) return;
+    const q = input.value.trim();
+    const seq = ++searchSeq;
+    if (!q) { $("dResults").innerHTML = ""; return; }
+    $("dResults").innerHTML = '<div class="ldMeta">Mencari...</div>';
+    hepiApi("/api/leads/listing-search", { body: { q: q } }).then(function(res) {
+      if (seq !== searchSeq) return;
+      const linked = {};
+      (current.listings || []).forEach(function(x) { linked[x.fileId] = true; });
+      const items = (res.items || []).filter(function(x) { return !linked[x.fileId]; });
+      $("dResults").innerHTML = items.length
+        ? items.map(function(x) { return listingHtml(x, "result"); }).join("")
+        : '<div class="ldMeta">Tidak ada listing yang cocok.</div>';
+    }).catch(function(err) {
+      if (seq === searchSeq) $("dResults").innerHTML = '<div class="ldMeta">' + escapeHtml(errText(err)) + '</div>';
+    });
+  }
+
+  function linkListing(fileId, button) {
+    button.disabled = true;
+    hepiApi("/api/leads/link", { body: { id: current.id, fileId: fileId } }).then(refreshDetail).catch(function(err) {
+      button.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  function unlinkListing(fileId, button) {
+    if (!confirm("Lepas listing ini dari lead?")) return;
+    button.disabled = true;
+    hepiApi("/api/leads/unlink", { body: { id: current.id, fileId: fileId } }).then(refreshDetail).catch(function(err) {
+      button.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  // ---- form ----
+
+  function budgetHint(input, hint) {
+    const digits = input.value.replace(/\D/g, "");
+    hint.textContent = digits ? shortRp(Number(digits)) : "";
+  }
+
+  function fillForm(lead) {
+    lead = lead || {};
+    $("formTitle").textContent = lead.id ? "Ubah Lead" : "Lead Baru";
+    $("fNama").value = lead.nama || "";
+    $("fHp").value = lead.hp || "";
+    $("fSumber").value = lead.sumber || "";
+    $("fKebutuhan").value = lead.kebutuhan || "";
+    $("fTipe").value = lead.tipe || "";
+    $("fArea").value = lead.area || "";
+    $("fKt").value = lead.kamarTidur || "";
+    $("fMin").value = lead.budgetMin != null ? String(lead.budgetMin) : "";
+    $("fMax").value = lead.budgetMax != null ? String(lead.budgetMax) : "";
+    $("fStatus").innerHTML = STATUSES.map(function(s) { return '<option value="' + s + '">' + STATUS_LABELS[s] + '</option>'; }).join("");
+    $("fStatus").value = lead.status || "baru";
+    $("fFollow").value = lead.nextFollowup || (lead.id ? "" : (today ? addDays(today, 1) : ""));
+    $("fCatatan").value = lead.catatan || "";
+    $("fHot").checked = !!lead.hot;
+    budgetHint($("fMin"), $("fMinHint"));
+    budgetHint($("fMax"), $("fMaxHint"));
+    $("btnSave").dataset.id = lead.id ? String(lead.id) : "";
+  }
+
+  function saveLead() {
+    const id = $("btnSave").dataset.id;
+    const body = {
+      nama: $("fNama").value.trim(),
+      hp: $("fHp").value.trim(),
+      sumber: $("fSumber").value.trim(),
+      kebutuhan: $("fKebutuhan").value,
+      tipe: $("fTipe").value.trim(),
+      area: $("fArea").value.trim(),
+      kamarTidur: $("fKt").value.trim(),
+      budgetMin: $("fMin").value.replace(/\D/g, ""),
+      budgetMax: $("fMax").value.replace(/\D/g, ""),
+      status: $("fStatus").value,
+      nextFollowup: $("fFollow").value,
+      catatan: $("fCatatan").value.trim(),
+      hot: $("fHot").checked
+    };
+    if (id) body.id = Number(id);
+    if (!body.nama) return showMessage("Isi nama lead.");
+    $("btnSave").disabled = true;
+    hepiApi("/api/leads/save", { body: body }).then(function(res) {
+      $("btnSave").disabled = false;
+      loadList();
+      location.replace("#lead/" + res.id);
+    }).catch(function(err) {
+      $("btnSave").disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  // ---- views ----
+
+  function show(view) {
+    $("listView").style.display = view === "list" ? "" : "none";
+    $("detailView").style.display = view === "detail" ? "" : "none";
+    $("formView").style.display = view === "form" ? "" : "none";
+    window.scrollTo(0, 0);
+  }
+
+  function route() {
+    const hash = location.hash;
+    let m;
+    if (hash === "#baru") {
+      fillForm(null);
+      show("form");
+      $("fNama").focus();
+    } else if ((m = /^#ubah\/(\d+)$/.exec(hash))) {
+      const id = Number(m[1]);
+      const fill = function() { fillForm(current); show("form"); };
+      if (current && current.id === id) fill();
+      else hepiApi("/api/leads/get", { body: { id: id } }).then(function(res) { current = res.lead; fill(); }).catch(function(err) { showMessage(errText(err)); });
+    } else if ((m = /^#lead\/(\d+)$/.exec(hash))) {
+      show("detail");
+      loadDetail(Number(m[1]));
+    } else {
+      current = null;
+      show("list");
+      renderList();
+    }
+  }
+
+  document.addEventListener("click", function(e) {
+    const t = e.target.closest ? e.target : null;
+    if (!t) return;
+    let el;
+    if ((el = t.closest("[data-hot]"))) { e.stopPropagation(); return toggleHot(Number(el.getAttribute("data-hot")), el); }
+    if ((el = t.closest("[data-filter]"))) { filter = el.getAttribute("data-filter"); return renderList(); }
+    if ((el = t.closest("[data-status]"))) return setStatus(el.getAttribute("data-status"), el);
+    if ((el = t.closest("[data-follow]"))) return setFollowQuick(Number(el.getAttribute("data-follow")));
+    if ((el = t.closest("[data-link]"))) return linkListing(el.getAttribute("data-link"), el);
+    if ((el = t.closest("[data-unlink]"))) return unlinkListing(el.getAttribute("data-unlink"), el);
+    if (t.closest("a")) return;
+    if ((el = t.closest("[data-open]"))) location.hash = "#lead/" + el.getAttribute("data-open");
+  });
+  $("search").addEventListener("input", renderList);
+  $("fMin").addEventListener("input", function() { budgetHint($("fMin"), $("fMinHint")); });
+  $("fMax").addEventListener("input", function() { budgetHint($("fMax"), $("fMaxHint")); });
+  window.addEventListener("hashchange", route);
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("list").innerHTML = '<div class="emptyState">Login dulu untuk buka Leads.</div>';
+      return;
+    }
+    loadList().then(route);
+  });
+</script>
+</body>
+</html>
