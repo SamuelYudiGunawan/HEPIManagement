@@ -75,7 +75,8 @@
     .ldListing img, .ldListing .ldThumbEmpty { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; background: #eceff1; flex: none; }
     .ldListingBody { flex: 1; min-width: 0; font-size: 0.92em; overflow-wrap: anywhere; }
     .ldListing a, .ldListing button { flex: none; width: auto; padding: 6px 10px; font-size: 0.82em; text-decoration: none; border-radius: 8px; }
-    .ldResults { margin-top: 6px; }
+    .ldOfferAlt { background: #fff !important; color: #00695c !important; border: 1px solid #80cbc4; }
+    .ldOffer { display: block; margin-top: 10px; padding: 11px 14px; border-radius: 10px; background: #00897b; color: #fff; font-weight: 800; text-align: center; text-decoration: none; }
     .ldBottom { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
     .ldBottom button { width: auto; padding: 9px 16px; }
     .ldForm { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -327,6 +328,11 @@
 
   // ---- detail ----
 
+  function buyerOn() {
+    const session = window.hepiAuth && hepiAuth.getSession ? hepiAuth.getSession() : null;
+    return !!(session && session.features && session.features.buyer === true);
+  }
+
   function infoCell(label, value) {
     return value ? '<div><span>' + escapeHtml(label) + '</span>' + escapeHtml(value) + '</div>' : '';
   }
@@ -345,10 +351,8 @@
       + '<div class="ldMeta">' + escapeHtml([item.kategori, shortRp(item.harga)].filter(Boolean).join(" · ")) + '</div>'
       + (spec ? '<div class="ldMeta">' + escapeHtml(spec) + '</div>' : '')
       + '<div class="ldMeta">Agen: ' + escapeHtml(item.agen || "-") + '</div></div>';
-    const actions = mode === "linked"
-      ? '<a class="ldGhost" target="_top" href="/?id=' + encodeURIComponent(item.fileId) + '">Lihat</a>'
-        + '<button type="button" class="ldGhost" data-unlink="' + escapeHtml(item.fileId) + '">Lepas</button>'
-      : '<button type="button" data-link="' + escapeHtml(item.fileId) + '">+ Tawarkan</button>';
+    const actions = '<a class="ldGhost" target="_top" href="/?id=' + encodeURIComponent(item.fileId) + '">Lihat</a>'
+      + '<button type="button" class="ldGhost" data-unlink="' + escapeHtml(item.fileId) + '">Lepas</button>';
     return '<div class="ldListing">' + img + body + actions + '</div>';
   }
 
@@ -403,8 +407,11 @@
       + '<div class="ldQuick"><button type="button" id="btnNote">SIMPAN CATATAN</button></div>'
       + '<div class="ldSection">Listing ditawarkan (' + (l.listings || []).length + ')</div>'
       + ((l.listings || []).length ? l.listings.map(function(x) { return listingHtml(x, "linked"); }).join("") : '<div class="ldMeta">Belum ada.</div>')
-      + '<input id="dSearch" class="ldSearch" type="search" placeholder="Cari listing (area, tipe, harga)">'
-      + '<div id="dResults" class="ldResults"></div>'
+      // Cari Listing with the filters filled from this lead; each card
+      // there gets a Tawarkan button.
+      + '<a class="ldOffer" target="_top" href="/?tawarkan=' + l.id + '">🔎 Cari & tawarkan listing</a>'
+      // Kebutuhan Buyer: a push whenever a new listing matches this lead.
+      + (buyerOn() ? '<a class="ldOffer ldOfferAlt" target="_top" href="/kebutuhan#baru/lead/' + l.id + '">🎯 Simpan sebagai kebutuhan buyer</a>' : '')
       + surveysHtml(l)
       + '<div class="ldSection">Riwayat</div>'
       + '<div class="ldTimeline">' + (l.notes || []).map(function(n) {
@@ -419,7 +426,6 @@
     // A picked date is saved right away.
     $("dFollow").addEventListener("change", function() { setFollowDate(this.value); });
     $("btnDelete").addEventListener("click", deleteLead);
-    $("dSearch").addEventListener("input", searchSoon);
   }
 
   function loadDetail(id) {
@@ -479,40 +485,6 @@
       location.hash = "";
       loadList();
     }).catch(function(err) { showMessage(errText(err)); });
-  }
-
-  let searchTimer = null;
-  let searchSeq = 0;
-  function searchSoon() {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(runSearch, 300);
-  }
-  function runSearch() {
-    const input = $("dSearch");
-    if (!input || !current) return;
-    const q = input.value.trim();
-    const seq = ++searchSeq;
-    if (!q) { $("dResults").innerHTML = ""; return; }
-    $("dResults").innerHTML = '<div class="ldMeta">Mencari...</div>';
-    hepiApi("/api/leads/listing-search", { body: { q: q } }).then(function(res) {
-      if (seq !== searchSeq) return;
-      const linked = {};
-      (current.listings || []).forEach(function(x) { linked[x.fileId] = true; });
-      const items = (res.items || []).filter(function(x) { return !linked[x.fileId]; });
-      $("dResults").innerHTML = items.length
-        ? items.map(function(x) { return listingHtml(x, "result"); }).join("")
-        : '<div class="ldMeta">Tidak ada listing yang cocok.</div>';
-    }).catch(function(err) {
-      if (seq === searchSeq) $("dResults").innerHTML = '<div class="ldMeta">' + escapeHtml(errText(err)) + '</div>';
-    });
-  }
-
-  function linkListing(fileId, button) {
-    button.disabled = true;
-    hepiApi("/api/leads/link", { body: { id: current.id, fileId: fileId } }).then(refreshDetail).catch(function(err) {
-      button.disabled = false;
-      showMessage(errText(err));
-    });
   }
 
   function unlinkListing(fileId, button) {
@@ -651,7 +623,6 @@
     if ((el = t.closest("[data-filter]"))) { filter = el.getAttribute("data-filter"); return renderList(); }
     if ((el = t.closest("[data-status]"))) return setStatus(el.getAttribute("data-status"), el);
     if ((el = t.closest("[data-follow]"))) return setFollowQuick(Number(el.getAttribute("data-follow")));
-    if ((el = t.closest("[data-link]"))) return linkListing(el.getAttribute("data-link"), el);
     if ((el = t.closest("[data-unlink]"))) return unlinkListing(el.getAttribute("data-unlink"), el);
     if (t.closest("a")) return;
     if ((el = t.closest("[data-open]"))) location.hash = "#lead/" + el.getAttribute("data-open");

@@ -76,6 +76,8 @@
     background: #dc2626;
   }
 
+  .needNewSticker { background: #00897b; }
+
   .todayReviewBtn {
     width: auto !important;
     min-height: 42px;
@@ -1435,6 +1437,162 @@
     html[data-text-size="xlarge"] body.detailMode .actions a,
     html[data-text-size="xlarge"] body.detailMode .actions button { font-size: 16px !important; min-height: 50px !important; }
   }
+
+  /* =========================
+     COMPACT CARD ("Ringkas", Menu > Tampilan kartu)
+     Specs as chips, one muted footer line, one row of icon buttons and a
+     "Lainnya" sheet for the rest. Comes last so it wins over the rules
+     above; !important only where the global button rules use it.
+     ========================= */
+  .crPerM2 { display: block; font-size: clamp(11px, 0.45em, 16px); font-weight: 700; color: #5a8f63; }
+  .crChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+  .crChip { font-size: 22px; font-weight: 700; color: #34404c; background: #eef2f7; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+  .crFoot { font-size: 20px; color: #66707a; font-weight: 600; line-height: 1.4; }
+  .crFoot.crHot { color: #c2410c; }
+  .crActions { display: grid; grid-template-columns: repeat(var(--crN, 5), minmax(0, 1fr)); gap: 4px; padding: 6px 8px 8px; border-top: 1px solid #eef0f4; background: #fff; }
+  .crActions .crBtn {
+    display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    width: auto !important; min-width: 0; min-height: 64px !important; padding: 6px 2px !important; margin: 0 !important;
+    border: 0 !important; border-radius: 12px !important; background: transparent !important; box-shadow: none !important;
+    transform: none !important; color: #37474f !important; font-size: 18px !important; font-weight: 700 !important;
+    line-height: 1.1 !important; text-decoration: none; cursor: pointer; white-space: nowrap;
+  }
+  .crActions .crBtn:hover, .crActions .crBtn:active { background: #f1f4f9 !important; }
+  .crBtn .crIco, .cmItem .crIco { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; }
+  .crBtn .crIco svg, .cmItem .crIco svg { width: 100%; height: 100%; }
+  .crBtn .crMark { font-size: 0.95em; line-height: 1; }
+  .crBtn .crLbl { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .crActions .crDetail { color: #1565c0 !important; }
+  .crActions .crShare { color: #5f69ff !important; }
+  .crActions .crWa { color: #11a860 !important; }
+  .crActions .crTxt { color: #e07a00 !important; }
+  .crActions .crFolder { color: #6d4c41 !important; }
+  .crActions .crFoto { color: #00838f !important; }
+  .crActions .crRevisi { color: #8a5a00 !important; }
+  .crActions .crSoldBtn { color: #e53950 !important; }
+  .crActions .crHotBtn { color: #d97706 !important; }
+  .crActions .crHotBtn.crOn { background: #fff4e0 !important; }
+  .crActions .crBtn.disabledBtn, .crActions .crBtn[disabled] { opacity: .35; cursor: default; pointer-events: none; }
+  .card .crOfferBar {
+    display: flex !important; align-items: center; justify-content: center; gap: 6px;
+    width: calc(100% - 16px) !important; box-sizing: border-box; min-height: 42px !important; margin: 0 8px 8px !important;
+    padding: 6px 10px !important; border: 2px solid #00897b !important; border-radius: 10px !important;
+    background: #fff !important; color: #00897b !important; box-shadow: none !important; transform: none !important;
+    font-size: 15px !important; font-weight: 800 !important; line-height: 1.2 !important; cursor: pointer;
+  }
+  .card .crOfferBar span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .card .crOfferBar .crIco { width: 18px; height: 18px; }
+  .card .crOfferBar.on { background: #00897b !important; color: #fff !important; }
+
+  .offerBanner { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; gap: 10px; margin: 8px 10px 0; padding: 10px 12px; background: #e0f2f1; border: 1px solid #80cbc4; border-radius: 12px; color: #004d40; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .offerBanner .obText { flex: 1; min-width: 0; }
+  .offerBanner .obText span { display: block; font-size: 12px; color: #00695c; margin-top: 2px; }
+  .offerBanner .obGhost { flex-shrink: 0; color: #00695c; border: 1px solid #80cbc4; background: #fff; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 14px; text-decoration: none; }
+  .offerBanner .obDone { flex-shrink: 0; background: #00897b; color: #fff; border-radius: 10px; padding: 9px 16px; font-weight: 800; font-size: 14px; text-decoration: none; }
+  html[data-text-size="large"] .offerBanner { font-size: 19px; }
+  html[data-text-size="large"] .offerBanner .obText span, html[data-text-size="large"] .offerBanner .obDone, html[data-text-size="large"] .offerBanner .obGhost { font-size: 16px; }
+  html[data-text-size="xlarge"] .offerBanner { font-size: 21px; }
+  html[data-text-size="xlarge"] .offerBanner .obText span, html[data-text-size="xlarge"] .offerBanner .obDone, html[data-text-size="xlarge"] .offerBanner .obGhost { font-size: 18px; }
+  .actions .offerBtn { color: #00897b !important; border: 2px solid #00897b !important; }
+  .actions .offerBtn.on { background: #00897b !important; color: #fff !important; }
+
+  .cmSheet { position: fixed; inset: 0; z-index: 99990; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
+  .cmSheet[hidden] { display: none; }
+  html[data-theme="dark"] .cmSheet { background: rgba(255,255,255,.55); }
+  html.cmOpen, html.cmOpen body { overflow: hidden; }
+  .cmPanel { background: #fff; width: 100%; max-width: 480px; box-sizing: border-box; border-radius: 18px 18px 0 0; padding: 8px 12px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.2); max-height: 80vh; overflow: auto; }
+  .cmHead { display: flex; align-items: center; gap: 8px; padding: 4px 4px 8px; border-bottom: 1px solid #eee; margin-bottom: 4px; }
+  .cmHead b { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #111; }
+  .cmPanel .cmClose { width: auto !important; min-height: 40px !important; padding: 6px 12px !important; margin: 0 !important; font-size: 18px !important; border-radius: 10px !important; background: transparent !important; color: #546e7a !important; box-shadow: none !important; transform: none !important; }
+  .cmPanel .cmItem {
+    display: flex !important; align-items: center; gap: 12px; width: 100% !important; box-sizing: border-box;
+    min-height: 48px !important; padding: 10px 8px !important; margin: 0 !important; border: 0 !important;
+    border-radius: 10px !important; background: transparent !important; box-shadow: none !important; transform: none !important;
+    color: #263238 !important; font-size: 15px !important; font-weight: 700 !important; text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .cmPanel .cmItem .crIco { width: 22px; height: 22px; color: #546e7a; }
+  .cmPanel .cmItem:hover { background: #f3f5f8 !important; }
+  .cmPanel .cmItem[disabled] { opacity: .45; cursor: default; }
+  .cmPanel .cmSold .crIco, .cmPanel .cmTakedown .crIco { color: #e53950; }
+  .cmPanel .cmHot .crIco { color: #d97706; }
+  .cmPanel .cmRevisi .crIco { color: #8a5a00; }
+  .cmPanel .cmDetail .crIco { color: #1565c0; }
+  .cmPanel .cmShare .crIco { color: #5f69ff; }
+  .cmPanel .cmWa .crIco { color: #11a860; }
+  .cmPanel .cmTxt .crIco { color: #e07a00; }
+  .cmPanel .cmAdjust { border-top: 1px solid #eee !important; border-radius: 0 0 10px 10px !important; margin-top: 4px !important; color: #1565c0 !important; }
+  .cmPanel .cmAdjust .crIco { color: #1565c0; }
+
+  .cbHint { margin: 6px 4px 8px; font-size: 14px; color: #455a64; line-height: 1.4; }
+  .cbPanel .cbPreview { border: 1px solid #e3e8ef; border-radius: 12px; margin: 0 0 8px; }
+  .cbPanel .cbPreview .crBtn { cursor: default; }
+  .cbGroup { margin: 10px 4px 4px; font-size: 12px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #78909c; }
+  .cbEmpty { margin: 2px 4px 6px; font-size: 13px; color: #78909c; }
+  .cbRow { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 2px 4px 2px 8px; border-radius: 10px; }
+  .cbRow + .cbRow { border-top: 1px solid #f0f2f5; }
+  .cbRow > .crIco { width: 22px; height: 22px; color: #546e7a; }
+  .cbName { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #263238; }
+  .cbPanel .cbUp, .cbPanel .cbToggle, .cbPanel .cbGhost, .cbPanel .cbDone {
+    width: auto !important; min-height: 38px !important; margin: 0 !important; padding: 6px 12px !important;
+    border-radius: 10px !important; box-shadow: none !important; transform: none !important;
+    font-size: 14px !important; font-weight: 800 !important; line-height: 1.1 !important; cursor: pointer;
+  }
+  .cbPanel .crIco { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .cbPanel .crIco svg { width: 100%; height: 100%; }
+  .cbPanel .cbUp { display: inline-flex !important; align-items: center; justify-content: center; min-width: 40px; padding: 6px 8px !important; background: #f1f4f9 !important; color: #455a64 !important; border: 0 !important; }
+  .cbPanel .cbUp .crIco { width: 20px; height: 20px; }
+  .cbPanel .cbToggle { min-width: 84px; background: #fff !important; color: #1565c0 !important; border: 2px solid #1565c0 !important; }
+  .cbPanel .cbToggle.on { background: #fdecee !important; color: #c62828 !important; border-color: #f3b7bf !important; }
+  .cbPanel .cbToggle[disabled] { opacity: .4; cursor: default; }
+  .cbEnd { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #eee; }
+  .cbPanel .cbGhost { background: transparent !important; color: #546e7a !important; border: 1px solid #cfd8dc !important; }
+  .cbPanel .cbDone { background: #1565c0 !important; color: #fff !important; border: 0 !important; padding: 8px 20px !important; }
+
+  @media screen and (max-width: 768px) {
+    .crChips { gap: 4px; margin: 2px 0 6px; }
+    .crChip { font-size: 11px; padding: 2px 8px; }
+    .crFoot { font-size: 11px; }
+    .crActions .crBtn { min-height: 46px !important; font-size: 10px !important; padding: 4px 1px !important; }
+    .crBtn .crIco { width: 20px; height: 20px; }
+    .card .crOfferBar { font-size: 13px !important; min-height: 38px !important; }
+    html[data-text-size="large"] .card .crOfferBar { font-size: 17px !important; min-height: 48px !important; }
+    html[data-text-size="xlarge"] .card .crOfferBar { font-size: 19px !important; min-height: 52px !important; }
+    html[data-text-size="large"] .crChip { font-size: 18px; padding: 3px 10px; }
+    html[data-text-size="large"] .crFoot { font-size: 17px; }
+    html[data-text-size="large"] .crActions .crBtn { min-height: 60px !important; font-size: 14px !important; }
+    html[data-text-size="large"] .crBtn .crIco { width: 26px; height: 26px; }
+    html[data-text-size="large"] .cmPanel .cmItem { font-size: 20px !important; min-height: 56px !important; }
+    html[data-text-size="large"] .cbName, html[data-text-size="large"] .cbHint { font-size: 19px; }
+    html[data-text-size="large"] .cbPanel .cbToggle, html[data-text-size="large"] .cbPanel .cbGhost, html[data-text-size="large"] .cbPanel .cbDone { font-size: 17px !important; min-height: 46px !important; }
+    html[data-text-size="xlarge"] .crChip { font-size: 21px; padding: 3px 11px; }
+    html[data-text-size="xlarge"] .crFoot { font-size: 19px; }
+    html[data-text-size="xlarge"] .crActions .crBtn { min-height: 66px !important; font-size: 16px !important; }
+    html[data-text-size="xlarge"] .crBtn .crIco { width: 28px; height: 28px; }
+    html[data-text-size="xlarge"] .cmPanel .cmItem { font-size: 22px !important; min-height: 60px !important; }
+    html[data-text-size="xlarge"] .cbName, html[data-text-size="xlarge"] .cbHint { font-size: 21px; }
+    html[data-text-size="xlarge"] .cbPanel .cbToggle, html[data-text-size="xlarge"] .cbPanel .cbGhost, html[data-text-size="xlarge"] .cbPanel .cbDone { font-size: 19px !important; min-height: 50px !important; }
+  }
+
+  @media (min-width: 1024px) {
+    .card > .crActions { margin-top: auto; }
+    .crChips { gap: 4px; margin: 2px 0 6px; }
+    .crChip { font-size: 11px; padding: 2px 7px; }
+    .crFoot { font-size: 11px; }
+    .crActions { gap: 0; padding: 4px 3px 6px; }
+    .crActions .crBtn { min-height: 44px !important; font-size: 9px !important; padding: 4px 0 !important; letter-spacing: -0.1px; }
+    .crBtn .crIco { width: 18px; height: 18px; }
+    .card .crOfferBar { font-size: 12px !important; min-height: 34px !important; margin: 0 6px 6px !important; width: calc(100% - 12px) !important; }
+    .cmSheet { align-items: center; }
+    .cmPanel { border-radius: 16px; max-width: 380px; padding-bottom: 12px; }
+    .cmPanel .cmItem { font-size: 14px !important; min-height: 42px !important; }
+    .cbPanel { max-width: 420px; }
+    html[data-text-size="large"] .crChip, html[data-text-size="large"] .crFoot { font-size: 13px; }
+    html[data-text-size="large"] .crActions .crBtn { font-size: 12px !important; }
+    html[data-text-size="large"] .cmPanel .cmItem { font-size: 16px !important; }
+    html[data-text-size="xlarge"] .crChip, html[data-text-size="xlarge"] .crFoot { font-size: 14px; }
+    html[data-text-size="xlarge"] .crActions .crBtn { font-size: 13px !important; }
+    html[data-text-size="xlarge"] .cmPanel .cmItem { font-size: 18px !important; }
+  }
 </style>
   <script src="/js/hepi-api.js"></script>
   <script src="/js/hepi-auth.js"></script>
@@ -1986,20 +2144,19 @@
       }).format(date) + " WIB";
     }
 
-    // "Iklan diupdate": the day a revision was last applied to the listing
-    // (Data Properti last_updated), e.g. "22 Des 2026" (fits one line on
-    // a phone).
+    // "Iklan diupdate": the month a revision was last applied to the
+    // listing (Data Properti last_updated), written like "Iklan dibuat",
+    // e.g. "Desember 2026".
+    const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
+      "Agustus", "September", "Oktober", "November", "Desember"];
     function formatUpdatedDate(value) {
       const ms = Number(value) || 0;
       if (!ms) return "";
       const date = new Date(ms);
       if (Number.isNaN(date.getTime())) return "";
-      return new Intl.DateTimeFormat("id-ID", {
-        timeZone: "Asia/Jakarta",
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-      }).format(date).replace(/\./g, "");
+      // Month and year in WIB (UTC+7, no daylight saving).
+      const wib = new Date(ms + 7 * 3600 * 1000);
+      return BULAN_PANJANG[wib.getUTCMonth()] + " " + wib.getUTCFullYear();
     }
 
     function parseHargaJuta(inputElId, fallback) {
@@ -2332,7 +2489,8 @@
 
           if (isDetailMode) {
             render();
-          } else if (reRenderAfter) {
+          } else if (reRenderAfter || RENDER_WHEN_LOADED) {
+            RENDER_WHEN_LOADED = false;
             $("stats").innerHTML = `Iyes! ${ALL_DATA.length} listing ditemukan.`;
             render();
           } else {
@@ -2435,9 +2593,16 @@
 
     // Called right before navigating to the detail page (PERBESAR button),
     // so we can restore the exact same search when the agent comes back.
+    // Offer mode keeps its own filters, so the agent's normal search is
+    // still there afterwards.
+    function filterStateKey() {
+      return OFFER_LEAD_ID ? FILTER_STATE_KEY + ":tawarkan:" + OFFER_LEAD_ID : FILTER_STATE_KEY;
+    }
+
     function saveFilterState() {
+      if (NEED_ID) return;
       try {
-        localStorage.setItem(FILTER_STATE_KEY, JSON.stringify(getCurrentFilterState()));
+        localStorage.setItem(filterStateKey(), JSON.stringify(getCurrentFilterState()));
       } catch (e) {}
     }
 
@@ -2447,9 +2612,9 @@
     function consumeSavedFilterState() {
       let state = null;
       try {
-        const raw = localStorage.getItem(FILTER_STATE_KEY);
+        const raw = localStorage.getItem(filterStateKey());
         if (raw) state = JSON.parse(raw);
-        localStorage.removeItem(FILTER_STATE_KEY);
+        localStorage.removeItem(filterStateKey());
       } catch (e) {}
       return state;
     }
@@ -2550,7 +2715,683 @@
       else loadData(true, true);
     }
 
+    // ---------- Compact card ("Ringkas") ----------
+    // Menu > Tampilan kartu (hepi-nav.js) picks Ringkas (default with the
+    // new menu) or Lengkap (the full card below) per phone. Without the new
+    // menu there is no switch, so the full card stays. The detail page
+    // always uses the full card.
+    function cardStyle() {
+      return window.hepiCardStyle ? window.hepiCardStyle.get() : "lengkap";
+    }
+
+    // "Rp 1,5 M", "Rp 575 jt": the full figure is on the detail page.
+    function formatHargaSingkat(num) {
+      const n = Number(num) || 0;
+      const trim = function(v, d) { return v.toFixed(d).replace(/\.?0+$/, "").replace(".", ","); };
+      if (n >= 1e9) return "Rp " + trim(n / 1e9, 3) + " M";
+      if (n >= 1e6) return "Rp " + trim(n / 1e6, 2) + " jt";
+      return formatRupiah(n);
+    }
+
+    // "Desember 2026" -> "Des 2026" (the first three letters are the usual
+    // Indonesian short form for every month).
+    function shortBulanTahun(value) {
+      const s = safeStr(value).trim();
+      const m = s.match(/^([A-Za-z]+)\s+(\d{4})$/);
+      if (!m) return s;
+      return m[1].charAt(0).toUpperCase() + m[1].slice(1, 3).toLowerCase() + " " + m[2];
+    }
+
+    function hasValue(v) {
+      const s = safeStr(v).trim();
+      return s !== "" && s !== "-" && s !== "0";
+    }
+
+    const CR_ICONS = {
+      detail: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+      share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/>',
+      wa: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3A8.4 8.4 0 1 1 21 11.5z"/>',
+      txt: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+      more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
+      folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+      download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+      edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+      sold: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+      hot: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.5 3 2.5 3 0-3-1-5 0-8z"/>',
+      owner: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+      swap: '<path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/>',
+      trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+      plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+      check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+      adjust: '<circle cx="6" cy="10" r="2"/><path d="M6 4v4M6 12v8"/><circle cx="12" cy="16" r="2"/><path d="M12 4v10M12 18v2"/><circle cx="18" cy="7" r="2"/><path d="M18 4v1M18 9v11"/>',
+      up: '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>'
+    };
+
+    function crIcon(name) {
+      return '<span class="crIco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (CR_ICONS[name] || "") + "</svg></span>";
+    }
+
+    // Share and TXT put ⏳/✅ in their button while they work; on an icon
+    // button only the icon changes, so the label and the row stay put.
+    function setBtnMark(btn, mark) {
+      if (btn && btn.classList.contains("crBtn")) {
+        const ico = btn.querySelector(".crIco");
+        if (ico) { ico.innerHTML = '<span class="crMark">' + mark + "</span>"; return; }
+      }
+      if (btn) btn.innerHTML = mark;
+    }
+
+    function buildCompactCardHtml(x) {
+      const sold = isSold(x);
+      const hot = isHot(x);
+      const fid = escapeHtml(x.fileId);
+      const isSewa = normalizeText(x.kategori) === "sewa";
+      const chips = [];
+      if (hasValue(x.luasTanah)) chips.push("LT " + x.luasTanah);
+      if (hasValue(x.luasBangunan)) chips.push("LB " + x.luasBangunan);
+      if (hasValue(x.kamarTidur)) chips.push("KT " + x.kamarTidur);
+      if (hasValue(x.kamarMandi)) chips.push("KM " + x.kamarMandi);
+      if (hasValue(x.hadap)) chips.push("Hadap " + x.hadap);
+      if (hasValue(x.furnished)) {
+        // Data Properti says Ya / Semi / Tidak.
+        const f = safeStr(x.furnished).trim();
+        const fl = f.toLowerCase();
+        chips.push(fl === "ya" ? "Furnished" : fl === "tidak" ? "Unfurnished" : (/furnish/i.test(f) ? f : f + " furnished"));
+      }
+
+      const foot = [];
+      if (hasValue(x.agen)) foot.push(escapeHtml(x.agen));
+      if (hasValue(x.bulanTahun)) foot.push("Dibuat " + escapeHtml(shortBulanTahun(x.bulanTahun)));
+      const updated = formatUpdatedDate(x.lastUpdated);
+      if (updated) foot.push("Diupdate " + escapeHtml(shortBulanTahun(updated)));
+
+      const buttons = cardBtnChoice().map(id => cardButtonHtml(id, x));
+      buttons.push(`<button type="button" class="crBtn crMore" onclick="openCardMore(this.dataset.fid)" data-fid="${fid}" aria-haspopup="dialog">${crIcon("more")}<span class="crLbl">Lainnya</span></button>`);
+
+      return `
+  <div class="card cardR ${sold ? "cardSold" : ""}" id="card-${fid}">
+    ${sold ? `<div class="soldSticker">SOLD</div>` : ""}
+    <div class="cardMain">
+      <div class="thumbWrap">
+        ${x._isReviewRevision ? `<div class="reviewRevisionSticker">REVISI BARU</div>` : ""}
+        ${x._needNew ? `<div class="reviewRevisionSticker needNewSticker">BARU COCOK</div>` : ""}
+        ${hot ? `<div class="reviewRevisionSticker hotSticker">HOT</div>` : ""}
+        ${x.thumbnail ? `
+          <a href="https://drive.google.com/file/d/${escapeHtml(x.thumbnail)}/view" target="_blank">
+          <img class="thumb"
+          src="https://lh3.googleusercontent.com/d/${escapeHtml(x.thumbnail)}=w600"
+          alt="thumbnail"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'; this.parentElement.nextElementSibling.style.display='flex';">
+          </a>
+          <div class="placeholder" style="display:none;">❌ Gagal muat foto</div>
+        ` : `<div class="placeholder">NO PHOTO NO CRY</div>`}
+      </div>
+      <div class="cardBody">
+        <div class="topRow">
+          <div class="titleWrap">
+            <div class="title">${escapeHtml(x.area || "-")}</div>
+            ${hasValue(x.tipe) ? `<div class="subline">${escapeHtml(x.tipe)}</div>` : ""}
+          </div>
+          <div class="badge ${isSewa ? "topBadge sewa" : "topBadge jual"}">${escapeHtml(x.kategori || "-")}</div>
+        </div>
+        <div class="price">
+          ${escapeHtml(formatHargaSingkat(x.harga))}
+          ${x.hargaPerM2 ? `<span class="crPerM2">${escapeHtml(formatHargaSingkat(x.hargaPerM2))}/m²</span>` : ""}
+        </div>
+        ${chips.length ? `<div class="crChips">${chips.map(c => `<span class="crChip">${escapeHtml(c)}</span>`).join("")}</div>` : ""}
+        ${foot.length ? `<div class="crFoot">${foot.join(" · ")}</div>` : ""}
+        ${hot && x.hotMarkedAt ? `<div class="crFoot crHot">HOT sejak ${escapeHtml(formatHotTimestamp(x.hotMarkedAt))}</div>` : ""}
+      </div>
+    </div>
+    <div class="crActions" style="--crN:${buttons.length}">
+      ${buttons.join("\n      ")}
+    </div>
+    ${offerButtonHtml(x, true)}
+  </div>
+`;
+    }
+
+    // "Lainnya": the less used actions of a compact card, in one sheet
+    // shared by all cards.
+    let cardMoreFileId = "";
+
+    function cardMoreItem(action, iconName, label, extraClass, disabled) {
+      return `<button type="button" class="cmItem ${extraClass || ""}" ${disabled ? "disabled" : ""} onclick="cardMoreDo('${action}')">${crIcon(iconName)}<span>${escapeHtml(label)}</span></button>`;
+    }
+
+    function openCardMore(fileId) {
+      const x = ALL_DATA.find(it => safeStr(it.fileId) === safeStr(fileId));
+      if (!x) return;
+      cardMoreFileId = x.fileId;
+      let sheet = $("cardMoreSheet");
+      if (!sheet) {
+        sheet = document.createElement("div");
+        sheet.id = "cardMoreSheet";
+        sheet.className = "cmSheet";
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        sheet.setAttribute("aria-label", "Aksi lainnya");
+        sheet.addEventListener("click", function(e) { if (e.target === sheet) closeCardMore(); });
+        document.addEventListener("keydown", function(e) { if (e.key === "Escape") closeCardMore(); });
+        document.body.appendChild(sheet);
+      }
+      const onCard = cardBtnChoice();
+      const items = [];
+      cardBtnsOffered().forEach(function(b) {
+        if (onCard.includes(b.id)) return;
+        // Unduh foto and Revisi are left out where they cannot be used,
+        // as before; the rest show greyed out.
+        const a = cardActionInfo(b.id, x);
+        if (a.disabled && (b.id === "foto" || b.id === "revisi")) return;
+        items.push(cardMoreEntryHtml(b, a));
+      });
+      if (hepiAuth.getStatus() === "adminkantor") {
+        items.push(cardMoreItem("gantiAgen", "swap", "Ganti agen", "cmGanti"));
+        items.push(cardMoreItem("takedown", "trash", "Takedown", "cmTakedown"));
+      }
+      items.push(`<button type="button" class="cmItem cmAdjust" onclick="openCardButtonsEditor()">${crIcon("adjust")}<span>Atur tombol kartu</span></button>`);
+      sheet.innerHTML = `
+        <div class="cmPanel">
+          <div class="cmHead">
+            <b>${escapeHtml(x.area || "-")}</b>
+            <button type="button" class="cmClose" onclick="closeCardMore()" aria-label="Tutup">✕</button>
+          </div>
+          ${items.join("")}
+        </div>`;
+      sheet.hidden = false;
+      document.documentElement.classList.add("cmOpen");
+      const first = sheet.querySelector(".cmItem:not([disabled])");
+      if (first) first.focus();
+    }
+
+    function closeCardMore() {
+      const sheet = $("cardMoreSheet");
+      if (!sheet || sheet.hidden) return;
+      sheet.hidden = true;
+      document.documentElement.classList.remove("cmOpen");
+      const back = document.querySelector('#card-' + CSS.escape(cardMoreFileId) + ' .crMore');
+      if (back) back.focus();
+    }
+
+    function cardMoreDo(action) {
+      const fileId = cardMoreFileId;
+      const x = ALL_DATA.find(it => safeStr(it.fileId) === safeStr(fileId));
+      closeCardMore();
+      if (!x) return;
+      if (action === "gantiAgen") openGantiAgenModal(fileId);
+      else if (action === "takedown") confirmTakedown(fileId, x.fileName || "");
+      else {
+        // Share and TXT show their ⏳/✅ on the card's Lainnya button.
+        const back = document.querySelector('#card-' + CSS.escape(String(fileId)) + ' .crMore');
+        cardAct(action, fileId, back || document.createElement("button"));
+      }
+    }
+
+    // ---------- Tombol kartu (Menu or Lainnya > Atur tombol kartu) ----------
+    // Each phone picks up to 4 buttons for the Ringkas card's icon row, in
+    // its own order; every other action is in Lainnya. Kept per phone like
+    // the card style ("hepi_cardButtons"; no key = the default four).
+    const CARD_BTN_KEY = "hepi_cardButtons";
+    const CARD_BTN_MAX = 4;
+    const CARD_BTN_DEFAULT = ["detail", "share", "wa", "txt"];
+    const CARD_BTNS = [
+      { id: "detail", icon: "detail", label: "Detail", name: "Detail", cls: "crDetail", more: "cmDetail" },
+      { id: "share", icon: "share", label: "Share", name: "Share", cls: "crShare", more: "cmShare" },
+      { id: "wa", icon: "wa", label: "WA", name: "WhatsApp agen", cls: "crWa", more: "cmWa" },
+      { id: "txt", icon: "txt", label: "TXT", name: "Salin narasi (TXT)", cls: "crTxt", more: "cmTxt" },
+      { id: "folder", icon: "folder", label: "Folder", name: "Buka folder", cls: "crFolder", more: "" },
+      { id: "foto", icon: "download", label: "Foto", name: "Unduh foto", cls: "crFoto", more: "" },
+      { id: "revisi", icon: "edit", label: "Revisi", name: "Revisi listing", cls: "crRevisi", more: "cmRevisi" },
+      { id: "sold", icon: "sold", label: "SOLD", name: "SOLD / UNSOLD", cls: "crSoldBtn", more: "cmSold" },
+      { id: "hot", icon: "hot", label: "HOT", name: "HOT", cls: "crHotBtn", more: "cmHot", only: function() { return canManageHot(); } }
+    ];
+
+    function cardBtnsOffered() {
+      return CARD_BTNS.filter(b => !b.only || b.only());
+    }
+
+    function cardBtnChoice() {
+      let raw = null;
+      try { raw = localStorage.getItem(CARD_BTN_KEY); } catch (e) {}
+      if (raw === null) return CARD_BTN_DEFAULT.slice();
+      const offered = cardBtnsOffered().map(b => b.id);
+      const out = [];
+      String(raw).split(",").forEach(function(id) {
+        if (offered.includes(id) && !out.includes(id) && out.length < CARD_BTN_MAX) out.push(id);
+      });
+      return out;
+    }
+
+    function saveCardBtnChoice(list) {
+      try {
+        if (list.join(",") === CARD_BTN_DEFAULT.join(",")) localStorage.removeItem(CARD_BTN_KEY);
+        else localStorage.setItem(CARD_BTN_KEY, list.join(","));
+      } catch (e) {}
+    }
+
+    // What one action is for one listing: a link (href) or a button
+    // (cardAct), its short label for the card, its full name for Lainnya,
+    // and whether it can be used.
+    function cardActionInfo(id, x) {
+      const sold = isSold(x);
+      const owner = isOwnerAgent(x);
+      switch (id) {
+        case "detail": return { href: detailHref(x.fileId), top: true, label: "Detail", name: "Lihat detail" };
+        case "share": return { label: "Share", name: "Share" };
+        case "wa": {
+          const link = x.kontak ? getWhatsappLink(x.kontak, x.fileId) : "#";
+          return link !== "#"
+            ? { href: link, blank: true, label: "WA", name: "WhatsApp agen" }
+            : { disabled: true, label: "WA", name: "WhatsApp agen" };
+        }
+        case "txt": return { label: "TXT", name: "Salin narasi (TXT)" };
+        case "folder": return x.folderLink
+          ? { href: x.folderLink, blank: true, label: "Folder", name: "Buka folder" }
+          : { disabled: true, label: "Folder", name: "Buka folder" };
+        case "foto": return x.thumbnail
+          ? { href: "/api/listing-original-download/" + encodeURIComponent(x.fileId), label: "Foto", name: "Unduh foto" }
+          : { disabled: true, label: "Foto", name: "Unduh foto" };
+        case "revisi": return { disabled: !canRequestRevision(x), label: "Revisi", name: "Revisi listing" };
+        case "sold":
+          if (sold && !owner) return { disabled: true, label: "SOLD", name: "Sudah SOLD" };
+          return sold ? { label: "UNSOLD", name: "Batalkan SOLD (UNSOLD)" } : { label: "SOLD", name: "Tandai SOLD" };
+        case "hot": return isHot(x) ? { label: "HOT", name: "Lepas HOT", on: true } : { label: "HOT", name: "Tandai HOT" };
+      }
+      return { disabled: true, label: id, name: id };
+    }
+
+    function cardAct(id, fileId, btn) {
+      if (id === "share") shareCard(fileId, btn);
+      else if (id === "txt") copyNarrative(fileId, btn);
+      else if (id === "revisi") openRevisiModal(fileId);
+      else if (id === "sold") markSold(fileId);
+      else if (id === "hot") markHot(fileId);
+    }
+
+    function cardButtonHtml(id, x) {
+      const b = CARD_BTNS.find(it => it.id === id);
+      const a = cardActionInfo(id, x);
+      const fid = escapeHtml(x.fileId);
+      const cls = "crBtn " + b.cls + (a.disabled ? " disabledBtn" : "") + (a.on ? " crOn" : "");
+      const inner = crIcon(b.icon) + `<span class="crLbl">${escapeHtml(a.label)}</span>`;
+      const title = a.name !== a.label ? ` title="${escapeHtml(a.name)}" aria-label="${escapeHtml(a.name)}"` : "";
+      if (a.href && !a.disabled) {
+        return `<a class="${cls}"${title} href="${escapeHtml(a.href)}"${a.top ? ` target="_top" onclick="saveFilterState()"` : a.blank ? ` target="_blank" rel="noopener"` : ""}>${inner}</a>`;
+      }
+      if (a.href || id === "wa" || id === "folder" || id === "foto") {
+        return `<span class="${cls}"${title} aria-disabled="true">${inner}</span>`;
+      }
+      return `<button type="button" class="${cls}"${title} data-fid="${fid}" onclick="cardAct('${id}', this.dataset.fid, this)"${a.disabled ? " disabled" : ""}>${inner}</button>`;
+    }
+
+    function cardMoreEntryHtml(b, a) {
+      const cls = "cmItem " + (b.more || "");
+      const inner = crIcon(b.icon) + `<span>${escapeHtml(a.name)}</span>`;
+      if (a.href && !a.disabled) {
+        return `<a class="${cls}" href="${escapeHtml(a.href)}"${a.top ? ` target="_top" onclick="saveFilterState(); closeCardMore()"` : a.blank ? ` target="_blank" rel="noopener" onclick="closeCardMore()"` : ` onclick="closeCardMore()"`}>${inner}</a>`;
+      }
+      return `<button type="button" class="${cls}"${a.disabled ? " disabled" : ""} onclick="cardMoreDo('${b.id}')">${inner}</button>`;
+    }
+
+    // The editor: a live preview of the row, then the buttons on the card
+    // (with ↑ to move one left, and Lepas) and the ones in Lainnya (Pasang).
+    let cardBtnDraft = null;
+    let cardBtnOpened = "";
+
+    function openCardButtonsEditor() {
+      closeCardMore();
+      let sheet = $("cardBtnSheet");
+      if (!sheet) {
+        sheet = document.createElement("div");
+        sheet.id = "cardBtnSheet";
+        sheet.className = "cmSheet";
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        sheet.setAttribute("aria-label", "Atur tombol kartu");
+        sheet.addEventListener("click", function(e) {
+          if (e.target === sheet) { closeCardButtonsEditor(); return; }
+          const el = e.target.closest("[data-cb]");
+          if (!el || el.disabled) return;
+          const id = el.getAttribute("data-id");
+          const what = el.getAttribute("data-cb");
+          const list = cardBtnDraft;
+          const at = list.indexOf(id);
+          if (what === "toggle") {
+            if (at >= 0) list.splice(at, 1);
+            else if (list.length < CARD_BTN_MAX) list.push(id);
+          } else if (what === "up" && at > 0) {
+            list.splice(at, 1);
+            list.splice(at - 1, 0, id);
+          } else if (what === "default") {
+            cardBtnDraft = CARD_BTN_DEFAULT.filter(d => cardBtnsOffered().some(b => b.id === d));
+          } else if (what === "done") {
+            closeCardButtonsEditor();
+            return;
+          }
+          saveCardBtnChoice(cardBtnDraft);
+          drawCardButtonsEditor(what + ":" + (id || ""));
+        });
+        document.addEventListener("keydown", function(e) { if (e.key === "Escape") closeCardButtonsEditor(); });
+        document.body.appendChild(sheet);
+      }
+      cardBtnDraft = cardBtnChoice();
+      cardBtnOpened = cardBtnDraft.join(",");
+      drawCardButtonsEditor("");
+      sheet.hidden = false;
+      document.documentElement.classList.add("cmOpen");
+      const first = sheet.querySelector("[data-cb]:not([disabled])");
+      if (first) first.focus();
+    }
+
+    function drawCardButtonsEditor(focusKey) {
+      const sheet = $("cardBtnSheet");
+      if (!sheet) return;
+      const list = cardBtnDraft;
+      const offered = cardBtnsOffered();
+      const full = list.length >= CARD_BTN_MAX;
+      const byId = id => offered.find(b => b.id === id);
+      const preview = list.map(id => {
+        const b = byId(id);
+        return `<span class="crBtn ${b.cls}">${crIcon(b.icon)}<span class="crLbl">${escapeHtml(b.label)}</span></span>`;
+      }).join("") + `<span class="crBtn crMore">${crIcon("more")}<span class="crLbl">Lainnya</span></span>`;
+      const row = function(b, chosen, idx) {
+        return `<div class="cbRow">${crIcon(b.icon)}<span class="cbName">${escapeHtml(b.name)}</span>`
+          + (chosen && idx > 0 ? `<button type="button" class="cbUp" data-cb="up" data-id="${b.id}" aria-label="Geser ${escapeHtml(b.name)} ke kiri">${crIcon("up")}</button>` : "")
+          + (chosen
+            ? `<button type="button" class="cbToggle on" data-cb="toggle" data-id="${b.id}" aria-label="Lepas ${escapeHtml(b.name)} dari kartu">Lepas</button>`
+            : `<button type="button" class="cbToggle" data-cb="toggle" data-id="${b.id}" aria-label="Pasang ${escapeHtml(b.name)} di kartu"${full ? " disabled" : ""}>Pasang</button>`)
+          + `</div>`;
+      };
+      const rest = offered.filter(b => !list.includes(b.id));
+      sheet.innerHTML = `
+        <div class="cmPanel cbPanel">
+          <div class="cmHead">
+            <b>Atur tombol kartu</b>
+            <button type="button" class="cmClose" data-cb="done" aria-label="Tutup">✕</button>
+          </div>
+          <p class="cbHint">Pilih sampai ${CARD_BTN_MAX} tombol yang tampil di kartu. Yang lain ada di <b>Lainnya</b>.</p>
+          <div class="crActions cbPreview" style="--crN:${list.length + 1}" aria-hidden="true">${preview}</div>
+          <div class="cbGroup">Di kartu (${list.length}/${CARD_BTN_MAX})</div>
+          ${list.length ? list.map((id, i) => row(byId(id), true, i)).join("") : `<div class="cbEmpty">Belum ada. Semua ada di Lainnya.</div>`}
+          <div class="cbGroup">Di Lainnya</div>
+          ${full && rest.length ? `<div class="cbEmpty">Kartu sudah penuh: lepas satu dulu untuk memasang yang lain.</div>` : ""}
+          ${rest.map(b => row(b, false, 0)).join("")}
+          <div class="cbEnd">
+            <button type="button" class="cbGhost" data-cb="default">Kembalikan default</button>
+            <button type="button" class="cbDone" data-cb="done">Selesai</button>
+          </div>
+        </div>`;
+      // Keep the keyboard where it was after the redraw.
+      if (focusKey) {
+        const parts = focusKey.split(":");
+        let el = parts[1] ? sheet.querySelector(`[data-cb="toggle"][data-id="${parts[1]}"]`) : null;
+        if (parts[0] === "up" && parts[1]) el = sheet.querySelector(`[data-cb="up"][data-id="${parts[1]}"]`) || el;
+        if (parts[0] === "default") el = sheet.querySelector('[data-cb="default"]');
+        if (el && !el.disabled) el.focus();
+      }
+    }
+
+    function closeCardButtonsEditor() {
+      const sheet = $("cardBtnSheet");
+      if (!sheet || sheet.hidden) return;
+      sheet.hidden = true;
+      document.documentElement.classList.remove("cmOpen");
+      if (cardBtnChoice().join(",") !== cardBtnOpened && !isDetailMode && cardStyle() === "ringkas") redrawResults();
+    }
+
+    // For Menu > Atur tombol kartu (hepi-nav.js). From another page the
+    // Menu opens /#atur-tombol-kartu: the editor opens once the new menu
+    // has said which card style this phone uses.
+    window.hepiCardButtons = { edit: openCardButtonsEditor };
+
+    function openCardButtonsFromHash() {
+      if (location.hash !== "#atur-tombol-kartu" || isDetailMode || cardStyle() !== "ringkas") return;
+      history.replaceState(null, "", location.pathname + location.search);
+      openCardButtonsEditor();
+    }
+    window.addEventListener("hepi:cardstyle", openCardButtonsFromHash);
+
+    // ---------- Offering listings to a lead ----------
+    // /?tawarkan=<leadId> (a lead's "Cari & tawarkan listing") fills the
+    // filters from what the lead is looking for, and every card gets a
+    // Tawarkan button that adds the listing to the lead's "Listing
+    // ditawarkan" (or takes it off again). The lead stays the agent's own:
+    // /api/leads/* only answers for the agent's own leads.
+    const _offerMatch = String(new URLSearchParams(location.search).get("tawarkan") || "").match(/^\d{1,10}$/);
+    const OFFER_LEAD_ID = _offerMatch ? Number(_offerMatch[0]) : 0;
+    // { leadId, nama, linked: Set of fileIds, returnUrl, note }
+    let OFFER = null;
+    // Set when the filters are filled before the listings have arrived.
+    let RENDER_WHEN_LOADED = false;
+    // Price tolerance used when filling the filters from a lead's budget.
+    const OFFER_PRICE_TOLERANCE = 0.3;
+
+    // /?kebutuhan=<id> (Kebutuhan Buyer): only the listings that match the
+    // buyer need, the ones not seen before marked BARU COCOK. If the need
+    // belongs to a lead, the cards also get the Tawarkan button.
+    const _needMatch = String(new URLSearchParams(location.search).get("kebutuhan") || "").match(/^\d{1,10}$/);
+    const NEED_ID = _needMatch ? Number(_needMatch[0]) : 0;
+    // { need, items: [{ fileId }], baru: Set of fileIds }
+    let NEED = null;
+    // The server marks matches seen once they are shown; the "new" marks
+    // are kept for this visit so they survive a trip to a detail page.
+    const NEED_SEEN_KEY = "hepi_needNew:";
+    const NEED_SEEN_MS = 30 * 60 * 1000;
+
+    function needCriteriaText(need) {
+      const parts = [need.kategori, need.tipe, need.area].filter(Boolean);
+      const a = need.hargaMin, b = need.hargaMax;
+      if (a || b) {
+        parts.push(a && b ? formatHargaSingkat(a) + " – " + formatHargaSingkat(b).replace(/^Rp /, "")
+          : (a ? "mulai " + formatHargaSingkat(a) : "maks " + formatHargaSingkat(b)));
+      }
+      if (need.ltMin) parts.push("LT ≥ " + need.ltMin);
+      if (need.lbMin) parts.push("LB ≥ " + need.lbMin);
+      if (need.ktMin) parts.push("KT ≥ " + need.ktMin);
+      if (need.kmMin) parts.push("KM ≥ " + need.kmMin);
+      if (need.hadap) parts.push("Hadap " + need.hadap);
+      if (need.furnished) parts.push("Furnished " + need.furnished);
+      return parts.join(" · ");
+    }
+
+    function rememberNeedNew(needId, ids) {
+      let keep = [];
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(NEED_SEEN_KEY + needId) || "null");
+        if (saved && Date.now() - saved.at < NEED_SEEN_MS && Array.isArray(saved.ids)) keep = saved.ids;
+      } catch (e) {}
+      const all = Array.from(new Set(keep.concat(ids)));
+      try { sessionStorage.setItem(NEED_SEEN_KEY + needId, JSON.stringify({ at: Date.now(), ids: all })); } catch (e) {}
+      return new Set(all);
+    }
+
+    function loadNeed() {
+      const url = isDetailMode ? "/api/kebutuhan/get" : "/api/kebutuhan/matches";
+      return hepiApi(url, { body: { id: NEED_ID } }).then(function(res) {
+        const need = res && res.need;
+        if (!need) throw new Error("Kebutuhan tidak ditemukan.");
+        const items = Array.isArray(res.items) ? res.items : [];
+        NEED = {
+          need: need,
+          items: items,
+          baru: rememberNeedNew(need.id, items.filter(function(it) { return it.baru; }).map(function(it) { return it.fileId; }))
+        };
+        renderOfferBanner();
+        if (!isDetailMode) {
+          if (ALL_DATA.length) render();
+          else RENDER_WHEN_LOADED = true;
+        }
+        if (need.leadId) startOffer(need.leadId, false, "/kebutuhan#k" + need.id);
+      }).catch(function(err) {
+        const msg = err && err.message ? err.message : String(err);
+        $("stats").innerHTML = "Kebutuhan tidak bisa dibuka.";
+        $("results").innerHTML = `<div class="emptyState">${escapeHtml(msg)}<span><a href="/kebutuhan" target="_top">Kembali ke Kebutuhan Buyer</a></span></div>`;
+      });
+    }
+
+    function renderNeedResults() {
+      if (!NEED) {
+        $("stats").innerHTML = "⏳ Memuat listing yang cocok...";
+        return;
+      }
+      const byId = new Map(ALL_DATA.map(function(x) { return [safeStr(x.fileId), x]; }));
+      const rows = [];
+      NEED.items.forEach(function(it) {
+        const x = byId.get(safeStr(it.fileId));
+        if (!x) return;
+        x._needNew = NEED.baru.has(it.fileId);
+        rows.push(x);
+      });
+      const when = function(x) { return Math.max(Number(x.lastUpdated) || 0, Number(x.dateCreated) || 0); };
+      rows.sort(function(a, b) { return (Number(!!b._needNew) - Number(!!a._needNew)) || (when(b) - when(a)); });
+      const nBaru = rows.filter(function(x) { return x._needNew; }).length;
+      if (!rows.length) {
+        CURRENT_RESULTS = [];
+        $("stats").innerHTML = "Belum ada listing yang cocok.";
+        $("results").innerHTML = `<div class="emptyState">😕 Belum ada listing yang cocok.<span>Kamu dapat notifikasi begitu ada listing yang cocok.</span></div>`;
+        return;
+      }
+      $("stats").innerHTML = `${rows.length} listing cocok` + (nBaru ? ` · <b>${nBaru} baru</b>` : "");
+      showResults(rows);
+    }
+
+    // The detail page keeps the offer mode, so "Semua Listing" comes back
+    // to the same search.
+    function detailHref(fileId) {
+      return getShareUrl(fileId)
+        + (OFFER_LEAD_ID ? "&tawarkan=" + OFFER_LEAD_ID : "")
+        + (NEED_ID ? "&kebutuhan=" + NEED_ID : "");
+    }
+
+    function offerButtonHtml(x, compact) {
+      if (!OFFER || !x || !x.fileId) return "";
+      const on = OFFER.linked.has(x.fileId);
+      const fid = escapeHtml(x.fileId);
+      // On the compact card: a bar of its own under the icon row, the main
+      // action while picking listings for a lead.
+      if (compact) {
+        return `<button type="button" class="crOfferBar ${on ? "on" : ""}" data-fid="${fid}" onclick="toggleOffer(this.dataset.fid, this)" aria-pressed="${on}">${crIcon(on ? "check" : "plus")}<span>${on ? "Ditawarkan" : "Tawarkan"}</span></button>`;
+      }
+      return `<button type="button" class="offerBtn ${on ? "on" : ""}" data-fid="${fid}" onclick="toggleOffer(this.dataset.fid, this)" aria-pressed="${on}">${on ? "✓ DITAWARKAN" : "＋ TAWARKAN"}</button>`;
+    }
+
+    function renderOfferBanner() {
+      let box = $("offerBanner");
+      if (!OFFER && !NEED) { if (box) box.remove(); return; }
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "offerBanner";
+        box.className = "offerBanner";
+        box.setAttribute("role", "status");
+        const filters = document.querySelector(".filters");
+        filters.parentNode.insertBefore(box, filters);
+      }
+      if (NEED) {
+        const need = NEED.need;
+        box.innerHTML = `
+          <div class="obText">
+            Listing cocok untuk <b>${escapeHtml(need.nama)}</b>
+            <span>${escapeHtml(needCriteriaText(need))} · harga ±30%${OFFER ? " · " + OFFER.linked.size + " ditawarkan ke lead" : ""}${need.aktif ? "" : " · nonaktif"}</span>
+          </div>
+          <a class="obGhost" target="_top" href="/kebutuhan#ubah/${need.id}">Ubah</a>
+          <a class="obDone" target="_top" href="/kebutuhan#k${need.id}">Selesai</a>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="obText">
+          Pilih listing untuk <b>${escapeHtml(OFFER.nama)}</b>
+          <span>${OFFER.linked.size} listing ditawarkan${OFFER.note ? " · " + escapeHtml(OFFER.note) : ""}</span>
+        </div>
+        <a class="obDone" target="_top" href="${escapeHtml(OFFER.returnUrl)}">Selesai</a>`;
+    }
+
+    // Draws the cards on screen again (offer buttons, card style).
+    function redrawResults() {
+      if (isDetailMode) { if (ALL_DATA.length) render(); return; }
+      if (!CURRENT_RESULTS.length) return;
+      const shown = resultsShown;
+      showResults(CURRENT_RESULTS);
+      while (resultsShown < shown && resultsShown < CURRENT_RESULTS.length) showMoreResults();
+    }
+
+    function redrawCard(fileId) {
+      if (isDetailMode) { render(); return; }
+      const item = ALL_DATA.find(it => safeStr(it.fileId) === safeStr(fileId));
+      const card = document.getElementById("card-" + fileId);
+      if (!item || !card) return;
+      const holder = document.createElement("div");
+      holder.innerHTML = buildCardHtml(item).trim();
+      if (holder.firstElementChild) card.replaceWith(holder.firstElementChild);
+    }
+
+    // Filters from what the lead wants: Beli -> Jual, Sewa -> Sewa, the
+    // area as the search words, the budget widened by 30% each way, and
+    // at least the lead's number of bedrooms.
+    function leadFilterState(lead) {
+      const state = {};
+      PLAIN_FILTER_IDS.concat(CSELECT_FILTER_IDS).forEach(function(id) { state[id] = ""; });
+      const juta = function(rupiah, round) { return Number(Math.max(1, round(rupiah / 1e6))).toLocaleString("id-ID"); };
+      const tipeOk = Array.from(document.querySelectorAll('.cselect[data-cid="tipe"] .cselect-opt'))
+        .some(function(o) { return o.dataset.val && o.dataset.val === lead.tipe; });
+      state.keyword = safeStr(lead.area).trim();
+      state.kategori = lead.kebutuhan === "beli" ? "Jual" : (lead.kebutuhan === "sewa" ? "Sewa" : "");
+      state.tipe = tipeOk ? lead.tipe : "";
+      if (lead.budgetMin) state.hargaMin = juta(lead.budgetMin * (1 - OFFER_PRICE_TOLERANCE), Math.floor);
+      if (lead.budgetMax) state.hargaMax = juta(lead.budgetMax * (1 + OFFER_PRICE_TOLERANCE), Math.ceil);
+      const kt = parseInt(safeStr(lead.kamarTidur), 10);
+      if (kt > 0) state.ktMin = String(kt);
+      return state;
+    }
+
+    // Loads the lead and turns on the offer buttons. fillFilters: fill the
+    // filters from the lead and search (a fresh visit, not a return from
+    // a detail page, which brings its own filters back).
+    function startOffer(leadId, fillFilters, returnUrl, note) {
+      return hepiApi("/api/leads/get", { body: { id: leadId } }).then(function(res) {
+        const lead = res && res.lead;
+        if (!lead) throw new Error("Lead tidak ditemukan.");
+        OFFER = {
+          leadId: lead.id,
+          nama: lead.nama,
+          linked: new Set((lead.listings || []).map(function(l) { return l.fileId; })),
+          returnUrl: returnUrl || "/leads#lead/" + lead.id,
+          note: note || ""
+        };
+        renderOfferBanner();
+        if (fillFilters) {
+          applyFilterState(leadFilterState(lead));
+          if (ALL_DATA.length) render();
+          else RENDER_WHEN_LOADED = true;
+        } else {
+          redrawResults();
+        }
+      }).catch(function(err) {
+        showMessage("⚠️ Lead tidak bisa dibuka: " + (err && err.message ? err.message : String(err)));
+        if (fillFilters) $("stats").innerHTML = "👆 Isi filternya dulu, terus klik tombol <b>CARIIN LISTING</b>.";
+      });
+    }
+
+    function toggleOffer(fileId, btn) {
+      if (!OFFER || !fileId) return;
+      const on = OFFER.linked.has(fileId);
+      if (btn) btn.disabled = true;
+      hepiApi(on ? "/api/leads/unlink" : "/api/leads/link", { body: { id: OFFER.leadId, fileId: fileId } })
+        .then(function() {
+          if (on) OFFER.linked.delete(fileId);
+          else OFFER.linked.add(fileId);
+          renderOfferBanner();
+          redrawCard(fileId);
+        })
+        .catch(function(err) {
+          if (btn) btn.disabled = false;
+          showMessage("⚠️ " + (err && err.message ? err.message : String(err)));
+        });
+    }
+
     function buildCardHtml(x) {
+      if (!isDetailMode && cardStyle() === "ringkas") return buildCompactCardHtml(x);
       const sold = isSold(x);
       const hot = isHot(x);
       const katNorm = normalizeText(x.kategori);
@@ -2577,6 +3418,7 @@
     <div class="cardMain">
       <div class="thumbWrap">
         ${x._isReviewRevision ? `<div class="reviewRevisionSticker">REVISI BARU</div>` : ""}
+        ${x._needNew ? `<div class="reviewRevisionSticker needNewSticker">BARU COCOK</div>` : ""}
         ${hot ? `<div class="reviewRevisionSticker hotSticker">HOT</div>` : ""}
         ${x.thumbnail ? `
           <a href="https://drive.google.com/file/d/${escapeHtml(x.thumbnail)}/view" target="_blank">
@@ -2624,13 +3466,14 @@
     ${isDetailMode ? `<div class="narrativeBox" id="narrative-${escapeHtml(x.fileId)}">⏳ Memuat deskripsi lengkap...</div>` : ""}
 
     <div class="actions">
+      ${OFFER ? `<div class="actionsRow actionsRow3">${offerButtonHtml(x, false)}</div>` : ""}
       <div class="actionsRow actionsRow3">
         ${isDetailMode ? "" : `
         <a
           class="detailBtn"
           target="_top"
           onclick="saveFilterState()"
-          href="${getShareUrl(x.fileId)}"
+          href="${detailHref(x.fileId)}"
         >🔍 DETAIL</a>
         `}
 
@@ -2790,7 +3633,7 @@
     }
 
     function goToFullList() {
-      window.top.location.href = "/";
+      window.top.location.href = NEED_ID ? "/?kebutuhan=" + NEED_ID : (OFFER_LEAD_ID ? "/?tawarkan=" + OFFER_LEAD_ID : "/");
     }
 
     // Results are drawn RESULT_PAGE cards at a time: a broad search can
@@ -2809,7 +3652,16 @@
       showMoreResults();
     }
 
+    // Menu > Tampilan kartu switched (or the new menu turned on after the
+    // first cards were drawn): draw the same cards again in the new style.
+    let drawnCardStyle = "";
+    window.addEventListener("hepi:cardstyle", function() {
+      if (isDetailMode || cardStyle() === drawnCardStyle) return;
+      redrawResults();
+    });
+
     function showMoreResults() {
+      drawnCardStyle = cardStyle();
       const old = $("moreResults");
       if (old) old.remove();
       const next = CURRENT_RESULTS.slice(resultsShown, resultsShown + RESULT_PAGE);
@@ -2836,6 +3688,7 @@
     function render() {
       try {
         if (isDetailMode) { renderDetailView(); return; }
+        if (NEED_ID) { renderNeedResults(); return; }
 
         const keywordRaw = normalizeText($("keyword").value);
         const kategori = safeStr($("kategori").value).trim();
@@ -3187,7 +4040,7 @@
       }
 
       const originalText = btnElement.innerHTML;
-      btnElement.innerHTML = "⏳";
+      setBtnMark(btnElement, "⏳");
       btnElement.disabled = true;
 
       hepiApi("/api/narrative/" + encodeURIComponent(fileId))
@@ -3209,21 +4062,21 @@
 
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(narrative).then(function() {
-              btnElement.innerHTML = "✅";
+              setBtnMark(btnElement, "✅");
               showMessage("✅ Narasi berhasil dicopy ke clipboard!");
               setTimeout(function() {
                 btnElement.innerHTML = originalText;
               }, 2000);
             }).catch(function(err) {
               fallbackCopyText(narrative);
-              btnElement.innerHTML = "✅";
+              setBtnMark(btnElement, "✅");
               setTimeout(function() {
                 btnElement.innerHTML = originalText;
               }, 2000);
             });
           } else {
             fallbackCopyText(narrative);
-            btnElement.innerHTML = "✅";
+            setBtnMark(btnElement, "✅");
             setTimeout(function() {
               btnElement.innerHTML = originalText;
             }, 2000);
@@ -3353,7 +4206,7 @@
       if (!fileId) { showMessage("⚠️ File ID tidak ditemukan."); return; }
 
       const originalText = btnEl.innerHTML;
-      btnEl.innerHTML = "⏳";
+      setBtnMark(btnEl, "⏳");
       btnEl.disabled = true;
 
       try {
@@ -3716,6 +4569,7 @@
 
     window.onload = function() {
       initCustomDropdowns();
+      openCardButtonsFromHash();
 
       soldFileId = "";
       soldFileName = "";
@@ -3739,13 +4593,23 @@
         if (restoredFilterState) {
           applyFilterState(restoredFilterState);
           $("stats").innerHTML = "⏳ Memuat data listing...";
+        } else if (NEED_ID) {
+          const filtersEl = document.querySelector(".filters");
+          if (filtersEl) filtersEl.style.display = "none";
+          $("stats").innerHTML = "⏳ Memuat listing yang cocok...";
+        } else if (OFFER_LEAD_ID) {
+          $("stats").innerHTML = "⏳ Mengisi filter dari kebutuhan lead...";
         } else {
           $("stats").innerHTML = "👆 Isi filternya dulu,, terus klik tombol <b>CARIIN LISTING</b>.";
         }
         $("results").innerHTML = "";
       }
 
-      loadData(!!restoredFilterState);
+      loadData(!!restoredFilterState && !NEED_ID);
+      if (NEED_ID) loadNeed();
+      else if (OFFER_LEAD_ID) {
+        startOffer(OFFER_LEAD_ID, !isDetailMode && !restoredFilterState, "", "filter diisi dari data lead, harga ±30%");
+      }
 
       hepiAuth.onReady(function() {
         // hepi-auth.js rebuilds the nav (with Monitor Import for editors), so

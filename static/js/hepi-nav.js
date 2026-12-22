@@ -14,6 +14,8 @@
   // "on" adds "Hubungi <nama>" and the agent's own number when a narrative
   // is copied, shared or shown. Off unless the agent turns it on.
   var CONTACT_KEY = "hepi_myContact";
+  // Cari Listing's cards: "ringkas" (default) or "lengkap" (the old card).
+  var CARD_KEY = "hepi_cardStyle";
   var MAX_BAR = 4;
   var SIDEBAR_MIN_WIDTH = 1024;
 
@@ -42,7 +44,8 @@
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
-    message: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>'
+    message: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'
   };
 
   // Every menu item. An item shows only when the server lists one of its
@@ -56,6 +59,7 @@
     { id: "input", pages: ["/inputlisting"], label: "Input Listing", short: "Input", group: "listing", icon: "upload" },
     { id: "import", pages: ["/import-monitor"], label: "Monitor Import", short: "Import", group: "listing", icon: "database" },
     { id: "leads", pages: ["/leads"], label: "Leads", short: "Leads", group: "klien", icon: "users" },
+    { id: "kebutuhan", pages: ["/kebutuhan"], label: "Kebutuhan Buyer", short: "Kebutuhan", group: "klien", icon: "target" },
     { id: "jadwal", pages: ["/jadwal"], label: "Jadwal Survey", short: "Jadwal", group: "klien", icon: "calendar" },
     { id: "pemilik", pages: ["/pemilik"], label: "Pemilik", short: "Pemilik", group: "klien", icon: "home" },
     { id: "aktivitas", pages: ["/activity"], label: "Aktivitas", short: "Aktivitas", group: "harian", icon: "chart" },
@@ -102,6 +106,7 @@
 
   var TEXT_SIZES = [["normal", "Normal"], ["large", "Besar"], ["xlarge", "Lebih besar"]];
   var THEMES = [["light", "Terang"], ["dark", "Gelap"], ["auto", "Ikuti HP"]];
+  var CARD_STYLES = [["ringkas", "Ringkas"], ["lengkap", "Lengkap"]];
 
   var session = null;
   var nav = null;
@@ -289,6 +294,50 @@
       + '<div class="hnSizes" role="group" aria-label="Tampilan">' + THEMES.map(function (pair) {
         return '<button type="button" class="hnSizeBtn' + (pair[0] === now ? " on" : "") + '" data-hn-theme="' + pair[0] + '" aria-pressed="' + (pair[0] === now) + '">' + pair[1] + "</button>";
       }).join("") + "</div>";
+  }
+
+  // ---------- listing cards (Cari Listing) ----------
+
+  // Ringkas unless this phone chose Lengkap. Accounts on the old menu have
+  // no switch, so they keep the old (Lengkap) card.
+  function cardStyle() {
+    if (!document.documentElement.classList.contains("hnOn")) return "lengkap";
+    return storageGet(CARD_KEY) === "lengkap" ? "lengkap" : "ringkas";
+  }
+
+  function cardStyleChanged() {
+    var event;
+    try { event = new CustomEvent("hepi:cardstyle", { detail: cardStyle() }); } catch (e) { return; }
+    window.dispatchEvent(event);
+  }
+
+  function setCardStyle(style) {
+    storageSet(CARD_KEY, style === "lengkap" ? "lengkap" : null);
+    cardStyleChanged();
+    renderAll();
+  }
+
+  function cardStyleHtml() {
+    if (!hasPage("/")) return "";
+    var now = cardStyle();
+    return '<div class="hnRow"><span class="hnRowIcon">' + icon("grid") + "</span><span>Tampilan kartu listing</span></div>"
+      + '<div class="hnSizes" role="group" aria-label="Tampilan kartu listing">' + CARD_STYLES.map(function (pair) {
+        return '<button type="button" class="hnSizeBtn' + (pair[0] === now ? " on" : "") + '" data-hn-cards="' + pair[0] + '" aria-pressed="' + (pair[0] === now) + '">' + pair[1] + "</button>";
+      }).join("") + "</div>"
+      + (now === "ringkas"
+        ? '<button type="button" class="hnRow hnRowBtn hnSubRow" data-hn-cardbtns><span class="hnRowIcon">' + icon("adjust") + "</span><span>Atur tombol kartu</span></button>"
+        : "");
+  }
+
+  // The editor lives on Cari Listing (window.hepiCardButtons); from any
+  // other page this opens Cari Listing with it.
+  function editCardButtons() {
+    if (window.hepiCardButtons && location.pathname === "/") {
+      if (sheetOpen) closeSheet();
+      window.hepiCardButtons.edit();
+    } else {
+      location.href = "/#atur-tombol-kartu";
+    }
   }
 
   // ---------- "Hubungi" line in narratives ----------
@@ -493,6 +542,7 @@
     html += '<div class="hnGroupTitle">Akun</div><div class="hnAccount">'
       + '<div class="hnRow"><span class="hnRowIcon">' + icon("textsize") + "</span><span>Ukuran teks</span></div>" + textSizeHtml()
       + themeHtml()
+      + cardStyleHtml()
       + contactHtml()
       + (editing ? "" : '<button type="button" class="hnRow hnRowBtn" data-hn-edit><span class="hnRowIcon">' + icon("adjust") + "</span><span>Atur menu bawah</span></button>")
       + '<button type="button" class="hnRow hnRowBtn hnLogout" data-hn-logout><span class="hnRowIcon">' + icon("logout") + "</span><span>Keluar</span></button>"
@@ -518,6 +568,7 @@
     });
     html += '<div class="hnSideFoot"><div class="hnSideGroup">Ukuran teks</div>' + textSizeHtml()
       + themeHtml()
+      + cardStyleHtml()
       + contactHtml()
       + '<button type="button" class="hnRow hnRowBtn hnLogout" data-hn-logout><span class="hnRowIcon">' + icon("logout") + "</span><span>Keluar</span></button></div>";
     side.innerHTML = html;
@@ -649,6 +700,8 @@
       renderAll();
       return;
     }
+    if ((el = target.closest("[data-hn-cards]"))) { setCardStyle(el.getAttribute("data-hn-cards")); return; }
+    if ((el = target.closest("[data-hn-cardbtns]"))) { editCardButtons(); return; }
     if ((el = target.closest("[data-hn-contact]"))) {
       storageSet(CONTACT_KEY, contactOn() ? null : "on");
       renderAll();
@@ -867,6 +920,7 @@
     window.addEventListener("resize", updateBarHeight);
     window.addEventListener("hepi:navstate", renderAll);
     renderAll();
+    cardStyleChanged();
   }
 
   function stop() {
@@ -874,10 +928,12 @@
     document.documentElement.classList.remove("hnOn", "hnNoAbsen");
     // Dark mode is switched in this menu only; without it, go back to light.
     if (window.hepiTheme && window.hepiTheme.get() !== "light") window.hepiTheme.set("light");
+    cardStyleChanged();
   }
 
   // Cari Listing adds this to narratives it copies, shares and shows.
   window.hepiNav = { contactFooter: contactFooter };
+  window.hepiCardStyle = { get: cardStyle };
 
   // Remembered from the last visit so the old links do not flash before
   // /api/me answers. Corrected below if the account no longer uses it.
