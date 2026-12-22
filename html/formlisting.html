@@ -269,11 +269,13 @@
       + '<div class="specGroup" style="margin-top:16px;">'
       + '<div class="specLabel">Narasi (opsional)</div>'
       + '<textarea class="narasiInput" placeholder="Narasi listing"></textarea></div>'
-      + '<div class="specGroup ownerGroup" style="margin-top:16px;' + (ownerFieldsOn() ? '' : 'display:none;') + '">'
-      + '<div class="specLabel">Pemilik (opsional, hanya kamu yang bisa lihat)</div>'
+      + '<div class="ownerGroup" style="margin-top:16px;' + (ownerFieldsOn() ? '' : 'display:none;') + '">'
+      + '<div class="smallHint">Data pemilik (opsional). Hanya kamu yang bisa melihatnya.</div>'
       + '<div class="filterRow">'
-      + '<input class="ownerNameInput" type="text" maxlength="160" placeholder="Nama pemilik" autocomplete="off">'
-      + '<input class="ownerHpInput" type="tel" inputmode="tel" maxlength="32" placeholder="No HP pemilik" autocomplete="off">'
+      + '<div class="specGroup"><div class="specLabel">Nama pemilik</div>'
+      + '<input class="ownerNameInput" type="text" maxlength="160" placeholder="Pak Budi" autocomplete="off"></div>'
+      + '<div class="specGroup"><div class="specLabel">No HP pemilik</div>'
+      + '<input class="ownerHpInput" type="tel" inputmode="tel" maxlength="32" placeholder="0812..." autocomplete="off"></div>'
       + '</div></div>';
 
     card.querySelector(".formFileInput").addEventListener("change", function() {
