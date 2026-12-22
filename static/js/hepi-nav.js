@@ -41,7 +41,8 @@
     tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
-    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    message: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>'
   };
 
   // Every menu item. An item shows only when the server lists one of its
@@ -66,14 +67,16 @@
     // Shown only while the Wednesday meeting check-in is open.
     { id: "absen", pages: ["/absen"], label: "Absen", short: "Absen", group: "harian", icon: "pin", meetingOnly: true },
     { id: "closing", pages: ["/closing"], label: "Closing", short: "Closing", group: "harian", icon: "check" },
-    { id: "kelola", pages: ["/kelola-agen"], label: "Kelola Agen", short: "Agen", group: "pengaturan", icon: "userplus" }
+    { id: "kelola", pages: ["/kelola-agen"], label: "Kelola Agen", short: "Agen", group: "pengaturan", icon: "userplus" },
+    { id: "saran", pages: ["/saran"], label: "Kirim Saran", short: "Saran", group: "lainnya", icon: "message" }
   ];
 
   var GROUPS = [
     ["listing", "Listing"],
     ["klien", "Klien"],
     ["harian", "Kerja harian"],
-    ["pengaturan", "Pengaturan"]
+    ["pengaturan", "Pengaturan"],
+    ["lainnya", "Lainnya"]
   ];
 
   var PAGE_TITLES = {

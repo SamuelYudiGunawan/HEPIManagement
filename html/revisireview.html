@@ -281,7 +281,7 @@
         + '</div>')
       + '<div class="revisiPhotoRow">'
       + (r.fotoBaruId
-          ? '<button type="button" class="queueIconBtn" title="Lihat foto referensi dari agen" onclick="openPreview(\'' + escapeHtml(r.fotoBaruId) + '\')">📷 Referensi agen</button>'
+          ? '<button type="button" class="queueIconBtn" title="Lihat foto referensi dari agen" onclick="openRevisiFotos(\'' + escapeHtml(r.revisionId) + '\')">📷 Referensi agen' + ((r.fotoIds || []).length > 1 ? ' (' + r.fotoIds.length + ' foto)' : '') + '</button>'
           : '<span class="smallHint">Tidak ada foto referensi dari agen</span>')
       + (isResolved ? '' : '<label class="smallHint">Upload foto baru (opsional): <input type="file" class="revisiFotoInput" accept="image/*"></label>')
       + '</div>'
@@ -294,6 +294,12 @@
           + '<button type="button" class="btnDanger" onclick="cancelRevisionRow(\'' + escapeHtml(r.revisionId) + '\', this)">❌ Batalkan</button>')
       + '</div>'
       + '</div>';
+  }
+
+  // The agent's reference photos (up to 5) in the gallery.
+  function openRevisiFotos(revisionId) {
+    const r = queueRows.find(function(x) { return x.revisionId === revisionId; }) || {};
+    previewRevisionPhotos(revisionId, r.fotoIds);
   }
 
   function renderQueue() {
@@ -354,7 +360,7 @@
     photosPreloaded = true;
     const urls = [];
     rows.slice(0, 10).forEach(function(r) {
-      if (r.fotoBaruId) urls.push(previewImageUrl(r.fotoBaruId));
+      (r.fotoIds || []).forEach(function(id) { urls.push(previewImageUrl(id)); });
       if (r.thumbnailId) urls.push(previewImageUrl(r.thumbnailId));
     });
     previewPreloadImages(urls);

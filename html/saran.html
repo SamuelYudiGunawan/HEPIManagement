@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Kirim Saran</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/preview-modal.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script src="/js/image-compress.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    #isi { min-height: 150px; width: 100%; box-sizing: border-box; }
+    .srCount { font-size: 0.85em; color: #78909c; text-align: right; margin-top: 4px; }
+    .srCard { border: 1px solid #dbe3ef; border-radius: 12px; padding: 12px 14px; margin-top: 10px; background: #fff; }
+    .srCardTitle { font-weight: 700; color: #0d47a1; }
+    .srCardMeta { font-size: 0.9em; color: #546e7a; margin-top: 2px; }
+    .srText { white-space: pre-wrap; word-break: break-word; margin-top: 8px; line-height: 1.45; }
+    .srPhotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    /* queueIconBtn keeps the site's big-button padding off the thumbnails. */
+    .srThumb { width: 72px; height: 72px; font-size: 11px !important; padding: 0 !important; border: 1px solid #dbe3ef !important; border-radius: 8px !important; overflow: hidden; background: #f4f6f9 !important; box-shadow: none !important; cursor: zoom-in; min-height: 0 !important; }
+    .srThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .srSection { margin-top: 18px; font-weight: 700; color: #37474f; }
+    .srPicked { margin-top: 6px; }
+    .srPicked .srThumb { width: 60px; height: 60px; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk kirim saran</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div id="previewModal" class="previewModal" onclick="if (event.target === this) closePreview();">
+    <div class="previewBox">
+      <button type="button" class="previewClose" onclick="closePreview()">Tutup ✕</button>
+      <div id="previewToolbar" class="previewToolbar">
+        <button type="button" onclick="previewZoomOut()">−</button>
+        <span id="previewZoomPct">100%</span>
+        <button type="button" onclick="previewZoomIn()">+</button>
+        <button type="button" onclick="previewZoomReset()">Reset</button>
+      </div>
+      <div id="previewBody" class="previewBody"></div>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/saran" target="_top">Saran</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+
+    <div id="formView" class="filterBox" style="display:none;">
+      <div class="filterTitle">Kirim Saran</div>
+      <div class="smallHint" style="margin-top:0;">Punya ide, keluhan, atau menemukan masalah di aplikasi? Tulis di sini. Lampirkan foto atau screenshot kalau perlu.</div>
+      <div class="specGroup" style="margin-top:12px;">
+        <div class="specLabel">Saran</div>
+        <textarea id="isi" maxlength="3000" placeholder="Tulis saran kamu"></textarea>
+        <div class="srCount"><span id="isiCount">0</span>/<span id="isiMax">3000</span></div>
+      </div>
+      <div class="specGroup" style="margin-top:8px;">
+        <div class="specLabel">Foto (opsional, maks <span id="fotoMax">5</span>)</div>
+        <div class="fileRow">
+          <input id="fotoInput" type="file" accept="image/*" multiple>
+          <button type="button" id="btnFotoView" class="queueIconBtn" style="display:none;" title="Lihat" onclick="previewPicked(0)">👁️</button>
+        </div>
+        <div id="fotoStatus" class="smallHint" style="display:none;"></div>
+        <div id="fotoPicked" class="srPhotos srPicked"></div>
+      </div>
+      <div class="formActions">
+        <button id="btnSubmit" type="button" onclick="submitSaran()">KIRIM SARAN</button>
+      </div>
+      <div id="submitStatus" class="smallHint"></div>
+    </div>
+
+    <!-- HPSAM / HPELS: every saran. -->
+    <div id="allView" class="filterBox" style="display:none;">
+      <div class="filterTitle">Saran Masuk</div>
+      <div id="allList"></div>
+    </div>
+
+    <div id="mineView" class="filterBox" style="display:none;">
+      <div class="filterTitle">Saran Saya</div>
+      <div id="mineList"></div>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+
+  function formatWhen(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return safeStr(iso);
+    const date = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "short", year: "numeric"
+    }).format(d);
+    const time = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).format(d).replace(".", ":");
+    return date + " · " + time + " WIB";
+  }
+
+  let pageData = null;
+  let maxPhotos = 5;
+  // Every saran shown, by id, for its photo gallery.
+  let saranById = {};
+
+  function thumbUrl(fileId) {
+    return "https://lh3.googleusercontent.com/d/" + encodeURIComponent(fileId) + "=w240";
+  }
+
+  function photosHtml(s) {
+    const ids = s.fotoIds || [];
+    if (!ids.length) return "";
+    return '<div class="srPhotos">' + ids.map(function(id, i) {
+      return '<button type="button" class="queueIconBtn srThumb" data-saran="' + escapeHtml(s.id) + '" data-index="' + i + '" title="Lihat foto">'
+        + '<img loading="lazy" alt="Foto ' + (i + 1) + '" src="' + escapeHtml(thumbUrl(id)) + '"></button>';
+    }).join("") + '</div>';
+  }
+
+  function cardHtml(s, withName) {
+    return '<div class="srCard">'
+      + (withName ? '<div class="srCardTitle">' + escapeHtml(s.nama || s.kode) + '</div>' : '')
+      + '<div class="srCardMeta">' + escapeHtml(formatWhen(s.createdAt))
+      + ((s.fotoIds || []).length ? ' · ' + s.fotoIds.length + ' foto' : '') + '</div>'
+      + '<div class="srText">' + escapeHtml(s.isi) + '</div>'
+      + photosHtml(s)
+      + '</div>';
+  }
+
+  function render(data) {
+    pageData = data;
+    maxPhotos = data.maxPhotos || 5;
+    $("pageStatus").style.display = "none";
+    $("formView").style.display = "";
+    $("fotoMax").textContent = maxPhotos;
+    $("isiMax").textContent = data.maxIsi || 3000;
+    $("isi").maxLength = data.maxIsi || 3000;
+    saranById = {};
+    (data.mine || []).concat(data.all || []).forEach(function(s) { saranById[s.id] = s; });
+
+    if (data.canReadAll) {
+      // Super codes see every saran, their own included.
+      $("allView").style.display = "";
+      $("mineView").style.display = "none";
+      const all = data.all || [];
+      $("allList").innerHTML = all.length
+        ? all.map(function(s) { return cardHtml(s, true); }).join("")
+        : '<div class="smallHint">Belum ada saran masuk.</div>';
+    } else {
+      $("allView").style.display = "none";
+      $("mineView").style.display = "";
+      const mine = data.mine || [];
+      $("mineList").innerHTML = mine.length
+        ? mine.map(function(s) { return cardHtml(s, false); }).join("")
+        : '<div class="smallHint">Kamu belum pernah kirim saran.</div>';
+    }
+  }
+
+  function showError(err) {
+    const msg = err && err.message ? err.message : String(err);
+    $("pageStatus").style.display = "";
+    $("pageStatus").textContent = msg;
+    if (/login/i.test(msg)) $("loginModal").style.display = "block";
+  }
+
+  function loadPage() {
+    return hepiApi("/api/saran", { body: {} }).then(render).catch(showError);
+  }
+
+  // Photos are shrunk when picked (like Tambah Listing), so 👁️ shows what
+  // will be sent.
+  let picked = [];
+  let pickToken = 0;
+
+  function setPicked(items) {
+    picked.forEach(function(it) { if (it.url) URL.revokeObjectURL(it.url); });
+    picked = items;
+    $("btnFotoView").style.display = items.length ? "" : "none";
+    $("fotoStatus").style.display = items.length ? "block" : "none";
+    $("fotoStatus").textContent = items.length + " foto dipilih";
+    $("fotoPicked").innerHTML = items.map(function(it, i) {
+      return '<button type="button" class="queueIconBtn srThumb" onclick="previewPicked(' + i + ')" title="Lihat foto">'
+        + '<img alt="Foto ' + (i + 1) + '" src="' + escapeHtml(it.url) + '"></button>';
+    }).join("");
+  }
+
+  function previewPicked(index) {
+    if (!picked.length) return;
+    previewShowGallery(picked.map(function(it) { return { src: it.url }; }), index);
+  }
+
+  $("fotoInput").addEventListener("change", function() {
+    const input = this;
+    const files = Array.prototype.slice.call(input.files || []);
+    const token = ++pickToken;
+    if (files.length > maxPhotos) {
+      alert("Anda memilih " + files.length + " foto, maksimal " + maxPhotos + ". Pilih ulang.");
+      input.value = "";
+      setPicked([]);
+      return;
+    }
+    if (!files.length) { setPicked([]); return; }
+    $("fotoStatus").style.display = "block";
+    $("fotoStatus").textContent = "Menyiapkan foto...";
+    Promise.all(files.map(function(file) {
+      return window.hepiShrinkPhoto ? hepiShrinkPhoto(file, { maxDim: 1920, quality: 0.85 }) : Promise.resolve(file);
+    })).then(function(shrunk) {
+      if (token !== pickToken) return;
+      setPicked(shrunk.map(function(f, i) {
+        return { file: f, name: f.name || ("foto" + (i + 1) + ".jpg"), url: URL.createObjectURL(f) };
+      }));
+    }).catch(function(err) {
+      if (token !== pickToken) return;
+      alert(err && err.message ? err.message : String(err));
+      input.value = "";
+      setPicked([]);
+    });
+  });
+
+  $("isi").addEventListener("input", function() {
+    $("isiCount").textContent = this.value.length;
+  });
+
+  document.addEventListener("click", function(e) {
+    const btn = e.target.closest ? e.target.closest(".srThumb[data-saran]") : null;
+    if (!btn) return;
+    const s = saranById[btn.getAttribute("data-saran")];
+    if (!s) return;
+    previewShowGallery((s.fotoIds || []).map(function(id) { return { fileId: id }; }), Number(btn.getAttribute("data-index")) || 0);
+  });
+
+  let sending = false;
+  let requestId = hepiRequestId();
+  function submitSaran() {
+    if (sending || !pageData) return;
+    const isi = $("isi").value.trim();
+    if (!isi) return showMessage("Tulis saran kamu dulu.");
+    const input = $("fotoInput");
+    if (input.files && input.files.length && input.files.length !== picked.length) {
+      return showMessage("Foto masih disiapkan, tunggu sebentar lalu kirim lagi.");
+    }
+    sending = true;
+    $("btnSubmit").disabled = true;
+    $("submitStatus").textContent = picked.length ? "Mengirim saran dan " + picked.length + " foto..." : "Mengirim...";
+    const fd = new FormData();
+    fd.append("requestId", requestId);
+    fd.append("isi", isi);
+    picked.forEach(function(it, i) { fd.append("foto" + (i + 1), it.file, it.name); });
+    hepiApi("/api/saran/submit", { formData: fd }).then(function() {
+      requestId = hepiRequestId();
+      $("isi").value = "";
+      $("isiCount").textContent = "0";
+      input.value = "";
+      setPicked([]);
+      $("submitStatus").textContent = "";
+      showMessage("Terima kasih! Saran kamu sudah terkirim.");
+      return loadPage();
+    }).catch(function(err) {
+      $("submitStatus").textContent = "";
+      showMessage(err && err.message ? err.message : String(err));
+    }).then(function() {
+      sending = false;
+      $("btnSubmit").disabled = false;
+    });
+  }
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("pageStatus").textContent = "Login dulu untuk kirim saran.";
+      return;
+    }
+    loadPage();
+  });
+</script>
+</body>
+</html>

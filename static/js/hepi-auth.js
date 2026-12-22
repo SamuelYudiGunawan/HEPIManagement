@@ -92,7 +92,8 @@
 
     var admin = isListingEditor();
     var current = window.location.pathname.replace(/\/$/, "") || "/";
-    // Leads, Pemilik and Log Harian follow their own feature switches.
+    // Leads, Jadwal, Pemilik, Log Harian and Saran follow their own feature
+    // switches.
     var features = session.features || {};
     var links = [
       ["/", "Cari Listing", false],
@@ -112,7 +113,8 @@
       ["/revisi-listing", "Revisi", false],
       ["/revisi-review", "Review Revisi", true],
       ["/import-monitor", "Monitor Import", true],
-      ["/kelola-agen", "Kelola Agen", false, session.canManageAgents === true]
+      ["/kelola-agen", "Kelola Agen", false, session.canManageAgents === true],
+      ["/saran", "Saran", false, features.saran === true]
     ];
 
     var counts = queueCounts || {};

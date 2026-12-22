@@ -32,6 +32,7 @@ const importer = require("./lib/import");
 const formListing = require("./lib/formListing");
 const parser = require("./lib/parser");
 const revision = require("./lib/revision");
+const saran = require("./lib/saran");
 const review = require("./lib/review");
 const push = require("./lib/push");
 const notifications = require("./lib/notifications");
@@ -68,7 +69,8 @@ const PAGE_FILES = {
   "/log-harian/form": "logharian.html",
   "/pemilik": "pemilik.html",
   "/leads": "leads.html",
-  "/jadwal": "jadwal.html"
+  "/jadwal": "jadwal.html",
+  "/saran": "saran.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -1070,6 +1072,23 @@ async function build() {
 
   // ---- Log Harian (FEATURE_ADMIN_LOG) ----
 
+  // Saran: the page (own saran; every saran for super codes) and sending
+  // one with up to 5 photos.
+  app.post("/api/saran", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return saran.list(agentCode);
+  });
+
+  app.post("/api/saran/submit", {
+    config: { rateLimit: { max: 10, timeWindow: "15 minutes", groupId: "saran-upload" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    const { fields, files } = await readMultipart(req);
+    return supportDb.runOnce("saran", fields.requestId, agentCode, () => saran.submit(agentCode, fields, files));
+  });
+
   app.post("/api/log-harian", async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
@@ -1190,6 +1209,14 @@ async function build() {
     credsOrThrow();
     const { agentCode } = requireSession(req);
     return revision.listForAgent(agentCode);
+  });
+
+  // The reference photos of one request, for its 📷 (Revisi Listing,
+  // Review Revisi, Revisi Lagi). The request's agent or a listing editor.
+  app.post("/api/revision/photos", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return revision.photosFor(agentCode, (req.body || {}).revisionId);
   });
 
   app.post("/api/revision/queue", async (req) => {
