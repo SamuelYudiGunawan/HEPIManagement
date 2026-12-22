@@ -42,6 +42,7 @@ const access = require("./lib/access");
 const extraDb = require("./lib/extraDb");
 const adminLog = require("./lib/adminLog");
 const owners = require("./lib/owners");
+const leads = require("./lib/leads");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
 const BODY_LIMIT = 40 * 1024 * 1024;
@@ -61,7 +62,8 @@ const PAGE_FILES = {
   "/import-monitor": "importmonitor.html",
   "/kelola-agen": "kelolaagen.html",
   "/log-harian": "logharian.html",
-  "/pemilik": "pemilik.html"
+  "/pemilik": "pemilik.html",
+  "/leads": "leads.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -971,6 +973,26 @@ async function build() {
     return owners.save(agentCode, req.body || {});
   });
 
+  // ---- Leads (FEATURE_LEADS): each agent's own leads only ----
+
+  const leadRoute = (url, fn, limit) => app.post(url, limit
+    ? { config: { rateLimit: { max: limit, timeWindow: "10 minutes", groupId: "leads-write" } } }
+    : {}, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {});
+  });
+  leadRoute("/api/leads", (code) => leads.list(code));
+  leadRoute("/api/leads/get", (code, body) => leads.get(code, body.id));
+  leadRoute("/api/leads/save", (code, body) => leads.save(code, body), 120);
+  leadRoute("/api/leads/hot", (code, body) => leads.setHot(code, body.id, body.hot), 120);
+  leadRoute("/api/leads/status", (code, body) => leads.setStatus(code, body.id, body.status), 120);
+  leadRoute("/api/leads/note", (code, body) => leads.addNote(code, body), 120);
+  leadRoute("/api/leads/delete", (code, body) => leads.remove(code, body.id), 120);
+  leadRoute("/api/leads/link", (code, body) => leads.link(code, body.id, body.fileId), 120);
+  leadRoute("/api/leads/unlink", (code, body) => leads.unlink(code, body.id, body.fileId), 120);
+  leadRoute("/api/leads/listing-search", (code, body) => leads.searchListings(code, body.q));
+
   // ---- Log Harian (FEATURE_ADMIN_LOG) ----
 
   app.post("/api/log-harian", async (req) => {
@@ -1219,6 +1241,9 @@ async function build() {
     await owners.forgetListing(String(body.fileId || "").trim()).catch((err) => {
       req.log.warn({ err }, "Owner of a deleted listing could not be removed");
     });
+    await leads.forgetListing(String(body.fileId || "").trim()).catch((err) => {
+      req.log.warn({ err }, "Lead links to a deleted listing could not be removed");
+    });
     return result;
   });
 
@@ -1280,7 +1305,7 @@ async function build() {
     // Log Harian (16:45 / Saturday 14:45) and the 08:00 Leads follow-up
     // reminder. Each runs once a day per person.
     const workReminders = {};
-    for (const [name, job] of [["logHarian", adminLog.handleReminderCron]]) {
+    for (const [name, job] of [["logHarian", adminLog.handleReminderCron], ["leads", leads.handleReminderCron]]) {
       try {
         workReminders[name] = await job(new Date());
       } catch (err) {
