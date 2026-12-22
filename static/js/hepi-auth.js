@@ -43,8 +43,10 @@
     callbacks.forEach(function (cb) { cb(session); });
   }
 
+  // Status admin, or a super code (SUPER_CODES) while the new menu is
+  // switched on. The server decides; the status check covers older servers.
   function isAdminStatus() {
-    return String(session.status || "").toLowerCase().trim() === "admin";
+    return session.adminPowers === true || String(session.status || "").toLowerCase().trim() === "admin";
   }
 
   // Admins and the agents in CLOSING_AGENT_CODES (the server decides).
@@ -54,7 +56,16 @@
 
   function isListingEditor() {
     var status = String(session.status || "").toLowerCase().trim();
-    return status === "admin" || status === "adminkantor";
+    return session.listingEditor === true || status === "admin" || status === "adminkantor";
+  }
+
+  // The new role menu (hepi-nav.js) is on for this account.
+  function usesNewNav() {
+    return !!(session.nav && session.nav.mode === "new");
+  }
+
+  function navAllows(page) {
+    return !usesNewNav() || (session.nav.pages || []).indexOf(page) >= 0;
   }
 
   function isMeetingWindowOnDevice() {
@@ -112,6 +123,14 @@
         return '<a class="appNavLink' + active + '" href="' + link[0] + '" target="_top">' + link[1] + badge + '</a>';
       })
       .join("");
+    notifyNavState();
+  }
+
+  // hepi-nav.js redraws its badges and the Absen banner on this event.
+  function notifyNavState() {
+    try {
+      window.dispatchEvent(new CustomEvent("hepi:navstate"));
+    } catch (e) {}
   }
 
   function loadQueueCounts() {
@@ -136,6 +155,8 @@
 
   function maybeShowAttendanceNav() {
     if (!session.loggedIn || attendanceNavCheckStarted || typeof window.hepiApi !== "function") return;
+    // Roles without Absen in the new menu never see it, so skip the location check.
+    if (!navAllows("/absen")) return;
     attendanceNavCheckStarted = true;
     if (!isMeetingWindowOnDevice()) return;
     window.hepiApi("/api/attendance/status").then(function (status) {
@@ -381,6 +402,10 @@
     canInputClosing: canInputClosing,
     isListingEditor: isListingEditor,
     renderNavbar: renderNavbar,
+    usesNewNav: usesNewNav,
+    getNav: function () { return session.nav || null; },
+    getQueueCounts: function () { return queueCounts || {}; },
+    isAttendanceVisible: function () { return attendanceNavVisible; },
     getNama: function () { return session.nama || session.agentCode || ""; },
     getAgentCode: function () { return session.agentCode || ""; },
     getStatus: function () { return session.status || ""; },

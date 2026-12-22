@@ -2557,7 +2557,7 @@
             box.style.display = "none";
             return;
           }
-          const narrative = parseNarrative(res.content, fileId);
+          const narrative = withMyContact(parseNarrative(res.content, fileId));
           if (!narrative) {
             box.style.display = "none";
             return;
@@ -2876,6 +2876,16 @@
       }
     }
 
+    // With "Kontak saya di narasi" on in the menu, the narrative ends with
+    // "Hubungi <nama>" and the number of the agent who is logged in, in
+    // place of the listing agent's contact that parseNarrative removes.
+    function withMyContact(narrative) {
+      const footer = window.hepiNav && typeof window.hepiNav.contactFooter === "function"
+        ? window.hepiNav.contactFooter()
+        : "";
+      return narrative && footer ? narrative + "\n\n" + footer : narrative;
+    }
+
     function parseNarrative(text, fileId) {
       const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
       const contactLine = /^\s*(?:[-•]\s*)?(?:hub(?:ungi|ngi)?|contact(?:\s+person)?|whats?app|wa\b|hp\b|more\s+info|info\s+lebih\s+lanjut|telp\b|telepon\b|phone\b)\s*[:\-]?/i;
@@ -2987,7 +2997,7 @@
             return;
           }
 
-          const narrative = parseNarrative(res.content, fileId);
+          const narrative = withMyContact(parseNarrative(res.content, fileId));
 
           if (!narrative) {
             showMessage("⚠️ Narasi kosong.");
@@ -3151,7 +3161,7 @@
         // this) doesn't even accept a "text" field on a native share at
         // all, so the caption also gets copied to the clipboard: share the
         // photo, then just paste this in as the caption.
-        const shareText = prepared.text || "";
+        const shareText = withMyContact(prepared.text || "");
         const imageFile = prepared.file;
 
         if (navigator.share) {

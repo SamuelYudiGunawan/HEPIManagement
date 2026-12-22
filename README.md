@@ -290,6 +290,32 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/revisi-review` | Review Revisi (admin / adminkantor) |
 | `/kelola-agen` | Kelola Agen (`AGENT_MANAGER_CODES`, default HPSAM; MySQL only) |
 
+## Role menu (`FEATURE_NAV`)
+
+`FEATURE_NAV` switches on the new menu: a bottom bar with a Menu sheet on phones, a sidebar on computers. The menu is drawn by `static/js/hepi-nav.js`, which the server adds to every page. Which pages each role has is decided in [`lib/access.js`](lib/access.js).
+
+| Value | Effect |
+|---|---|
+| `off` (default) | Nothing changes: old top links, old permissions. `SUPER_CODES` has no effect. |
+| `preview` | `PREVIEW_CODES` (default HPSAM, HPELS) get the new menu. `SUPER_CODES` get every menu and admin/adminkantor permissions. Everyone else is unchanged. |
+| `on` | Everyone gets the new menu. A page outside a role's menu sends that account back to Cari Listing, and that page's own API answers 403. |
+
+Menus per role:
+
+| Role | Pages |
+|---|---|
+| `SUPER_CODES` (HPSAM, HPELS) | Every page, including Kelola Agen |
+| Agent | Cari, Tambah Listing, Revisi, Aktivitas, Skor, History, Absen (banner during the Wednesday meeting), Closing for `CLOSING_AGENT_CODES` |
+| adminkantor | Cari, Review (Form and Revisi), Input Listing, History |
+| admin | Unchanged: every page it has today |
+
+Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu bawah), stored per agent code like the text size. Release: set `FEATURE_NAV=on` and restart; roll back with `off`.
+
+Two more settings live in the Menu, each kept per phone:
+
+- **Tampilan**: Terang (default), Gelap, or Ikuti HP. `static/js/hepi-theme.js` is added to every page's `<head>` so the page never flashes white. Dark mode inverts the page colors and turns photos, PDFs and the photo viewer back to their real colors. An account that is not on the new menu goes back to Terang.
+- **Kontak saya di narasi** (off by default): when on, Cari Listing ends narratives it copies, shares and shows with "Hubungi <nama>" and the logged-in agent's own number from Data Agen. The listing agent's original contact is still removed as before.
+
 ## Android APK later
 
 This site already has `manifest.webmanifest`, icons, and a service worker (static files only; listing data stays network-first).

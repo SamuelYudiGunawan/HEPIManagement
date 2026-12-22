@@ -38,6 +38,7 @@ const notifications = require("./lib/notifications");
 const { hashFile } = require("./lib/assetVersion");
 const session = require("./lib/session");
 const googleSignIn = require("./lib/googleSignIn");
+const access = require("./lib/access");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
 const BODY_LIMIT = 40 * 1024 * 1024;
@@ -92,6 +93,16 @@ function sendHtml(reply, filename) {
     .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
     .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"')
     .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"');
+  // The role menu (bottom bar on phones, sidebar on computers). It stays
+  // idle unless /api/me says this account uses the new menu.
+  // Dark mode is set in <head>, before the page is drawn, so it never
+  // flashes white first.
+  const themeScript = '<script src="' + assetUrl("js/hepi-theme.js") + '"></script>';
+  const headEnd = html.indexOf("</head>");
+  if (headEnd >= 0) html = html.slice(0, headEnd) + themeScript + "\n" + html.slice(headEnd);
+  const navScript = '<script src="' + assetUrl("js/hepi-nav.js") + '"></script>';
+  const bodyEnd = html.lastIndexOf("</body>");
+  html = bodyEnd >= 0 ? html.slice(0, bodyEnd) + navScript + "\n" + html.slice(bodyEnd) : html + navScript;
   // Pages keep linking /manifest.webmanifest: Chrome ties an installed app to
   // its manifest's address, so a renamed manifest can stop it from picking up
   // a new icon. Change the icon file names inside the manifest instead.
@@ -497,11 +508,21 @@ async function build() {
     if (SESSION_CHECK_SKIP.has(path) || path.startsWith("/api/cron/")) return;
     const s = sessionFrom(req);
     if (!s || !s.agentCode) return;
+    let agent = null;
     try {
-      await agents.requireAgent(s.agentCode);
-      return;
+      agent = await agents.requireAgent(s.agentCode);
     } catch (err) {
       if (err && err.statusCode !== 401) return;
+    }
+    if (agent) {
+      // FEATURE_NAV=on: a page outside this role's menu goes back to Cari
+      // Listing, and its page-only API answers 403.
+      const page = isPage ? path : access.pageForApi(path);
+      if (page && !access.canOpenPage(agent, page)) {
+        if (isPage) return reply.redirect("/");
+        return reply.code(403).send({ error: "Menu ini tidak tersedia untuk akun kamu." });
+      }
+      return;
     }
     clearCookie(reply, req, session.COOKIE_NAME);
     if (path === "/api/me") return reply.send({ loggedIn: false });
@@ -625,14 +646,25 @@ async function build() {
   app.get("/api/me", async (req) => {
     const s = sessionFrom(req);
     if (!s) return { loggedIn: false };
+    // Fresh status from Data Agen when it can be read (cached 30 seconds),
+    // so a role changed in Kelola Agen shows in the menu right away.
+    let agent = { kode: s.agentCode, status: s.status };
+    try {
+      agent = await agents.requireAgent(s.agentCode);
+    } catch (e) {}
     return {
       loggedIn: true,
       agentCode: s.agentCode,
       nama: s.nama,
       status: s.status,
       email: s.email,
-      canManageAgents: agents.canManageAgents(s.agentCode),
-      canInputClosing: agents.canInputClosing({ kode: s.agentCode, status: s.status })
+      canManageAgents: agents.canManageAgents(agent),
+      canInputClosing: agents.canInputClosing(agent),
+      // The agent's own phone, for the optional "Hubungi" line in narratives.
+      hp: agent.hp || "",
+      listingEditor: agents.isListingEditor(agent),
+      adminPowers: agents.hasAdminPowers(agent),
+      nav: access.navFor(agent)
     };
   });
 
