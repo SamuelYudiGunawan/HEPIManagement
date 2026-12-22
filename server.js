@@ -99,7 +99,8 @@ function sendHtml(reply, filename) {
     .replace('src="/js/hepi-auth.js"', 'src="' + assetUrl("js/hepi-auth.js") + '"')
     .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
     .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"')
-    .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"');
+    .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"')
+    .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"');
   // The role menu (bottom bar on phones, sidebar on computers). It stays
   // idle unless /api/me says this account uses the new menu.
   // Dark mode is set in <head>, before the page is drawn, so it never

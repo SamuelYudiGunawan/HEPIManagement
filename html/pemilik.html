@@ -15,6 +15,7 @@
   <script src="/js/hepi-auth.js"></script>
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
+  <script src="/js/contact-pick.js"></script>
   <script>
     try {
       var _hepiText = localStorage.getItem("hepi_textSize");
@@ -50,6 +51,7 @@
     .pmSection { margin-top: 20px; font-weight: 700; color: #37474f; }
     .pmPrivacy { font-size: 0.88em; color: #546e7a; margin-top: 4px; }
     .pmBtnGhost { background: #fff; color: #37474f; border: 1px solid #b0bec5; }
+    .pmPick { width: auto; justify-self: start; padding: 7px 12px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
   </style>
 </head>
 <body>
@@ -139,6 +141,7 @@
   let data = { listings: [], forms: [] };
   let filter = "all";
   let openEditor = "";
+  const canPickContact = !!(window.hepiContactPick && hepiContactPick.supported());
   let focusDone = false;
 
   function isComplete(item) {
@@ -175,6 +178,7 @@
       + '</div>';
     const editor = openEditor === key
       ? '<div class="pmEdit">'
+        + (canPickContact ? '<button type="button" class="pmPick" data-act="pick">📇 Ambil dari kontak HP</button>' : '')
         + '<input data-field="ownerName" maxlength="160" placeholder="Nama pemilik" value="' + escapeHtml(item.ownerName) + '">'
         + '<input data-field="ownerHp" maxlength="32" inputmode="tel" placeholder="No HP pemilik (contoh 0812...)" value="' + escapeHtml(item.ownerHp) + '">'
         + '<div class="pmEditBtns">'
@@ -279,6 +283,11 @@
       const box = document.getElementById("pm-" + key.replace(":", "-"));
       const input = box && box.querySelector('[data-field="ownerName"]');
       if (input) input.focus();
+    } else if (act === "pick") {
+      const box = btn.closest(".pmItem");
+      hepiContactPick.fill(box.querySelector('[data-field="ownerName"]'), box.querySelector('[data-field="ownerHp"]')).then(function(contact) {
+        if (contact && !contact.phone) showMessage("Kontak ini tidak punya nomor HP.");
+      });
     } else if (act === "cancel") {
       openEditor = "";
       render();
