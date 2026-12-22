@@ -337,10 +337,10 @@
     return value ? '<div><span>' + escapeHtml(label) + '</span>' + escapeHtml(value) + '</div>' : '';
   }
 
-  function listingHtml(item, mode) {
+  function listingHtml(item) {
     if (item.missing) {
       return '<div class="ldListing"><div class="ldThumbEmpty"></div><div class="ldListingBody">Listing sudah tidak ada</div>'
-        + (mode === "linked" ? '<button type="button" class="ldGhost" data-unlink="' + escapeHtml(item.fileId) + '">Lepas</button>' : '') + '</div>';
+        + '<button type="button" class="ldGhost" data-unlink="' + escapeHtml(item.fileId) + '">Lepas</button></div>';
     }
     const img = item.thumbnail
       ? '<img loading="lazy" alt="" src="https://lh3.googleusercontent.com/d/' + escapeHtml(item.thumbnail) + '=w120">'
@@ -406,7 +406,7 @@
       + '<textarea id="dNote" class="ldTextarea" maxlength="2000" placeholder="Hasil telepon, survey, nego..."></textarea>'
       + '<div class="ldQuick"><button type="button" id="btnNote">SIMPAN CATATAN</button></div>'
       + '<div class="ldSection">Listing ditawarkan (' + (l.listings || []).length + ')</div>'
-      + ((l.listings || []).length ? l.listings.map(function(x) { return listingHtml(x, "linked"); }).join("") : '<div class="ldMeta">Belum ada.</div>')
+      + ((l.listings || []).length ? l.listings.map(function(x) { return listingHtml(x); }).join("") : '<div class="ldMeta">Belum ada.</div>')
       // Cari Listing with the filters filled from this lead; each card
       // there gets a Tawarkan button.
       + '<a class="ldOffer" target="_top" href="/?tawarkan=' + l.id + '">🔎 Cari & tawarkan listing</a>'

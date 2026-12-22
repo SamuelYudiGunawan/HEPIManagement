@@ -66,7 +66,6 @@
   </div>
 
 <script>
-  const SCRIPT_URL = "/";
   let AGENT_LIST = [];
 
   function $(id) { return document.getElementById(id); }
@@ -90,7 +89,6 @@
   }
 
   function openLogin() { $("loginModal").style.display = "block"; }
-  function closeLogin() { $("loginModal").style.display = "none"; }
 
   function showMessage(msg) {
     $("messageText").textContent = msg;

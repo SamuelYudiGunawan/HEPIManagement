@@ -173,7 +173,7 @@ Hostinger shared hosting limits each database to about 3 GB and suspends writes 
 
 The app reads and writes the `Data Properti` sheet until `LISTING_STORAGE=mysql` is set. With MySQL, search, "Listing & Revisi Hari Ini", SOLD, HOT, revisions, takedown and the Drive import all use the `hepi_listings` table, which is much faster than reading the whole sheet. Photos and `.txt` narratives stay in Google Drive; the table stores the same columns as the sheet, including the Drive IDs.
 
-**The sheet stays up to date as a backup copy.** About 15 seconds after any listing change, the website rewrites the whole `Data Properti` sheet from MySQL (same columns and order; rows of deleted listings are cleared at the bottom). The 10-minute import cron checks again, so a copy missed by an app restart is caught up, and its response includes `listingSheetBackup`. If Google Sheets is unavailable, the website keeps working and the next run copies again. The website never reads the sheet in this mode, so **do not edit Data Properti in Google Sheets after the switch**: those edits are overwritten by the next copy. `LOG SOLD` and `LOG HOT` stay in Google Sheets and are written in the background, so a slow Sheets API no longer delays the SOLD and HOT buttons.
+**The sheet stays up to date as a backup copy.** About a minute after any listing change (several SOLD/HOT taps in that minute share one copy), the website copies MySQL to the `Data Properti` sheet (same columns and order). When the number of listings is unchanged and at most 200 rows differ from the last copy, only those rows are written; otherwise, and at least once a day, the whole sheet is rewritten and rows of deleted listings are cleared at the bottom. The 10-minute import cron checks again, so a copy missed by an app restart is caught up, and its response includes `listingSheetBackup`; when nothing changed since the last copy it skips reading the table (checked in full every 6 hours anyway). If Google Sheets is unavailable, the website keeps working and the next run copies again. If the table suddenly holds less than half the listings of the last copy (from 50 listings up), the copy stops so a broken import cannot empty the backup; after a real mass delete, set `LISTING_SHEET_BACKUP_ALLOW_DROP=true` for one run. The website never reads the sheet in this mode, so **do not edit Data Properti in Google Sheets after the switch**: those edits are overwritten by a later copy (at the latest by the daily full rewrite). `LOG SOLD` and `LOG HOT` stay in Google Sheets and are written in the background, so a slow Sheets API no longer delays the SOLD and HOT buttons.
 
 1. In phpMyAdmin, import [`database/listing-schema.sql`](database/listing-schema.sql) into the existing database. The runtime app needs `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `hepi_listings` (`DELETE` is used by takedown).
 2. Deploy this version with `LISTING_STORAGE=sheets` (unchanged behaviour), then run the dry run from **Setup Node.js App → Run JS Script** (`migrate:listings`) or:
@@ -185,7 +185,7 @@ The app reads and writes the `Data Properti` sheet until `LISTING_STORAGE=mysql`
    It prints the number of listings and warnings for rows it will leave out or merge. A row without a valid file ID is left out. When a file ID appears on more than one row, only the last row is kept; it keeps SOLD/HOT if any copy had it and the newest `last_updated`. Fix anything unexpected in the sheet and run it again.
 3. In Google Sheets, make a copy of the spreadsheet (**File → Make a copy**) as an extra rollback point.
 4. During a quiet window set `MAINTENANCE_MODE=true` and restart (this also pauses the import cron), run `npm run migrate:listings:import`, then set `LISTING_STORAGE=mysql`, `MAINTENANCE_MODE=false` and restart. The import only writes into an empty table, runs in one transaction and checks the final row count. If the table is missing, the app does not start instead of falling back to the sheet.
-5. Check that search shows the listings, then mark one listing SOLD and back. Within a minute the Data Properti sheet shows the change.
+5. Check that search shows the listings, then mark one listing SOLD and back. Within about two minutes the Data Properti sheet shows the change.
 
 To roll back, set `LISTING_STORAGE=sheets` and restart: the website then uses the backup sheet, which has every change up to the last copy. To switch to MySQL again later, empty `hepi_listings` first (the import refuses a table that has rows) and repeat step 4.
 
@@ -297,6 +297,8 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/saran` | Kirim Saran (`FEATURE_SARAN`; every role sends, `SUPER_CODES` read them all; MySQL only) |
 | `/kebutuhan` | Kebutuhan Buyer (`FEATURE_BUYER`; each agent's own; MySQL only) |
 
+Cari Listing downloads the listing list once per visit (brotli-compressed for browsers that accept it, gzip otherwise; tapping CARI while it is still loading waits for the same download) and draws the results 60 cards at a time; the next 60 come when the end of the list scrolls into view or with "Muat lagi".
+
 On Cari Listing each listing shows "Iklan dibuat" (its month folder) and "Iklan diupdate", the month (for example "Desember 2026", written like "Iklan dibuat") a revision was last applied to it (Data Properti `last_updated`, also what the "Terbaru" sort uses), or "-" if it never was.
 
 ### Listing cards (Menu → Tampilan kartu listing)
@@ -337,7 +339,7 @@ Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu 
 
 More settings live in the Menu, each kept per phone (the card layout is described above):
 
-- **Tampilan**: Terang (default), Gelap, or Ikuti HP. `static/js/hepi-theme.js` is added to every page's `<head>` so the page never flashes white. Dark mode inverts the page colors and turns photos, PDFs and the photo viewer back to their real colors. An account that is not on the new menu goes back to Terang.
+- **Tampilan**: Terang (default), Gelap, or Ikuti HP. `static/js/hepi-theme.js` is added to every page's `<head>` so the page never flashes white. Dark mode reads each page's own colors and draws a dark copy of them: the page becomes near-black, white cards dark slate, pop-ups a step lighter, dark text light, pale badges a dark shade of their own color, while blue buttons and other strong colors stay as they are and photos are never touched. Colors set by scripts (`style=""`) are changed the same way, and switching back to Terang puts every original color back without a reload. A new page needs no dark colors of its own; when something still looks wrong, add a rule to `TUNE_CSS` in that file. An account that is not on the new menu goes back to Terang.
 - **Kontak saya di narasi** (off by default): when on, Cari Listing ends narratives it copies, shares and shows with the agent's own contact text. The default is "Hubungi <nama>" and the agent's number from Data Agen. "Ubah teks kontak" lets each agent write their own (up to 8 lines, 500 characters) with `{nama}` and `{hp}` filled in; it is kept on the account (`hepi_agent_prefs`, MySQL only), so it is the same on every phone. The listing agent's original contact is still removed as before.
 
 ## Log Harian, Pemilik, Leads, Kebutuhan Buyer, Jadwal Survey and Saran
@@ -360,7 +362,7 @@ They need MySQL (any of the three storage switches set to `mysql`). The app crea
 
 Privacy: Pemilik, Leads, Kebutuhan Buyer and Jadwal Survey are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads, needs, owners or surveys. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links, and keeps its surveys under the client's name.
 
-The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part).
+The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part); when neither the needs nor the listings changed since the last check, it only turns off expired needs (`unchanged: true`).
 
 ### Google Calendar (`FEATURE_SURVEY_CALENDAR`)
 
@@ -381,7 +383,7 @@ To try a new feature with HPSAM and HPELS first, set its switch to `preview`. Ro
 
 ## Android APK later
 
-This site already has `manifest.webmanifest`, icons, and a service worker (static files only; listing data stays network-first).
+This site already has `manifest.webmanifest`, icons, and a service worker. The service worker keeps only the content-hashed `/assets/<hash>/…` files (CSS and JS, whose address changes with their content); pages, the API, icons and every other file always come from the network, so a phone never keeps an old copy.
 
 After HTTPS is live:
 

@@ -70,7 +70,6 @@
   </div>
 
 <script>
-  const SCRIPT_URL = "/";
   let scoreData = null;
   let monthIndex = 0;
 
@@ -86,7 +85,6 @@
   }
 
   function openLogin() { $("loginModal").style.display = "block"; }
-  function closeLogin() { $("loginModal").style.display = "none"; }
 
   function doLogout() {
     hepiAuth.logout();

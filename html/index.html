@@ -2,6 +2,8 @@
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- listing photos come from here: open the connection while the page loads -->
+  <link rel="preconnect" href="https://lh3.googleusercontent.com">
   <meta charset="UTF-8">
   <meta name="theme-color" content="#0d47a1">
   <meta name="mobile-web-app-capable" content="yes">
@@ -341,7 +343,7 @@
 
   /* action buttons — grouped into explicit rows (rather than one flat grid
      with column-span tricks) so each row can hold a different number of
-     buttons depending on role: PERBESAR/SHARE/REVISI, then WA/TXT/FOLDER/
+     buttons depending on role: DETAIL/SHARE/REVISI, then WA/TXT/FOLDER/
      SOLD, then (adminkantor only) GANTI AGEN/TAKEDOWN */
   .actions {
     display: flex;
@@ -362,7 +364,6 @@
      instead, splitting width evenly among however many buttons render. */
   .actionsRow3 { display: flex; }
   .actionsRow3 > a, .actionsRow3 > button { flex: 1; }
-  .actionsRow4 { grid-template-columns: repeat(4, 1fr); }
   .actionsRow2 { grid-template-columns: repeat(2, 1fr); }
 
   .actions a,
@@ -1498,7 +1499,6 @@
 
   .cmSheet { position: fixed; inset: 0; z-index: 99990; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
   .cmSheet[hidden] { display: none; }
-  html[data-theme="dark"] .cmSheet { background: rgba(255,255,255,.55); }
   html.cmOpen, html.cmOpen body { overflow: hidden; }
   .cmPanel { background: #fff; width: 100%; max-width: 480px; box-sizing: border-box; border-radius: 18px 18px 0 0; padding: 8px 12px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.2); max-height: 80vh; overflow: auto; }
   .cmHead { display: flex; align-items: center; gap: 8px; padding: 4px 4px 8px; border-bottom: 1px solid #eee; margin-bottom: 4px; }
@@ -1831,7 +1831,6 @@
       <a class="appNavLink" href="/history" target="_top">History</a>
       <a class="appNavLink" href="/form-listing" target="_top">Tambah Listing</a>
       <a class="appNavLink" href="/revisi-listing" target="_top">Revisi</a>
-      <a id="importMonitorNav" class="appNavLink" href="/import-monitor" target="_top" style="display:none;">Monitor Import</a>
     </nav>
     <button class="headerLogout" onclick="doLogout()">Logout</button>
   </div>
@@ -2557,6 +2556,7 @@
       const item = ALL_DATA.find(x => safeStr(x.fileId) === safeStr(fileId));
       if (!item) { loadData(true, true); return; }
       Object.assign(item, changes);
+      agentKeywordsFor = null;
       if (isDetailMode) { render(); return; }
       const card = document.getElementById("card-" + fileId);
       if (!card) return;
@@ -2576,7 +2576,7 @@
         ? hepiApi("/api/listings/" + encodeURIComponent(INITIAL_ID))
             .then(function(item) { return item && item.fileId ? [item] : []; })
             .catch(function(err) { if (err && err.status === 404) return []; throw err; })
-        : hepiApi("/api/listings", { cache: "no-cache" });
+        : fetchAllListings();
       request
         .then(function(data) {
           ALL_DATA = Array.isArray(data) ? data : [];
@@ -2608,6 +2608,18 @@
         });
     }
 
+    // The list request in flight, so CARI tapped while the page is still
+    // loading the list waits for that request instead of starting another.
+    let listingsInFlight = null;
+
+    function fetchAllListings() {
+      const request = hepiApi("/api/listings", { cache: "no-cache" });
+      listingsInFlight = request;
+      const done = function() { if (listingsInFlight === request) listingsInFlight = null; };
+      request.then(done, done);
+      return request;
+    }
+
     function runSearch() {
       HOT_FILTER_MODE_ACTIVE = false;
       TODAY_REVIEW_MODE_ACTIVE = false;
@@ -2628,7 +2640,7 @@
           </div>
         `;
 
-        hepiApi("/api/listings", { cache: "no-cache" })
+        (listingsInFlight || fetchAllListings())
           .then(function(data) {
             ALL_DATA = Array.isArray(data) ? data : [];
             btn.innerHTML = originalText;
@@ -2670,7 +2682,7 @@
 
     /* ========================
        PRESERVE FILTER STATE
-       across "PERBESAR" -> detail page -> "Semua Listing"
+       across "DETAIL" -> detail page -> "Semua Listing"
        ======================== */
     const FILTER_STATE_KEY = "hepi_filterState";
     const PLAIN_FILTER_IDS = [
@@ -2690,7 +2702,7 @@
       return state;
     }
 
-    // Called right before navigating to the detail page (PERBESAR button),
+    // Called right before navigating to the detail page (DETAIL button),
     // so we can restore the exact same search when the agent comes back.
     // Offer mode keeps its own filters, so the agent's normal search is
     // still there afterwards.
@@ -2818,7 +2830,7 @@
     // Menu > Tampilan kartu (hepi-nav.js) picks Ringkas (default with the
     // new menu) or Lengkap (the full card below) per phone. Without the new
     // menu there is no switch, so the full card stays. The detail page
-    // always uses the full card.
+    // follows the same choice (buildDetailHtml for Ringkas).
     function cardStyle() {
       return window.hepiCardStyle ? window.hepiCardStyle.get() : "lengkap";
     }
@@ -3872,8 +3884,8 @@
     // Results are drawn RESULT_PAGE cards at a time: a broad search can
     // match thousands of listings, and drawing them all at once froze
     // phones. The next cards come with "Muat lagi" or when the end of the
-    // list scrolls into view.
-    const RESULT_PAGE = 200;
+    // list scrolls into view (600px early, so scrolling rarely waits).
+    const RESULT_PAGE = 60;
     let CURRENT_RESULTS = [];
     let resultsShown = 0;
     let moreObserver = null;
@@ -3921,6 +3933,22 @@
         }, { rootMargin: "600px 0px" });
         moreObserver.observe($("moreResults"));
       }
+    }
+
+    // Agent names and codes (lowercased) for the keyword search, worked out
+    // once per loaded list instead of on every search. A listing changed in
+    // place (Ganti agen) clears it.
+    let agentKeywordsFor = null;
+    let agentKeywordsList = [];
+
+    function agentKeywords() {
+      if (agentKeywordsFor !== ALL_DATA) {
+        agentKeywordsFor = ALL_DATA;
+        agentKeywordsList = [...new Set(
+          ALL_DATA.flatMap(x => [normalizeText(x.agen), normalizeText(x.kodeAgen)]).filter(Boolean)
+        )];
+      }
+      return agentKeywordsList;
     }
 
     function render() {
@@ -3988,9 +4016,7 @@
           ? keywordRaw.split(",").map(k => k.trim()).filter(Boolean)
           : [];
 
-        const daftarAgen = [...new Set(
-          ALL_DATA.flatMap(x => [normalizeText(x.agen), normalizeText(x.kodeAgen)]).filter(Boolean)
-        )];
+        const daftarAgen = agentKeywords();
 
         const daftarTipeKat = [
           "jual", "sewa", "rumah", "tanah", "ruko", "apartemen",
@@ -4809,9 +4835,6 @@
       initCustomDropdowns();
       openCardButtonsFromHash();
 
-      soldFileId = "";
-      soldFileName = "";
-
       let restoredFilterState = null;
 
       if (isDetailMode) {
@@ -4821,7 +4844,7 @@
         $("stats").innerHTML = "⏳ Memuat detail properti...";
         $("results").innerHTML = "";
       } else {
-        // Coming back from a "PERBESAR" detail page? Restore the same
+        // Coming back from a "DETAIL" detail page? Restore the same
         // search instead of showing the empty "isi filter dulu" prompt.
         // A fresh visit (e.g. a shared detail link's "Semua Listing"
         // button, or opening the site directly) has nothing saved, so it
@@ -4850,11 +4873,6 @@
       }
 
       hepiAuth.onReady(function() {
-        // hepi-auth.js rebuilds the nav (with Monitor Import for editors), so
-        // the old link may be gone; a missing link must not stop the rest.
-        if (hepiAuth.isListingEditor() && $("importMonitorNav")) {
-          $("importMonitorNav").style.display = "inline-flex";
-        }
         if (!hepiAuth.isLoggedIn()) {
           setTimeout(() => {
             openLoginModal();

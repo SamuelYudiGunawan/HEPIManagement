@@ -99,7 +99,6 @@
   </div>
 
 <script>
-  const SCRIPT_URL = "/";
   const TIPE_CODE = {
     Gudang: "G", Tanah: "T", Rumah: "R", Ruko: "U", Kost: "K", Apartemen: "A", "Ruang Usaha": "S"
   };
@@ -128,7 +127,6 @@
   function canEditListing() { return hepiAuth.isListingEditor(); }
 
   function openLogin() { $("loginModal").style.display = "block"; }
-  function closeLogin() { $("loginModal").style.display = "none"; }
 
   function showMessage(msg) {
     $("messageText").textContent = msg;

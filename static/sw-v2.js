@@ -1,4 +1,4 @@
-const CACHE = "hepi-static-v16";
+const CACHE = "hepi-static-v17";
 console.log("[SW] Loaded:", self.location.href);
 // styles/js are now served from content-hashed /assets/<hash>/... URLs (see
 // server.js) — a given hash never changes meaning, so those are safe to
@@ -58,13 +58,30 @@ self.addEventListener("fetch", function(event) {
     return;
   }
 
+  // Only content-hashed /assets/<hash>/... files are kept here: their
+  // address changes with their content. Anything else (an unversioned
+  // /js/ file, say) goes to the network, so a phone can never keep an old
+  // copy of it.
+  const asset = url.pathname.match(/^\/assets\/[^/]+\/(.+)$/);
+  if (!asset || req.method !== "GET") return;
+
   event.respondWith(
     caches.match(req).then(function(cached) {
       if (cached) return cached;
       return fetch(req).then(function(res) {
-        if (res && res.ok && req.method === "GET") {
+        if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then(function(cache) { cache.put(req, copy); });
+          caches.open(CACHE).then(function(cache) {
+            return cache.put(req, copy).then(function() {
+              // Drop the older versions of the same file.
+              return cache.keys();
+            }).then(function(keys) {
+              return Promise.all(keys.map(function(key) {
+                const old = new URL(key.url).pathname.match(/^\/assets\/[^/]+\/(.+)$/);
+                return old && old[1] === asset[1] && key.url !== req.url ? cache.delete(key) : null;
+              }));
+            });
+          }).catch(function() {});
         }
         return res;
       });

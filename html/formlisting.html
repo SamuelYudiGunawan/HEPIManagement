@@ -91,7 +91,6 @@
   </div>
 
 <script>
-  const SCRIPT_URL = "/";
   let myRows = [];
   let editingFileId = null;
 
@@ -107,7 +106,6 @@
   }
 
   function openLogin() { $("loginModal").style.display = "block"; }
-  function closeLogin() { $("loginModal").style.display = "none"; }
 
   function doLogout() {
     hepiAuth.logout();

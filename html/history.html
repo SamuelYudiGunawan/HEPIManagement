@@ -75,7 +75,6 @@
   </div>
 
 <script>
-  const SCRIPT_URL = "/";
   let SAVED_OK = false;
   let SAVED_UPDATED = false;
   let SAVED_TANGGAL = "";
@@ -104,7 +103,6 @@
   }
 
   function openLogin() { $("loginModal").style.display = "block"; }
-  function closeLogin() { $("loginModal").style.display = "none"; }
 
   function doLogout() {
     hepiAuth.logout();

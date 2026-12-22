@@ -89,7 +89,6 @@
   </div>
 
 <script>
-  const SCRIPT_URL = "/";
   let queueRows = [];
 
   function $(id) { return document.getElementById(id); }
@@ -106,7 +105,6 @@
   function isReviewer() { return hepiAuth.isListingEditor(); }
 
   function openLogin() { $("loginModal").style.display = "block"; }
-  function closeLogin() { $("loginModal").style.display = "none"; }
 
   function doLogout() {
     hepiAuth.logout();

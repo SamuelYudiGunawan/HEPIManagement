@@ -410,15 +410,11 @@
     isAdmin: isAdminStatus,
     canInputClosing: canInputClosing,
     isListingEditor: isListingEditor,
-    renderNavbar: renderNavbar,
-    usesNewNav: usesNewNav,
-    getNav: function () { return session.nav || null; },
     getQueueCounts: function () { return queueCounts || {}; },
     isAttendanceVisible: function () { return attendanceNavVisible; },
     getNama: function () { return session.nama || session.agentCode || ""; },
     getAgentCode: function () { return session.agentCode || ""; },
     getStatus: function () { return session.status || ""; },
-    sessionCheckFailed: function () { return sessionCheckFailed; },
     login: function (returnTo) {
       var target = returnTo || currentReturnTo();
       try {

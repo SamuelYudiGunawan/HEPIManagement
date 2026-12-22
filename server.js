@@ -109,7 +109,8 @@ function sendHtml(reply, filename) {
     .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
     .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"')
     .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"')
-    .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"');
+    .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"')
+    .replace('src="/js/push-client.js"', 'src="' + assetUrl("js/push-client.js") + '"');
   // The role menu (bottom bar on phones, sidebar on computers). It stays
   // idle unless /api/me says this account uses the new menu.
   // Dark mode is set in <head>, before the page is drawn, so it never
@@ -179,7 +180,7 @@ function registerAssetRoute(app) {
 
 function credsOrThrow() {
   if (!hasCredentials()) {
-    const err = new Error("Google credentials are not configured. Set GOOGLE_SERVICE_ACCOUNT_JSON.");
+    const err = new Error("Google credentials are not configured. Set GOOGLE_OAUTH_* or GOOGLE_APPLICATION_CREDENTIALS (see .env.example).");
     err.statusCode = 503;
     throw err;
   }
@@ -733,8 +734,8 @@ async function build() {
     return attendance.submit(agentCode, req.ip, req.body || {});
   });
 
-  // Sent gzipped with an ETag: the browser keeps the list and only gets
-  // it again when a listing changed (304 otherwise).
+  // Sent compressed (brotli, else gzip) with an ETag: the browser keeps the
+  // list and only gets it again when a listing changed (304 otherwise).
   app.get("/api/listings", async (req, reply) => {
     credsOrThrow();
     requireSession(req);
@@ -745,7 +746,12 @@ async function build() {
     reply.header("Vary", "Accept-Encoding, Cookie");
     if (etagMatches(req.headers["if-none-match"], payload.etag)) return reply.code(304).send();
     reply.type("application/json; charset=utf-8");
-    if (/\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""))) {
+    const accepts = String(req.headers["accept-encoding"] || "");
+    if (payload.br && /\bbr\b/i.test(accepts)) {
+      reply.header("Content-Encoding", "br");
+      return reply.send(payload.br);
+    }
+    if (/\bgzip\b/i.test(accepts)) {
       reply.header("Content-Encoding", "gzip");
       return reply.send(payload.gzip);
     }
@@ -1012,7 +1018,6 @@ async function build() {
   leadRoute("/api/leads/delete", (code, body) => leads.remove(code, body.id), 120);
   leadRoute("/api/leads/link", (code, body) => leads.link(code, body.id, body.fileId), 120);
   leadRoute("/api/leads/unlink", (code, body) => leads.unlink(code, body.id, body.fileId), 120);
-  leadRoute("/api/leads/listing-search", (code, body) => leads.searchListings(code, body.q));
 
   // ---- Jadwal Survey (FEATURE_SURVEY): each agent's own appointments ----
 
@@ -1377,13 +1382,6 @@ async function build() {
     const body = req.body || {};
     const { agentCode } = requireSession(req);
     return push.saveSubscription(agentCode, body.subscription, req.headers["user-agent"]);
-  });
-
-  app.post("/api/push/unsubscribe", async (req) => {
-    credsOrThrow();
-    const body = req.body || {};
-    requireSession(req);
-    return push.unsubscribe(body.endpoint);
   });
 
   app.get("/api/notifications", async (req) => {

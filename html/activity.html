@@ -97,7 +97,6 @@
   </div>
 
 <script>
-  const SCRIPT_URL = "/";
   let dateAlreadyFilled = false;
 
   function $(id) { return document.getElementById(id); }
@@ -135,10 +134,6 @@
 
   function openLogin() {
     $("loginModal").style.display = "block";
-  }
-
-  function closeLogin() {
-    $("loginModal").style.display = "none";
   }
 
   function showMessage(msg) {
