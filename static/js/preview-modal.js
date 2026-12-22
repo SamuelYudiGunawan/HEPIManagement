@@ -1,5 +1,6 @@
 // Shared preview modal used by formlisting.html, formlistingreview.html,
-// revisilisting.html and revisireview.html — each page keeps its own
+// revisilisting.html, revisireview.html, saran.html and Cari Listing's
+// revision form — each page keeps its own
 // #previewModal/#previewBody/#previewToolbar markup, this file just drives
 // it. Centralized here (instead of duplicated per page, as it used to be)
 // so a fix like image zoom or PDF download only has to happen once.
@@ -264,14 +265,38 @@
     }
   }
 
-  window.previewShowGallery = function (items) {
+  window.previewShowGallery = function (items, startIndex) {
     galleryItems = Array.isArray(items) ? items.slice() : [];
-    galleryIndex = 0;
+    galleryIndex = Math.max(0, Math.min(galleryItems.length - 1, Number(startIndex) || 0));
     if (!galleryItems.length) {
       previewShowHtml('<div class="narasiPreviewText">Tidak ada foto.</div>');
       return;
     }
     renderGalleryFrame();
+  };
+
+  // A revision request's reference photos (one, or up to 5). Open requests
+  // come with their fotoIds; for the others they are asked for once.
+  var revisionPhotoIds = {};
+  window.previewRevisionPhotos = function (revisionId, fotoIds) {
+    var known = Array.isArray(fotoIds) && fotoIds.length ? fotoIds : revisionPhotoIds[revisionId];
+    function show(ids) {
+      window.previewShowGallery(ids.map(function (id) { return { fileId: id }; }));
+    }
+    if (known && known.length) { show(known); return; }
+    window.previewShowHtml('<div class="previewImgStatus">Memuat foto...</div>');
+    window.hepiApi("/api/revision/photos", { body: { revisionId: revisionId } })
+      .then(function (res) {
+        var ids = (res && res.ids) || [];
+        revisionPhotoIds[revisionId] = ids;
+        if ($("previewModal").style.display === "none") return;
+        show(ids);
+      })
+      .catch(function (err) {
+        if ($("previewModal").style.display === "none") return;
+        window.previewShowHtml('<div class="previewImgStatus">Foto tidak bisa dimuat: '
+          + escAttr(err && err.message ? err.message : String(err)) + '</div>');
+      });
   };
 
   window.previewGalleryPrev = function () {

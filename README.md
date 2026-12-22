@@ -225,7 +225,7 @@ Setup, once:
    **Run JS Script** only shows the output when the script ends, so progress is also written to `data/move-form-listing.log` (open it in File Manager while it runs; it shows `Dipindah N/total` with an estimate of the time left). The script exits by itself when done. If some items fail, run the same command again: it continues with what is still in the old place, and retries link removal that failed after a move (remembered in `data/move-form-listing-state.json`).
 4. To re-apply access by hand at any time (for example after editing Data Agen in phpMyAdmin), run `npm run sync:form-listing-access`.
 
-Revision reference photos (`REVISI FOTO`) and listing photos are not affected.
+Revision reference photos (`REVISI FOTO`), Saran photos (`SARAN`) and listing photos are not affected.
 
 ### Upload speed
 
@@ -234,7 +234,7 @@ Revision reference photos (`REVISI FOTO`) and listing photos are not affected.
 
 ## Encrypted Drive Backups
 
-Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens are left out). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
+Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey, Saran and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens are left out). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
 
 1. Create a private Drive folder that is not shared with agents. Set its ID as `ACTIVITY_BACKUP_FOLDER_ID`.
 2. Generate a key pair on a trusted computer, storing the private key outside the website project:
@@ -294,6 +294,11 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/pemilik` | Pemilik listing (`FEATURE_PEMILIK`; each agent's own listings; MySQL only) |
 | `/log-harian` | Log Harian (`FEATURE_ADMIN_LOG`; adminkantor, and the summary for `SUPER_CODES`; MySQL only) |
 | `/log-harian/form` | The adminkantor Log Harian form, read-only, for `SUPER_CODES` (Menu → Form Log Harian) |
+| `/saran` | Kirim Saran (`FEATURE_SARAN`; every role sends, `SUPER_CODES` read them all; MySQL only) |
+
+On Cari Listing each listing shows "Iklan dibuat" (its month folder) and "Iklan diupdate", the day (for example "20 Des 2026") a revision was last applied to it (Data Properti `last_updated`, also what the "Terbaru" sort uses), or "-" if it never was.
+
+A revision request (✏️ REVISI on Cari Listing) can carry up to 5 reference photos, shrunk on the phone and viewable with 👁️ before sending, like Tambah Listing. One photo is stored as before; several go to the request's folder in `REVISI FOTO` (`foto1`…`foto5`) and the request keeps the folder's ID. Revisi and Review Revisi open them in the photo viewer with left/right arrows. The reviewer's own "Upload foto baru" still replaces the listing's photo with one photo.
 
 ## Role menu (`FEATURE_NAV`)
 
@@ -314,7 +319,7 @@ Menus per role:
 | adminkantor | Cari, Review (Form and Revisi), Input Listing, Log Harian, History (their own Log Harian) |
 | admin | Every page it has today, plus its own Leads, Jadwal Survey and Pemilik |
 
-Leads, Jadwal Survey, Pemilik and Log Harian appear only once their own switch (below) is on for that account.
+Every role also has Kirim Saran (under "Lainnya"). Leads, Jadwal Survey, Pemilik, Log Harian and Kirim Saran appear only once their own switch (below) is on for that account.
 
 Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu bawah), stored per agent code like the text size. Release: set `FEATURE_NAV=on` and restart; roll back with `off`.
 
@@ -323,11 +328,11 @@ Two more settings live in the Menu, each kept per phone:
 - **Tampilan**: Terang (default), Gelap, or Ikuti HP. `static/js/hepi-theme.js` is added to every page's `<head>` so the page never flashes white. Dark mode inverts the page colors and turns photos, PDFs and the photo viewer back to their real colors. An account that is not on the new menu goes back to Terang.
 - **Kontak saya di narasi** (off by default): when on, Cari Listing ends narratives it copies, shares and shows with the agent's own contact text. The default is "Hubungi <nama>" and the agent's number from Data Agen. "Ubah teks kontak" lets each agent write their own (up to 8 lines, 500 characters) with `{nama}` and `{hp}` filled in; it is kept on the account (`hepi_agent_prefs`, MySQL only), so it is the same on every phone. The listing agent's original contact is still removed as before.
 
-## Log Harian, Pemilik, Leads and Jadwal Survey
+## Log Harian, Pemilik, Leads, Jadwal Survey and Saran
 
-Four features, each with its own switch: `off` (default, nobody), `preview` (`PREVIEW_CODES` only) or `on` (everyone the feature is for). Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
+Five features, each with its own switch: `off` (default, nobody), `preview` (`PREVIEW_CODES` only) or `on` (everyone the feature is for). Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
 
-They need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_surveys`, `hepi_calendar_links`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. Without the tables these pages stay closed and the rest of the site runs as before.
+They need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. Without the tables these pages stay closed and the rest of the site runs as before.
 
 | Switch | What it adds |
 |---|---|
@@ -336,6 +341,7 @@ They need MySQL (any of the three storage switches set to `mysql`). The app crea
 | `FEATURE_LEADS` | **Leads**: each agent's buyers and renters, with source, needs, type (the Cari Listing types), budget in juta, status (Baru, Dihubungi, Survey, Negosiasi, Closing, Batal), a HOT mark, WhatsApp, the next follow-up date, a timeline of notes, and listings offered to the lead. At 08:00 WIB an agent with follow-ups due gets one push. |
 | `FEATURE_SURVEY` | **Jadwal Survey**: survey appointments with a client (one of the agent's leads, or a name typed in), date, time, length, an optional listing, a meeting place and notes. Scheduling from a lead writes it in the lead's timeline, moves a Baru or Dihubungi lead to Survey and offers the listing to it. Pushes: at 19:00 the evening before and 07:00 on the day (one message listing that day's surveys), and 1 hour before each survey. Each survey has WhatsApp (with a reminder text), Maps, Selesai and Batal. |
 | `FEATURE_SURVEY_CALENDAR` | **Google Calendar** for Jadwal Survey (needs `FEATURE_SURVEY`; see below). |
+| `FEATURE_SARAN` | **Kirim Saran** (Menu → Lainnya): a text of up to 3000 characters and up to 5 photos, for every role. The photos and a `saran.txt` go to Drive in `GOOGLE_DRIVE_ROOT_FOLDER_ID` / `SARAN` / `<Bulan Tahun>` / `<tanggal jam KODE>`, shared by link like revision photos so the page can show them; the text is kept in `hepi_saran`. Agents see their own saran; `SUPER_CODES` see every saran on the same page and get a push "Saran baru" for each one. |
 
 "Ambil dari kontak HP": on Chrome for Android, the name and number fields of Leads, Pemilik, Jadwal Survey and the Tambah Listing owner fields can be filled from the phone's contacts. Other browsers (iPhone included) have no contact picker, so the button is hidden there.
 
@@ -358,8 +364,8 @@ Setup in Google Cloud, on the project of the Sign-in with Google client (`SSO_GO
 
 Suggested release, after a deploy and a check of the log for the "tables could not be created" warning:
 
-1. `FEATURE_ADMIN_LOG=preview`, `FEATURE_PEMILIK=preview`, `FEATURE_LEADS=preview`, `FEATURE_SURVEY=preview` with `FEATURE_NAV=preview`: HPSAM and HPELS try Leads, Jadwal Survey, Pemilik, the Log Harian summary and Menu → Form Log Harian (the adminkantor form, read-only). Adminkantor cannot send a log in preview.
-2. `FEATURE_NAV=on` together with `FEATURE_ADMIN_LOG=on`, so adminkantor get Log Harian at the same time as their new menu. Then `FEATURE_PEMILIK=on`, `FEATURE_LEADS=on` and `FEATURE_SURVEY=on` when ready.
+1. `FEATURE_ADMIN_LOG=preview`, `FEATURE_PEMILIK=preview`, `FEATURE_LEADS=preview`, `FEATURE_SURVEY=preview`, `FEATURE_SARAN=preview` with `FEATURE_NAV=preview`: HPSAM and HPELS try Leads, Jadwal Survey, Pemilik, Kirim Saran, the Log Harian summary and Menu → Form Log Harian (the adminkantor form, read-only). Adminkantor cannot send a log in preview.
+2. `FEATURE_NAV=on` together with `FEATURE_ADMIN_LOG=on`, so adminkantor get Log Harian at the same time as their new menu. Then `FEATURE_PEMILIK=on`, `FEATURE_LEADS=on`, `FEATURE_SURVEY=on` and `FEATURE_SARAN=on` when ready.
 3. `FEATURE_SURVEY_CALENDAR=preview` after the Google Cloud setup above, then `on`.
 
 Roll back any of them by setting it to `off` and restarting; the data stays in the tables.

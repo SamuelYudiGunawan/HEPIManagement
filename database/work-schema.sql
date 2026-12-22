@@ -1,4 +1,4 @@
--- Log Harian, Pemilik, Leads, Jadwal Survey and account settings
+-- Log Harian, Pemilik, Leads, Jadwal Survey, Saran and account settings
 -- (lib/extraDb.js creates these at startup;
 -- import this file by hand only if the app's database user may not create
 -- tables). All *_at columns are UTC; log_date, next_followup, survey_date and
@@ -114,4 +114,19 @@ CREATE TABLE IF NOT EXISTS hepi_calendar_links (
   connected_at DATETIME(3) NULL,
   updated_at DATETIME(3) NOT NULL,
   PRIMARY KEY (agent_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Saran sent from the menu. The photos are in Drive (folder_id, under
+-- GOOGLE_DRIVE_ROOT_FOLDER_ID / SARAN); photo_ids is a JSON list of file IDs.
+CREATE TABLE IF NOT EXISTS hepi_saran (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  agent_code VARCHAR(32) NOT NULL,
+  agent_name VARCHAR(160) NOT NULL DEFAULT '',
+  isi TEXT NOT NULL,
+  folder_id VARCHAR(128) NOT NULL DEFAULT '',
+  photo_ids TEXT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_saran_agent (agent_code, created_at),
+  KEY idx_saran_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

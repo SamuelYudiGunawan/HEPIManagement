@@ -115,6 +115,18 @@
     }).join('') + '</ul>';
   }
 
+  // Rows by revisionId, for their 📷 (up to 5 reference photos).
+  let rowsById = {};
+  function openRevisiFotos(revisionId) {
+    const r = rowsById[revisionId] || {};
+    previewRevisionPhotos(revisionId, r.fotoIds);
+  }
+
+  function fotoCountHtml(r) {
+    const n = (r.fotoIds || []).length;
+    return n > 1 ? '<small style="font-size:12px;font-weight:800;margin-left:2px;">' + n + '</small>' : '';
+  }
+
   function rowHtml(r) {
     const canCancel = r.status === "pending" || r.status === "revisi";
     const canReviseAgain = r.status === "revisi" && !!safeStr(r.feedback).trim();
@@ -122,7 +134,7 @@
       + '<td>' + escapeHtml((r.dateCreated || '').slice(0, 10)) + '</td>'
       + '<td>' + escapeHtml(r.namaListing || r.fileId) + '</td>'
       + '<td>' + perubahanListHtml(r.perubahan) + '</td>'
-      + '<td>' + (r.fotoBaruId ? '<button type="button" class="queueIconBtn" title="Lihat foto" onclick="openPreview(\'' + escapeHtml(r.fotoBaruId) + '\')">📷</button>' : '—') + '</td>'
+      + '<td>' + (r.fotoBaruId ? '<button type="button" class="queueIconBtn" title="Lihat foto" onclick="openRevisiFotos(\'' + escapeHtml(r.revisionId) + '\')">📷' + fotoCountHtml(r) + '</button>' : '—') + '</td>'
       + '<td>' + (r.catatan ? escapeHtml(r.catatan) : '—') + '</td>'
       + '<td>' + statusPillHtml(r.status) + '</td>'
       + '<td>' + (r.feedback ? (r.status === "pending" ? '<span class="smallHint">Sebelumnya:</span> ' : '') + escapeHtml(r.feedback) : '—') + '</td>'
@@ -141,6 +153,8 @@
   }
 
   function renderHistory(rows) {
+    rowsById = {};
+    rows.forEach(function(r) { rowsById[r.revisionId] = r; });
     if (!rows.length) {
       $("historyArea").innerHTML = '<div class="emptyState">Belum ada revisi yang diajukan.</div>';
       return;

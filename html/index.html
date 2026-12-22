@@ -570,6 +570,30 @@
     white-space: pre-wrap;
   }
 
+  /* Revision photos (up to 5) and their preview, as on Tambah Listing.
+     The preview sits above the revision form. */
+  .revisiFotoRow { display:flex; align-items:center; gap:8px; }
+  .revisiFotoRow input[type="file"] { flex:1; min-width:0; }
+  .revisiFotoRow .revisiFotoView { flex:0 0 auto; width:auto !important; min-height:0 !important; padding:6px 12px !important; font-size:22px !important; background:transparent !important; color:inherit !important; box-shadow:none !important; border:1px solid #cfd8e3 !important; border-radius:10px !important; }
+  .revisiFotoCount { margin-top:4px; }
+  .previewModal { display:none; position:fixed; inset:0; width:100%; height:100%; background:rgba(0,0,0,.75); z-index:100001; }
+  .previewBox { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); max-width:92vw; max-height:90vh; background:#fff; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; }
+  .previewClose { position:absolute; top:10px; right:10px; width:auto !important; padding:8px 16px !important; font-size:18px !important; border-radius:10px !important; min-height:auto !important; background:#c62828 !important; box-shadow:none !important; z-index:2; }
+  .previewBody { position:relative; flex:1; display:flex; align-items:safe center; justify-content:safe center; overflow:auto; background:#f4f6f9; min-width:240px; min-height:240px; }
+  .previewBody img { max-width:92vw; max-height:90vh; object-fit:contain; display:block; }
+  .previewToolbar { display:none; align-items:center; justify-content:center; gap:10px; padding:8px 12px; margin-top:44px; background:#fff; border-bottom:1px solid #eee; }
+  .previewToolbar button { width:auto !important; min-height:auto !important; padding:6px 16px !important; font-size:18px !important; font-weight:800 !important; border-radius:8px !important; box-shadow:none !important; }
+  #previewZoomPct { font-size:13px; color:#666; min-width:44px; text-align:center; }
+  .previewImgWrap { display:flex; align-items:center; justify-content:center; min-width:100%; min-height:100%; }
+  .previewImgStatus { padding:24px; color:#555; font-size:15px; text-align:center; }
+  .previewBody.zoomed { align-items:flex-start; justify-content:flex-start; }
+  .previewGalleryNav { position:absolute; inset:0; pointer-events:none; }
+  .previewNavBtn { pointer-events:auto; position:absolute; top:50%; transform:translateY(-50%); width:40px !important; height:40px; min-height:0 !important; padding:0 !important; border-radius:50% !important; background:rgba(0,0,0,.5) !important; color:#fff; font-size:22px !important; line-height:1; border:none; box-shadow:none !important; }
+  .previewNavBtn:hover { background:rgba(0,0,0,.7) !important; transform:translateY(-50%); }
+  .previewNavLeft { left:10px; }
+  .previewNavRight { right:10px; }
+  .previewGalleryCounter { pointer-events:none; position:absolute; bottom:10px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.55); color:#fff; font-size:13px; font-weight:700; padding:4px 12px; border-radius:999px; }
+
   /* Modal tetap */
   .sold-modal{ display:none; position:fixed; top:0; left:0; right:0; bottom:0; width:100%; height:100%; background:rgba(0,0,0,.6); z-index:99999; }
   .sold-box{ width:90%; max-width:400px; background:#fff; border-radius:15px; padding:25px; margin:25vh auto; text-align:center; }
@@ -1417,6 +1441,7 @@
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
   <script src="/js/image-compress.js"></script>
+  <script src="/js/preview-modal.js"></script>
 </head>
 <body>
   <!-- LOGIN MODAL -->
@@ -1488,10 +1513,15 @@
         <button type="button" style="background:#9ca3af;" onclick="addRevisiFieldRow()">+ Tambah Field</button>
       </div>
       <div class="specGroup" style="margin-top:6px;">
-        <div class="specLabel">Foto referensi (opsional)</div>
-        <input type="file" id="revisiFotoInput" accept="image/*">
+        <div class="specLabel">Foto referensi (opsional, maks 5)</div>
+        <div class="revisiFotoRow">
+          <input type="file" id="revisiFotoInput" accept="image/*" multiple onchange="onRevisiFotoChange()">
+          <button type="button" id="btnRevisiFotoView" class="revisiFotoView" style="display:none;" title="Lihat" onclick="previewRevisiFotos()">👁️</button>
+        </div>
+        <div id="revisiFotoCount" class="smallHint revisiFotoCount" style="display:none;"></div>
         <div id="revisiPrevFotoWrap" class="smallHint" style="display:none; margin-top:6px;">
-          Foto referensi sebelumnya tetap dipakai kecuali Anda pilih foto baru.
+          <span id="revisiPrevFotoText">Foto referensi sebelumnya tetap dipakai kecuali Anda pilih foto baru.</span>
+          <a href="#" id="revisiPrevFotoView" onclick="previewPrevRevisiFotos(); return false;">Lihat</a>
           <label style="display:block; margin-top:4px;"><input type="checkbox" id="revisiHapusFoto" style="width:auto;"> Hapus foto referensi sebelumnya</label>
         </div>
       </div>
@@ -1504,6 +1534,20 @@
         <button id="btnSubmitRevisi" onclick="submitRevisiModal()">Kirim</button>
       </div>
       <div id="revisiSubmitStatus" class="smallHint"></div>
+    </div>
+  </div>
+
+  <!-- PHOTO PREVIEW (revision photos), driven by /js/preview-modal.js -->
+  <div id="previewModal" class="previewModal" onclick="if (event.target === this) closePreview();">
+    <div class="previewBox">
+      <button type="button" class="previewClose" onclick="closePreview()">Tutup ✕</button>
+      <div id="previewToolbar" class="previewToolbar">
+        <button type="button" onclick="previewZoomOut()">−</button>
+        <span id="previewZoomPct">100%</span>
+        <button type="button" onclick="previewZoomIn()">+</button>
+        <button type="button" onclick="previewZoomReset()">Reset</button>
+      </div>
+      <div id="previewBody" class="previewBody"></div>
     </div>
   </div>
 
@@ -1940,6 +1984,22 @@
         minute: "2-digit",
         hourCycle: "h23"
       }).format(date) + " WIB";
+    }
+
+    // "Iklan diupdate": the day a revision was last applied to the listing
+    // (Data Properti last_updated), e.g. "22 Des 2026" (fits one line on
+    // a phone).
+    function formatUpdatedDate(value) {
+      const ms = Number(value) || 0;
+      if (!ms) return "";
+      const date = new Date(ms);
+      if (Number.isNaN(date.getTime())) return "";
+      return new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      }).format(date).replace(/\./g, "");
     }
 
     function parseHargaJuta(inputElId, fallback) {
@@ -2554,7 +2614,8 @@
           Hadap: ${escapeHtml(x.hadap || "-")} <br>
           Furnished: ${escapeHtml(x.furnished || "-")} <br>
           Agen: ${escapeHtml(x.agen || "-")} <br>
-          <span class="muted">Iklan dibuat: ${escapeHtml(x.bulanTahun || "-")}</span>
+          <span class="muted">Iklan dibuat: ${escapeHtml(x.bulanTahun || "-")}</span> <br>
+          <span class="muted">Iklan diupdate: ${escapeHtml(formatUpdatedDate(x.lastUpdated) || "-")}</span>
           ${hot && x.hotMarkedAt ? `<br><span class="muted">HOT sejak: ${escapeHtml(formatHotTimestamp(x.hotMarkedAt))}</span>` : ""}
         </div>
       </div>
@@ -3417,6 +3478,8 @@
       $("revisiFieldRows").innerHTML = "";
       addRevisiFieldRow();
       $("revisiFotoInput").value = "";
+      setRevisiFotos([]);
+      revisiPrevFoto = null;
       $("revisiCatatan").value = "";
       $("revisiSubmitStatus").textContent = "";
       $("revisiModal").style.display = "block";
@@ -3444,7 +3507,12 @@
             fields.forEach(function(p) { addRevisiFieldRow(p); });
           }
           $("revisiCatatan").value = safeStr(prev.catatan);
-          if (prev.fotoBaruId) $("revisiPrevFotoWrap").style.display = "block";
+          if (prev.fotoBaruId) {
+            revisiPrevFoto = { revisionId: prev.revisionId, ids: prev.fotoIds || [] };
+            const n = revisiPrevFoto.ids.length;
+            $("revisiPrevFotoText").textContent = (n > 1 ? n + " foto" : "Foto") + " referensi sebelumnya tetap dipakai kecuali Anda pilih foto baru.";
+            $("revisiPrevFotoWrap").style.display = "block";
+          }
         })
         .catch(function(err) {
           if (revisiTargetRevisionId !== revisionId) return;
@@ -3454,6 +3522,57 @@
 
     function closeRevisiModal() {
       $("revisiModal").style.display = "none";
+      setRevisiFotos([]);
+    }
+
+    // Reference photos: up to 5, shrunk as soon as they are picked (like
+    // Tambah Listing), so 👁️ shows what will be sent.
+    const REVISI_FOTO_MAX = 5;
+    let revisiFotos = [];
+    let revisiPrevFoto = null;
+
+    function setRevisiFotos(items) {
+      revisiFotos.forEach(function(it) { if (it.url) URL.revokeObjectURL(it.url); });
+      revisiFotos = items;
+      $("btnRevisiFotoView").style.display = items.length ? "" : "none";
+      $("revisiFotoCount").style.display = items.length ? "block" : "none";
+      $("revisiFotoCount").textContent = items.length + " foto dipilih"
+        + (revisiPrevFoto && $("revisiPrevFotoWrap").style.display !== "none" ? ", menggantikan foto sebelumnya" : "");
+    }
+
+    function previewRevisiFotos() {
+      if (!revisiFotos.length) return;
+      previewShowGallery(revisiFotos.map(function(it) { return { src: it.url }; }));
+    }
+
+    function previewPrevRevisiFotos() {
+      if (revisiPrevFoto) previewRevisionPhotos(revisiPrevFoto.revisionId, revisiPrevFoto.ids);
+    }
+
+    function onRevisiFotoChange() {
+      const input = $("revisiFotoInput");
+      const files = Array.prototype.slice.call(input.files || []);
+      if (files.length > REVISI_FOTO_MAX) {
+        alert("Anda memilih " + files.length + " foto, maksimal " + REVISI_FOTO_MAX + ". Pilih ulang.");
+        input.value = "";
+        setRevisiFotos([]);
+        return;
+      }
+      if (!files.length) { setRevisiFotos([]); return; }
+      $("revisiFotoCount").style.display = "block";
+      $("revisiFotoCount").textContent = "Menyiapkan foto...";
+      Promise.all(files.map(function(file) {
+        return window.hepiShrinkPhoto ? hepiShrinkPhoto(file, { maxDim: 1920, quality: 0.85 }) : Promise.resolve(file);
+      })).then(function(shrunk) {
+        if (input.files.length !== files.length) return;
+        setRevisiFotos(shrunk.map(function(f, i) {
+          return { file: f, name: f.name || ("foto" + (i + 1) + ".jpg"), url: URL.createObjectURL(f) };
+        }));
+      }).catch(function(err) {
+        alert(err && err.message ? err.message : String(err));
+        input.value = "";
+        setRevisiFotos([]);
+      });
     }
 
     function submitRevisiModal() {
@@ -3472,10 +3591,14 @@
       const perubahan = entries;
 
       const fotoInput = $("revisiFotoInput");
-      const fotoFile = fotoInput.files && fotoInput.files[0];
+      if (fotoInput.files && fotoInput.files.length && fotoInput.files.length !== revisiFotos.length) {
+        alert("Foto masih disiapkan, tunggu sebentar lalu kirim lagi.");
+        return;
+      }
+      const fotos = revisiFotos.slice();
       const catatan = safeStr($("revisiCatatan").value).trim();
       const keepsPrevFoto = !!revisiTargetRevisionId && $("revisiPrevFotoWrap").style.display !== "none" && !$("revisiHapusFoto").checked;
-      if (!perubahan.length && !fotoFile && !catatan && !keepsPrevFoto) {
+      if (!perubahan.length && !fotos.length && !catatan && !keepsPrevFoto) {
         alert("Isi minimal satu perubahan, foto, atau catatan.");
         return;
       }
@@ -3492,14 +3615,11 @@
       fd.append("requestId", revisiRequestId);
       fd.append("perubahan", JSON.stringify(perubahan));
       fd.append("catatan", catatan);
-      // The reference photo is only for the reviewer, so it is shrunk like
-      // the Form Listing photos; this also makes the upload faster.
-      const fotoReady = fotoFile && window.hepiShrinkPhoto
-        ? hepiShrinkPhoto(fotoFile, { maxDim: 1920, quality: 0.85 })
-        : Promise.resolve(fotoFile);
-      fotoReady
-        .then(function(foto) {
-          if (foto) fd.append("foto", foto, foto.name);
+      // The reference photos are only for the reviewer, so they were
+      // shrunk when picked, like the Form Listing photos.
+      fotos.forEach(function(it, i) { fd.append("foto" + (i + 1), it.file, it.name); });
+      Promise.resolve()
+        .then(function() {
           return hepiApi("/api/revision/submit", { formData: fd });
         })
         .then(function() {
