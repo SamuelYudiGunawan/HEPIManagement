@@ -323,7 +323,21 @@
     return '<div class="hnRow"><span class="hnRowIcon">' + icon("grid") + "</span><span>Tampilan kartu listing</span></div>"
       + '<div class="hnSizes" role="group" aria-label="Tampilan kartu listing">' + CARD_STYLES.map(function (pair) {
         return '<button type="button" class="hnSizeBtn' + (pair[0] === now ? " on" : "") + '" data-hn-cards="' + pair[0] + '" aria-pressed="' + (pair[0] === now) + '">' + pair[1] + "</button>";
-      }).join("") + "</div>";
+      }).join("") + "</div>"
+      + (now === "ringkas"
+        ? '<button type="button" class="hnRow hnRowBtn hnSubRow" data-hn-cardbtns><span class="hnRowIcon">' + icon("adjust") + "</span><span>Atur tombol kartu</span></button>"
+        : "");
+  }
+
+  // The editor lives on Cari Listing (window.hepiCardButtons); from any
+  // other page this opens Cari Listing with it.
+  function editCardButtons() {
+    if (window.hepiCardButtons && location.pathname === "/") {
+      if (sheetOpen) closeSheet();
+      window.hepiCardButtons.edit();
+    } else {
+      location.href = "/#atur-tombol-kartu";
+    }
   }
 
   // ---------- "Hubungi" line in narratives ----------
@@ -687,6 +701,7 @@
       return;
     }
     if ((el = target.closest("[data-hn-cards]"))) { setCardStyle(el.getAttribute("data-hn-cards")); return; }
+    if ((el = target.closest("[data-hn-cardbtns]"))) { editCardButtons(); return; }
     if ((el = target.closest("[data-hn-contact]"))) {
       storageSet(CONTACT_KEY, contactOn() ? null : "on");
       renderAll();

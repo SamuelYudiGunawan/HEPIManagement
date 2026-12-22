@@ -303,8 +303,10 @@ On Cari Listing each listing shows "Iklan dibuat" (its month folder) and "Iklan 
 
 Cari Listing has two card layouts, chosen per phone in the Menu:
 
-- **Ringkas** (default): area, type and a short price ("Rp 1,5 M", "Rp 575 jt") with the price per m², small chips for LT, LB, KT, KM, hadap and furnished, and one footer line "agent · Dibuat Des 2026 · Diupdate Jan 2027" ("Diupdate" only when the listing was revised). One row of icon buttons: Detail, Share, WA, TXT and Lainnya. Lainnya opens a sheet with Buka folder, Unduh foto, Revisi listing, SOLD / UNSOLD, HOT, and Ganti agen / Takedown for adminkantor.
+- **Ringkas** (default): area, type and a short price ("Rp 1,5 M", "Rp 575 jt") with the price per m², small chips for LT, LB, KT, KM, hadap and furnished, and one footer line "agent · Dibuat Des 2026 · Diupdate Jan 2027" ("Diupdate" only when the listing was revised). One row of icon buttons, then Lainnya, which opens a sheet with every other action (and Ganti agen / Takedown for adminkantor).
 - **Lengkap**: the card as it was before, with every button on the card.
+
+**Atur tombol kartu** (Menu, under Tampilan kartu listing, or at the bottom of Lainnya) picks up to 4 buttons for the Ringkas row, in the agent's own order (↑ moves one left); the rest go to Lainnya. The choices are Detail, Share, WA, TXT, Folder, Foto (Unduh foto), Revisi, SOLD / UNSOLD, and HOT for those who may mark it. The default is Detail, Share, WA and TXT, and "Kembalikan default" goes back to it. The choice is kept per phone (`hepi_cardButtons`), like the card style. A button that cannot be used on a listing (no WhatsApp number, no folder, another agent's listing for Revisi) shows greyed out on the card.
 
 The listing detail page always uses the full layout. Accounts on the old menu (`FEATURE_NAV=off`) keep Lengkap, since they have no Menu to switch it.
 
