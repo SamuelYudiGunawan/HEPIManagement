@@ -1,6 +1,8 @@
--- Log Harian, Pemilik and Leads (lib/extraDb.js creates these at startup;
+-- Log Harian, Pemilik, Leads, Jadwal Survey and account settings
+-- (lib/extraDb.js creates these at startup;
 -- import this file by hand only if the app's database user may not create
--- tables). All *_at columns are UTC; log_date and next_followup are WIB dates.
+-- tables). All *_at columns are UTC; log_date, next_followup, survey_date and
+-- survey_time are WIB.
 
 CREATE TABLE IF NOT EXISTS hepi_admin_daily_log (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -66,4 +68,50 @@ CREATE TABLE IF NOT EXISTS hepi_lead_listings (
   created_at DATETIME(3) NOT NULL,
   PRIMARY KEY (lead_id, file_id),
   KEY ix_hepi_lead_listings_file (file_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hepi_agent_prefs (
+  agent_code VARCHAR(32) NOT NULL,
+  contact_template TEXT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (agent_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hepi_surveys (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  agent_code VARCHAR(32) NOT NULL,
+  lead_id BIGINT UNSIGNED NULL,
+  klien_nama VARCHAR(160) NOT NULL DEFAULT '',
+  klien_hp VARCHAR(32) NOT NULL DEFAULT '',
+  survey_date DATE NOT NULL,
+  survey_time CHAR(5) NOT NULL,
+  durasi SMALLINT UNSIGNED NOT NULL DEFAULT 60,
+  file_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  lokasi VARCHAR(255) NOT NULL DEFAULT '',
+  catatan TEXT NOT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'terjadwal',
+  gcal_event_id VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  gcal_state VARCHAR(12) NOT NULL DEFAULT '',
+  gcal_error VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME(3) NOT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_hepi_surveys_agent (agent_code, survey_date),
+  KEY ix_hepi_surveys_day (survey_date, status),
+  KEY ix_hepi_surveys_lead (lead_id),
+  KEY ix_hepi_surveys_gcal (gcal_state)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Google Calendar connections. Not in backups: refresh_token is a sign-in
+-- token (encrypted with a key derived from SESSION_SECRET).
+CREATE TABLE IF NOT EXISTS hepi_calendar_links (
+  agent_code VARCHAR(32) NOT NULL,
+  google_email VARCHAR(255) NOT NULL DEFAULT '',
+  refresh_token TEXT NULL,
+  calendar_id VARCHAR(255) NOT NULL DEFAULT '',
+  status VARCHAR(12) NOT NULL DEFAULT 'off',
+  last_error VARCHAR(255) NOT NULL DEFAULT '',
+  connected_at DATETIME(3) NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (agent_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -17,6 +17,7 @@
   <script src="/js/preview-modal.js"></script>
   <script src="/js/image-compress.js"></script>
   <script src="/js/textsize.js"></script>
+  <script src="/js/contact-pick.js"></script>
   <script>
     try {
       var _hepiText = localStorage.getItem("hepi_textSize");
@@ -271,6 +272,9 @@
       + '<textarea class="narasiInput" placeholder="Narasi listing"></textarea></div>'
       + '<div class="ownerGroup" style="margin-top:16px;' + (ownerFieldsOn() ? '' : 'display:none;') + '">'
       + '<div class="smallHint">Data pemilik (opsional). Hanya kamu yang bisa melihatnya.</div>'
+      + (window.hepiContactPick && hepiContactPick.supported()
+        ? '<button type="button" class="ownerPickBtn" style="width:auto;margin-top:8px;padding:8px 14px;background:#fff;color:#0d47a1;border:1px solid #90caf9;">📇 Ambil dari kontak HP</button>'
+        : '')
       + '<div class="filterRow">'
       + '<div class="specGroup"><div class="specLabel">Nama pemilik</div>'
       + '<input class="ownerNameInput" type="text" maxlength="160" placeholder="Pak Budi" autocomplete="off"></div>'
@@ -281,6 +285,14 @@
     card.querySelector(".formFileInput").addEventListener("change", function() {
       setLocalPreview(card, "form", this.files[0] || null);
     });
+    const pickBtn = card.querySelector(".ownerPickBtn");
+    if (pickBtn) {
+      pickBtn.addEventListener("click", function() {
+        hepiContactPick.fill(card.querySelector(".ownerNameInput"), card.querySelector(".ownerHpInput")).then(function(contact) {
+          if (contact && !contact.phone) alert("Kontak ini tidak punya nomor HP.");
+        });
+      });
+    }
     card.querySelector(".propertyFileInput").addEventListener("change", function() {
       const input = this;
       const files = Array.prototype.slice.call(input.files || []);

@@ -38,6 +38,9 @@
     #aktivitas { min-height: 160px; width: 100%; box-sizing: border-box; }
     .lhDeleteBtn { flex: none; padding: 6px 12px; font-size: 0.85em; }
     .lhSection { margin-top: 18px; font-weight: 700; color: #37474f; }
+    .lhPreview { background: #e3f2fd; border: 1px solid #90caf9; border-radius: 12px; padding: 10px 14px; margin: 8px 0 12px; }
+    .lhPreview a { font-weight: 700; color: #0d47a1; }
+    .lhSwitch { display: inline-block; margin-top: 8px; font-weight: 700; color: #0d47a1; }
   </style>
 </head>
 <body>
@@ -79,6 +82,10 @@
     <!-- Adminkantor: today's log, sent once. -->
     <div id="formView" class="filterBox" style="display:none;">
       <div class="filterTitle">Log Harian</div>
+      <div id="previewNote" class="lhPreview" style="display:none;">
+        <b>Tampilan contoh.</b> Ini form yang dilihat admin kantor setiap hari. Kamu bisa mencoba mengisinya, tapi tidak bisa mengirim.
+        <div><a href="/log-harian">‹ Kembali ke rekap</a></div>
+      </div>
       <div id="todayDone" style="display:none;"></div>
       <div id="todayForm">
         <div class="filterRow">
@@ -117,6 +124,7 @@
     <!-- HPSAM / HPELS: every adminkantor's logs. -->
     <div id="summaryView" class="filterBox" style="display:none;">
       <div class="filterTitle">Rekap Log Harian Admin Kantor</div>
+      <a class="lhSwitch" href="/log-harian/form">Lihat form admin kantor ›</a>
       <div class="lhFilters">
         <div class="specGroup">
           <div class="specLabel">Dari</div>
@@ -167,6 +175,8 @@
   }
 
   let pageData = null;
+  // Super codes open /log-harian/form to see the adminkantor form.
+  const PREVIEW = location.pathname.replace(/\/+$/, "") === "/log-harian/form";
 
   function logCardHtml(log, withName, canDelete) {
     return '<div class="lhCard">'
@@ -183,6 +193,8 @@
 
   function renderForm(data) {
     $("formView").style.display = "";
+    $("previewNote").style.display = data.preview ? "" : "none";
+    $("btnSubmit").disabled = !!data.preview;
     $("nama").value = data.nama || "";
     $("tanggal").value = formatDate(data.today);
     if (data.todayLog) {
@@ -237,7 +249,9 @@
   }
 
   function loadPage(body) {
-    return hepiApi("/api/log-harian", { body: body || {} }).then(render).catch(showError);
+    body = body || {};
+    if (PREVIEW) body.preview = true;
+    return hepiApi("/api/log-harian", { body: body }).then(render).catch(showError);
   }
 
   function loadSummary() {
@@ -247,6 +261,7 @@
   let sending = false;
   function submitLog() {
     if (sending || !pageData) return;
+    if (pageData.preview) return showMessage("Ini tampilan contoh. Hanya admin kantor yang bisa mengirim Log Harian.");
     const jamMasuk = $("jamMasuk").value;
     const jamKeluar = $("jamKeluar").value;
     const aktivitas = $("aktivitas").value.trim();
@@ -271,7 +286,7 @@
       if (/sudah dikirim/i.test(String(err && err.message))) loadPage();
     }).then(function() {
       sending = false;
-      $("btnSubmit").disabled = false;
+      $("btnSubmit").disabled = !!(pageData && pageData.preview);
     });
   }
 

@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Jadwal Survey</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script src="/js/contact-pick.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .jdHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .jdHead button { width: auto; padding: 9px 16px; }
+    .jdPrivacy { font-size: 0.88em; color: #546e7a; margin-top: 4px; }
+    .jdCal { border: 1px solid #c5d8f0; background: #f3f8fe; border-radius: 12px; padding: 10px 12px; margin-top: 12px; }
+    .jdCal.jdBroken { border-color: #ffcc80; background: #fff8ee; }
+    .jdCalText { font-size: 0.92em; color: #263238; overflow-wrap: anywhere; }
+    .jdCalSmall { font-size: 0.8em; color: #607d8b; margin-top: 4px; }
+    .jdCalBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .jdCalBtns a, .jdCalBtns button { width: auto; padding: 7px 14px; font-size: 0.9em; border-radius: 8px; text-decoration: none; }
+    .jdCalBtns a { background: #1565c0; color: #fff; font-weight: 700; }
+    .jdChips { display: flex; gap: 6px; padding: 10px 0 2px; }
+    .jdChip { flex: none; border: 1px solid #b0bec5; background: #fff; color: #37474f; border-radius: 999px; padding: 7px 12px; font-weight: 600; cursor: pointer; width: auto; }
+    .jdChip.active { background: #0d47a1; border-color: #0d47a1; color: #fff; }
+    .jdDay { margin-top: 16px; font-weight: 800; color: #37474f; }
+    .jdDay span { font-weight: 600; color: #78909c; }
+    .jdItem { display: flex; gap: 12px; border: 1px solid #dbe3ef; border-radius: 12px; padding: 10px 12px; margin-top: 8px; background: #fff; scroll-margin-top: 80px; }
+    .jdItem.jdFocus { border-color: #1565c0; box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.18); }
+    .jdItem.st-batal { opacity: 0.6; }
+    .jdTime { flex: none; width: 56px; text-align: center; }
+    .jdTime b { display: block; font-size: 1.15em; color: #0d47a1; }
+    .jdTime span { font-size: 0.75em; color: #78909c; }
+    .jdBody { flex: 1; min-width: 0; }
+    .jdName { font-weight: 700; color: #263238; overflow-wrap: anywhere; }
+    .jdMeta { font-size: 0.88em; color: #546e7a; margin-top: 3px; overflow-wrap: anywhere; }
+    .jdNote { font-size: 0.88em; color: #37474f; margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .jdPill { display: inline-block; font-size: 0.72em; font-weight: 700; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
+    .jdPill.st-selesai { background: #e8f5e9; color: #1b5e20; }
+    .jdPill.st-batal { background: #eceff1; color: #546e7a; }
+    .jdGcal { font-size: 0.78em; margin-top: 4px; color: #607d8b; }
+    .jdGcal.jdWarn { color: #c62828; font-weight: 600; }
+    .jdQuick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .jdQuick a, .jdQuick button { width: auto; padding: 6px 11px; font-size: 0.84em; border-radius: 8px; text-decoration: none; }
+    .jdWa { background: #2e7d32; color: #fff; }
+    .jdGhost { background: #fff; color: #37474f; border: 1px solid #b0bec5; }
+    .jdDone { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+    .jdBack { width: auto; padding: 7px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
+    .jdTitle { font-size: 1.3em; font-weight: 800; color: #0d47a1; margin-top: 10px; }
+    .jdForm { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
+    .jdForm .jdFull { grid-column: 1 / -1; }
+    .jdForm input, .jdForm select, .jdForm textarea { width: 100%; box-sizing: border-box; }
+    .jdForm textarea { min-height: 80px; }
+    .jdPick { width: auto; justify-self: start; padding: 8px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
+    .jdListing { display: flex; gap: 10px; align-items: center; border: 1px solid #dbe3ef; border-radius: 10px; padding: 8px; margin-top: 8px; background: #fff; }
+    .jdListing img, .jdListing .jdThumbEmpty { width: 52px; height: 52px; border-radius: 6px; object-fit: cover; background: #eceff1; flex: none; }
+    .jdListingBody { flex: 1; min-width: 0; font-size: 0.9em; overflow-wrap: anywhere; }
+    .jdListing button { flex: none; width: auto; padding: 6px 10px; font-size: 0.82em; border-radius: 8px; }
+    .jdSub { font-size: 0.85em; font-weight: 700; color: #546e7a; margin-top: 8px; }
+    .jdBottom { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+    .jdBottom button { width: auto; padding: 9px 16px; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk buka Jadwal Survey</div>
+      <div class="sold-buttons">
+        <button onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/jadwal" target="_top">Jadwal Survey</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="listView" class="filterBox">
+      <div class="jdHead">
+        <div class="filterTitle">Jadwal Survey</div>
+        <button type="button" onclick="location.hash = '#baru'">+ Jadwal</button>
+      </div>
+      <div class="jdPrivacy">Hanya kamu yang bisa melihat jadwal kamu. Pengingat dikirim jam 19:00 malam sebelumnya, jam 07:00 di hari survey, dan 1 jam sebelum survey.</div>
+      <div id="calBox"></div>
+      <div class="jdChips">
+        <button type="button" class="jdChip active" data-filter="next">Akan datang</button>
+        <button type="button" class="jdChip" data-filter="past">Sudah lewat</button>
+      </div>
+      <div id="list"><div class="emptyState">Memuat...</div></div>
+    </div>
+
+    <div id="formView" class="filterBox" style="display:none;">
+      <button type="button" class="jdBack" onclick="history.back()">‹ Kembali</button>
+      <div class="jdTitle" id="formTitle">Jadwal Survey Baru</div>
+      <div class="jdForm">
+        <div class="specGroup jdFull" id="leadGroup">
+          <div class="specLabel">Klien</div>
+          <select id="fLead"></select>
+        </div>
+        <button id="btnPickContact" type="button" class="jdPick jdFull" style="display:none;">📇 Ambil dari kontak HP</button>
+        <div class="specGroup klienField"><div class="specLabel">Nama klien *</div><input id="fNama" maxlength="160" autocomplete="off"></div>
+        <div class="specGroup klienField"><div class="specLabel">No HP / WhatsApp</div><input id="fHp" type="tel" inputmode="tel" maxlength="32" autocomplete="off" placeholder="0812..."></div>
+        <div class="specGroup"><div class="specLabel">Tanggal *</div><input id="fTanggal" type="date"></div>
+        <div class="specGroup"><div class="specLabel">Jam *</div><input id="fJam" type="time"></div>
+        <div class="specGroup"><div class="specLabel">Lama</div>
+          <select id="fDurasi">
+            <option value="30">30 menit</option><option value="60">1 jam</option><option value="90">1,5 jam</option>
+            <option value="120">2 jam</option><option value="180">3 jam</option>
+          </select>
+        </div>
+        <div class="specGroup jdFull">
+          <div class="specLabel">Listing</div>
+          <div id="fListing"></div>
+          <div id="leadListings"></div>
+          <input id="fSearch" type="search" placeholder="Cari listing lain" style="margin-top:8px;">
+          <div id="fResults"></div>
+        </div>
+        <div class="specGroup jdFull"><div class="specLabel">Lokasi / titik temu</div><input id="fLokasi" maxlength="255" placeholder="Alamat"></div>
+        <div class="specGroup jdFull"><div class="specLabel">Catatan</div><textarea id="fCatatan" maxlength="2000" placeholder="Bawa kunci, janji dengan pemilik, dll."></textarea></div>
+      </div>
+      <div class="jdBottom">
+        <button id="btnSave" type="button" onclick="saveSurvey()">SIMPAN</button>
+        <button type="button" class="jdGhost" onclick="history.back()">Batal</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const STATUS_LABELS = { terjadwal: "Terjadwal", selesai: "Selesai", batal: "Batal" };
+
+  let data = { surveys: [], leads: [], calendar: { available: false } };
+  let today = "";
+  let filter = "next";
+  let editing = null;
+  let chosenListing = null;
+  let focusId = 0;
+
+  function addDays(key, days) {
+    const d = new Date(key + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function dayName(key) {
+    const d = new Date(key + "T00:00:00Z");
+    if (isNaN(d.getTime())) return key;
+    return HARI[d.getUTCDay()] + ", " + d.getUTCDate() + " " + BULAN[d.getUTCMonth()] + " " + d.getUTCFullYear();
+  }
+  function endTime(jam, minutes) {
+    const total = Number(jam.slice(0, 2)) * 60 + Number(jam.slice(3, 5)) + (Number(minutes) || 60);
+    const h = Math.floor(total / 60) % 24, m = total % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+  }
+  function shortRp(n) {
+    const v = Number(n);
+    if (!isFinite(v) || n === null || n === "") return "";
+    if (v >= 1e9) return "Rp " + (v / 1e9).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " M";
+    if (v >= 1e6) return "Rp " + (v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " jt";
+    return "Rp " + v.toLocaleString("id-ID");
+  }
+  function waNumber(hp) {
+    let digits = safeStr(hp).replace(/\D/g, "");
+    if (digits.indexOf("0") === 0) digits = "62" + digits.slice(1);
+    else if (digits.indexOf("8") === 0) digits = "62" + digits;
+    return digits;
+  }
+  function listingTitle(item) {
+    if (!item) return "";
+    if (item.missing) return "Listing sudah tidak ada";
+    return [item.tipe, item.area].filter(Boolean).join(" · ") || "Listing";
+  }
+
+  // ---- Google Calendar card ----
+
+  function renderCalendar() {
+    const cal = data.calendar || {};
+    if (!cal.available) { $("calBox").innerHTML = ""; return; }
+    const waiting = data.surveys.filter(function(s) { return s.gcal && s.gcal.state === "pending"; }).length;
+    if (cal.connected) {
+      $("calBox").innerHTML = '<div class="jdCal"><div class="jdCalText">📅 <b>Tersambung ke Google Calendar</b>'
+        + (cal.email ? ' (' + escapeHtml(cal.email) + ')' : '') + '. Jadwal masuk ke kalender “' + escapeHtml(cal.calendarName || "HEPI Survey") + '”.</div>'
+        + (waiting ? '<div class="jdCalSmall">' + waiting + ' jadwal menunggu masuk kalender, dicoba lagi otomatis.</div>' : '')
+        + '<div class="jdCalBtns"><button type="button" class="jdGhost" id="btnCalOff">Putuskan</button></div></div>';
+      $("btnCalOff").addEventListener("click", disconnectCalendar);
+      return;
+    }
+    $("calBox").innerHTML = '<div class="jdCal' + (cal.broken ? " jdBroken" : "") + '"><div class="jdCalText">'
+      + (cal.broken
+        ? '⚠️ <b>Sambungan ke Google Calendar terputus.</b> Jadwal baru belum masuk kalender.'
+        : '📅 Masukkan jadwal survey ke Google Calendar kamu secara otomatis.')
+      + '</div><div class="jdCalSmall">Google akan minta izin membuat kalender “HEPI Survey”. Aplikasi hanya bisa mengubah kalender itu.</div>'
+      + '<div class="jdCalBtns"><a href="/api/kalender/connect">' + (cal.broken ? "Sambungkan ulang" : "Sambungkan Google Calendar") + '</a></div></div>';
+  }
+
+  function disconnectCalendar() {
+    if (!confirm("Putuskan Google Calendar?\n\nKalender “HEPI Survey” dan isinya tetap ada di Google Calendar kamu; hapus sendiri kalau tidak perlu. Jadwal baru tidak masuk ke sana lagi.")) return;
+    hepiApi("/api/kalender/disconnect", { body: {} }).then(loadList).catch(function(err) { showMessage(errText(err)); });
+  }
+
+  const CAL_MESSAGES = {
+    ok: "Google Calendar tersambung. Jadwal survey kamu sudah dimasukkan ke kalender “HEPI Survey”.",
+    batal: "Google Calendar tidak jadi disambungkan.",
+    izin: "Izin Google Calendar belum dicentang. Tekan Sambungkan lagi dan centang izin kalender di halaman Google.",
+    gagal: "Google Calendar gagal disambungkan. Coba lagi sebentar lagi."
+  };
+
+  function showCalendarResult() {
+    const params = new URLSearchParams(location.search);
+    const result = params.get("kalender");
+    if (!result) return;
+    if (CAL_MESSAGES[result]) showMessage(CAL_MESSAGES[result]);
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
+
+  // ---- list ----
+
+  function gcalHtml(s) {
+    if (!data.calendar || !data.calendar.connected || !s.gcal) return "";
+    if (s.gcal.state === "pending") return '<div class="jdGcal">⏳ Menunggu masuk Google Calendar</div>';
+    if (s.gcal.state === "error") return '<div class="jdGcal jdWarn" title="' + escapeHtml(s.gcal.error) + '">⚠️ Gagal masuk Google Calendar. Ubah jadwal untuk coba lagi.</div>';
+    if (s.gcal.linked && s.status !== "batal") return '<div class="jdGcal">📅 Ada di Google Calendar</div>';
+    return "";
+  }
+
+  function reminderText(s) {
+    return "Halo " + (s.klien || "") + ", mengingatkan jadwal survey " + dayName(s.tanggal) + " jam " + s.jam
+      + (s.lokasi ? " di " + s.lokasi : (s.listing && !s.listing.missing ? " di " + listingTitle(s.listing) : "")) + ". Terima kasih.";
+  }
+
+  function itemHtml(s) {
+    const wa = s.hp ? waNumber(s.hp) : "";
+    const place = s.listing ? listingTitle(s.listing) : "";
+    const actions = [];
+    if (wa) actions.push('<a class="jdWa" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(wa) + '?text=' + encodeURIComponent(reminderText(s)) + '">💬 WA</a>');
+    if (s.lokasi) actions.push('<a class="jdGhost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.lokasi) + '">📍 Maps</a>');
+    if (s.listing && !s.listing.missing) actions.push('<a class="jdGhost" target="_top" href="/?id=' + encodeURIComponent(s.listing.fileId) + '">🏠 Listing</a>');
+    if (s.leadId) actions.push('<a class="jdGhost" target="_top" href="/leads#lead/' + s.leadId + '">👤 Lead</a>');
+    if (s.status === "terjadwal") {
+      actions.push('<button type="button" class="jdDone" data-status="selesai" data-id="' + s.id + '">✓ Selesai</button>');
+      actions.push('<button type="button" class="jdGhost" data-edit="' + s.id + '">Ubah</button>');
+      actions.push('<button type="button" class="jdGhost" data-status="batal" data-id="' + s.id + '">Batal</button>');
+    } else {
+      actions.push('<button type="button" class="jdGhost" data-status="terjadwal" data-id="' + s.id + '">Jadwalkan lagi</button>');
+      actions.push('<button type="button" class="btnDanger" data-delete="' + s.id + '">Hapus</button>');
+    }
+    return '<div class="jdItem st-' + escapeHtml(s.status) + (s.id === focusId ? " jdFocus" : "") + '" id="s' + s.id + '">'
+      + '<div class="jdTime"><b>' + escapeHtml(s.jam) + '</b><span>s/d ' + escapeHtml(endTime(s.jam, s.durasi)) + '</span></div>'
+      + '<div class="jdBody">'
+      + '<div class="jdName">' + escapeHtml(s.klien || "Klien") + (s.status !== "terjadwal" ? '<span class="jdPill st-' + escapeHtml(s.status) + '">' + escapeHtml(STATUS_LABELS[s.status] || s.status) + '</span>' : '') + '</div>'
+      + (place ? '<div class="jdMeta">🏠 ' + escapeHtml(place) + (s.listing && s.listing.harga ? " · " + escapeHtml(shortRp(s.listing.harga)) : "") + '</div>' : '')
+      + (s.lokasi ? '<div class="jdMeta">📍 ' + escapeHtml(s.lokasi) + '</div>' : '')
+      + (s.hp ? '<div class="jdMeta">📞 ' + escapeHtml(s.hp) + '</div>' : '')
+      + (s.catatan ? '<div class="jdNote">' + escapeHtml(s.catatan) + '</div>' : '')
+      + gcalHtml(s)
+      + '<div class="jdQuick">' + actions.join("") + '</div>'
+      + '</div></div>';
+  }
+
+  function dayLabel(key) {
+    if (key === today) return 'Hari ini <span>· ' + escapeHtml(dayName(key)) + '</span>';
+    if (key === addDays(today, 1)) return 'Besok <span>· ' + escapeHtml(dayName(key)) + '</span>';
+    return escapeHtml(dayName(key));
+  }
+
+  function renderList() {
+    document.querySelectorAll(".jdChip").forEach(function(c) { c.classList.toggle("active", c.getAttribute("data-filter") === filter); });
+    let shown = data.surveys.filter(function(s) { return filter === "next" ? s.tanggal >= today : s.tanggal < today; });
+    if (filter === "past") shown = shown.slice().reverse();
+    if (!shown.length) {
+      $("list").innerHTML = '<div class="emptyState">' + (filter === "next"
+        ? "Belum ada jadwal survey. Tekan + Jadwal untuk membuat."
+        : "Tidak ada survey dalam 60 hari terakhir.") + '</div>';
+      return;
+    }
+    let html = "";
+    let lastDay = "";
+    shown.forEach(function(s) {
+      if (s.tanggal !== lastDay) {
+        lastDay = s.tanggal;
+        html += '<div class="jdDay">' + dayLabel(s.tanggal) + '</div>';
+      }
+      html += itemHtml(s);
+    });
+    $("list").innerHTML = html;
+  }
+
+  function loadList() {
+    return hepiApi("/api/jadwal", { body: {} }).then(function(res) {
+      data = res || data;
+      data.surveys = data.surveys || [];
+      today = res.today || today;
+      renderCalendar();
+      renderList();
+    }).catch(function(err) {
+      const msg = errText(err);
+      $("list").innerHTML = '<div class="emptyState">' + escapeHtml(msg) + '</div>';
+      if (/login/i.test(msg)) $("loginModal").style.display = "block";
+    });
+  }
+
+  function setStatus(id, status, button) {
+    const labels = { selesai: "Tandai survey ini selesai?", batal: "Batalkan survey ini?", terjadwal: "Jadwalkan survey ini lagi?" };
+    if (!confirm(labels[status] || "Ubah status?")) return;
+    button.disabled = true;
+    hepiApi("/api/jadwal/status", { body: { id: id, status: status } }).then(loadList).catch(function(err) {
+      button.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  function deleteSurvey(id, button) {
+    if (!confirm("Hapus jadwal survey ini?")) return;
+    button.disabled = true;
+    hepiApi("/api/jadwal/delete", { body: { id: id } }).then(loadList).catch(function(err) {
+      button.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  // ---- form ----
+
+  function listingBox(item, action) {
+    const img = item.thumbnail
+      ? '<img loading="lazy" alt="" src="https://lh3.googleusercontent.com/d/' + escapeHtml(item.thumbnail) + '=w120">'
+      : '<div class="jdThumbEmpty"></div>';
+    return '<div class="jdListing">' + img
+      + '<div class="jdListingBody"><b>' + escapeHtml(listingTitle(item)) + '</b>'
+      + '<div class="jdMeta">' + escapeHtml([item.kategori, shortRp(item.harga), item.agen ? "Agen: " + item.agen : ""].filter(Boolean).join(" · ")) + '</div></div>'
+      + action + '</div>';
+  }
+
+  function renderChosen() {
+    $("fListing").innerHTML = chosenListing
+      ? listingBox(chosenListing, '<button type="button" class="jdGhost" data-unpick="1">Lepas</button>')
+      : '<div class="jdMeta">Belum dipilih (boleh kosong).</div>';
+  }
+
+  function pickListing(item) {
+    chosenListing = item;
+    if (!$("fLokasi").value.trim() && item && !item.missing && item.area) $("fLokasi").value = item.area;
+    $("fSearch").value = "";
+    $("fResults").innerHTML = "";
+    renderChosen();
+  }
+
+  let pickable = {};
+  function choicesHtml(items) {
+    return items.map(function(item) {
+      pickable[item.fileId] = item;
+      return listingBox(item, '<button type="button" data-pick="' + escapeHtml(item.fileId) + '">Pilih</button>');
+    }).join("");
+  }
+
+  let searchTimer = null;
+  function searchSoon() {
+    clearTimeout(searchTimer);
+    const q = $("fSearch").value.trim();
+    if (q.length < 2) { $("fResults").innerHTML = ""; return; }
+    searchTimer = setTimeout(function() {
+      hepiApi("/api/jadwal/listing-search", { body: { q: q } }).then(function(res) {
+        if ($("fSearch").value.trim() !== q) return;
+        const items = res.items || [];
+        $("fResults").innerHTML = items.length ? choicesHtml(items) : '<div class="jdMeta">Tidak ada listing yang cocok.</div>';
+      }).catch(function(err) { $("fResults").innerHTML = '<div class="jdMeta">' + escapeHtml(errText(err)) + '</div>'; });
+    }, 300);
+  }
+
+  // A lead's offered listings, to pick from with one tap.
+  function loadLeadListings(leadId) {
+    $("leadListings").innerHTML = "";
+    if (!leadId) return;
+    hepiApi("/api/leads/get", { body: { id: leadId } }).then(function(res) {
+      if (Number($("fLead").value) !== leadId) return;
+      const items = ((res.lead && res.lead.listings) || []).filter(function(x) { return !x.missing; });
+      $("leadListings").innerHTML = items.length
+        ? '<div class="jdSub">Listing yang ditawarkan ke lead ini</div>' + choicesHtml(items)
+        : "";
+    }).catch(function() {});
+  }
+
+  function showKlienFields() {
+    const usingLead = !!$("fLead").value;
+    document.querySelectorAll(".klienField").forEach(function(el) { el.style.display = usingLead ? "none" : ""; });
+    $("btnPickContact").style.display = !usingLead && window.hepiContactPick && hepiContactPick.supported() ? "" : "none";
+  }
+
+  function fillLeadOptions(selected) {
+    const list = (data.leads || []).slice();
+    if (selected && !list.some(function(l) { return l.id === selected.id; })) list.unshift(selected);
+    $("leadGroup").style.display = list.length ? "" : "none";
+    $("fLead").innerHTML = '<option value="">Klien lain (ketik nama)</option>' + list.map(function(l) {
+      return '<option value="' + l.id + '">' + escapeHtml(l.nama + (l.hp ? " · " + l.hp : "")) + '</option>';
+    }).join("");
+  }
+
+  function fillForm(survey, leadId) {
+    editing = survey || null;
+    $("formTitle").textContent = survey ? "Ubah Jadwal Survey" : "Jadwal Survey Baru";
+    const selectedLead = survey && survey.leadId ? { id: survey.leadId, nama: survey.klien, hp: survey.hp } : null;
+    fillLeadOptions(selectedLead);
+    $("fLead").value = survey ? (survey.leadId ? String(survey.leadId) : "") : (leadId ? String(leadId) : "");
+    if (leadId && !$("fLead").value) showMessage("Lead itu tidak ada di daftar lead aktif kamu.");
+    $("fNama").value = survey && !survey.leadId ? survey.klienNama : "";
+    $("fHp").value = survey && !survey.leadId ? survey.klienHp : "";
+    $("fTanggal").value = survey ? survey.tanggal : addDays(today, 1);
+    $("fTanggal").min = today;
+    $("fJam").value = survey ? survey.jam : "10:00";
+    const durasi = String(survey ? survey.durasi : 60);
+    if (![].some.call($("fDurasi").options, function(o) { return o.value === durasi; })) {
+      $("fDurasi").insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(durasi) + '">' + escapeHtml(durasi) + ' menit</option>');
+    }
+    $("fDurasi").value = durasi;
+    $("fLokasi").value = survey ? survey.lokasi : "";
+    $("fCatatan").value = survey ? survey.catatan : "";
+    $("fSearch").value = "";
+    $("fResults").innerHTML = "";
+    pickable = {};
+    chosenListing = survey && survey.listing ? survey.listing : null;
+    renderChosen();
+    showKlienFields();
+    loadLeadListings(Number($("fLead").value) || 0);
+  }
+
+  function saveSurvey() {
+    const body = {
+      leadId: $("fLead").value ? Number($("fLead").value) : null,
+      klienNama: $("fNama").value.trim(),
+      klienHp: $("fHp").value.trim(),
+      tanggal: $("fTanggal").value,
+      jam: $("fJam").value,
+      durasi: Number($("fDurasi").value) || 60,
+      fileId: chosenListing ? chosenListing.fileId : "",
+      lokasi: $("fLokasi").value.trim(),
+      catatan: $("fCatatan").value.trim()
+    };
+    if (editing) body.id = editing.id;
+    if (!body.leadId && !body.klienNama) return showMessage("Pilih lead atau isi nama klien.");
+    if (!body.tanggal) return showMessage("Isi tanggal survey.");
+    if (!body.jam) return showMessage("Isi jam survey.");
+    $("btnSave").disabled = true;
+    $("btnSave").textContent = "MENYIMPAN...";
+    hepiApi("/api/jadwal/save", { body: body }).then(function(res) {
+      focusId = res.id;
+      const state = res.survey && res.survey.gcal ? res.survey.gcal.state : "";
+      return loadList().then(function() {
+        filter = res.survey && res.survey.tanggal < today ? "past" : "next";
+        location.replace("#s" + res.id);
+        if (state === "error") showMessage("Jadwal tersimpan, tapi gagal masuk Google Calendar.");
+      });
+    }).catch(function(err) {
+      showMessage(errText(err));
+    }).then(function() {
+      $("btnSave").disabled = false;
+      $("btnSave").textContent = "SIMPAN";
+    });
+  }
+
+  // ---- views ----
+
+  function show(view) {
+    $("listView").style.display = view === "list" ? "" : "none";
+    $("formView").style.display = view === "form" ? "" : "none";
+  }
+
+  function route() {
+    const hash = location.hash;
+    let m;
+    if ((m = /^#baru(?:\/lead\/(\d+))?$/.exec(hash))) {
+      fillForm(null, m[1] ? Number(m[1]) : 0);
+      show("form");
+      window.scrollTo(0, 0);
+    } else if ((m = /^#ubah\/(\d+)$/.exec(hash))) {
+      const survey = data.surveys.find(function(s) { return s.id === Number(m[1]); });
+      if (!survey) { location.replace("#"); return; }
+      fillForm(survey);
+      show("form");
+      window.scrollTo(0, 0);
+    } else {
+      show("list");
+      m = /^#s(\d+)$/.exec(hash);
+      if (m) {
+        focusId = Number(m[1]);
+        const survey = data.surveys.find(function(s) { return s.id === focusId; });
+        if (survey) filter = survey.tanggal < today ? "past" : "next";
+      }
+      renderList();
+      const el = focusId ? document.getElementById("s" + focusId) : null;
+      if (el) el.scrollIntoView({ block: "center" });
+      else window.scrollTo(0, 0);
+    }
+  }
+
+  document.addEventListener("click", function(e) {
+    const t = e.target.closest ? e.target : null;
+    if (!t) return;
+    let el;
+    if ((el = t.closest("[data-filter]"))) { filter = el.getAttribute("data-filter"); focusId = 0; return renderList(); }
+    if ((el = t.closest("[data-status]"))) return setStatus(Number(el.getAttribute("data-id")), el.getAttribute("data-status"), el);
+    if ((el = t.closest("[data-edit]"))) { location.hash = "#ubah/" + el.getAttribute("data-edit"); return; }
+    if ((el = t.closest("[data-delete]"))) return deleteSurvey(Number(el.getAttribute("data-delete")), el);
+    if ((el = t.closest("[data-pick]"))) return pickListing(pickable[el.getAttribute("data-pick")]);
+    if ((el = t.closest("[data-unpick]"))) { chosenListing = null; return renderChosen(); }
+  });
+  $("fLead").addEventListener("change", function() {
+    showKlienFields();
+    loadLeadListings(Number(this.value) || 0);
+  });
+  $("fSearch").addEventListener("input", searchSoon);
+  $("btnPickContact").addEventListener("click", function() {
+    hepiContactPick.fill($("fNama"), $("fHp")).then(function(contact) {
+      if (contact && !contact.phone) showMessage("Kontak ini tidak punya nomor HP.");
+    });
+  });
+  window.addEventListener("hashchange", route);
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("list").innerHTML = '<div class="emptyState">Login dulu untuk buka Jadwal Survey.</div>';
+      return;
+    }
+    loadList().then(function() {
+      route();
+      showCalendarResult();
+    });
+  });
+</script>
+</body>
+</html>

@@ -40,6 +40,7 @@
     adjust: '<circle cx="6" cy="10" r="2"/><path d="M6 4v4M6 12v8"/><circle cx="12" cy="16" r="2"/><path d="M12 4v10M12 18v2"/><circle cx="18" cy="7" r="2"/><path d="M18 4v1M18 9v11"/>',
     tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'
   };
 
@@ -54,9 +55,12 @@
     { id: "input", pages: ["/inputlisting"], label: "Input Listing", short: "Input", group: "listing", icon: "upload" },
     { id: "import", pages: ["/import-monitor"], label: "Monitor Import", short: "Import", group: "listing", icon: "database" },
     { id: "leads", pages: ["/leads"], label: "Leads", short: "Leads", group: "klien", icon: "users" },
+    { id: "jadwal", pages: ["/jadwal"], label: "Jadwal Survey", short: "Jadwal", group: "klien", icon: "calendar" },
     { id: "pemilik", pages: ["/pemilik"], label: "Pemilik", short: "Pemilik", group: "klien", icon: "home" },
     { id: "aktivitas", pages: ["/activity"], label: "Aktivitas", short: "Aktivitas", group: "harian", icon: "chart" },
     { id: "logharian", pages: ["/log-harian"], label: "Log Harian", short: "Log", group: "harian", icon: "clipboard" },
+    // Super codes only: the adminkantor form, read-only.
+    { id: "logharianform", pages: ["/log-harian/form"], label: "Form Log Harian", short: "Form Log", group: "harian", icon: "clipboard" },
     { id: "skor", pages: ["/scores"], label: "Skor", short: "Skor", group: "harian", icon: "trophy" },
     { id: "history", pages: ["/history"], label: "History", short: "History", group: "harian", icon: "history" },
     // Shown only while the Wednesday meeting check-in is open.
@@ -297,22 +301,126 @@
     return d.replace(/(\d{4})(\d{4})(\d+)/, "$1-$2-$3");
   }
 
-  // "Hubungi <nama>" and the logged-in agent's number, or "" when off.
+  // The agent can write their own text on the account (Menu > Ubah teks);
+  // {nama} and {hp} are filled in. Empty means this default.
+  var DEFAULT_CONTACT = "Hubungi {nama}\n{hp}";
+  var CONTACT_MAX = 500;
+  var CONTACT_MAX_LINES = 8;
+  var contactEditing = false;
+  var contactDraft = "";
+  var contactNote = "";
+  var contactSaving = false;
+
+  function contactTemplate() {
+    return String((session && session.contactTemplate) || "") || DEFAULT_CONTACT;
+  }
+
+  // Fill {nama} and {hp}. When the agent has no number in Data Agen, a
+  // line with {hp} is dropped, unless it also has {nama}: then only the
+  // empty brackets or trailing separator are tidied away.
+  function fillContact(template) {
+    var name = String((session && (session.nama || session.agentCode)) || "").trim();
+    var hp = formatPhone(session && session.hp);
+    var lines = String(template || "").replace(/\r\n?/g, "\n").split("\n").map(function (line) {
+      var hadHp = /\{hp\}/i.test(line);
+      var hadName = /\{nama\}/i.test(line);
+      var out = line.replace(/\{nama\}/gi, name).replace(/\{hp\}/gi, hp);
+      if (hadHp && !hp) {
+        if (!hadName) return null;
+        out = out.replace(/\(\s*\)|\[\s*\]/g, "").replace(/[\s:,\-–—|/]+$/, "").replace(/\s{2,}/g, " ");
+      }
+      return out.replace(/\s+$/, "");
+    }).filter(function (line) { return line !== null; });
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  // The agent's contact text, or "" when off.
   function contactFooter() {
     if (!session || !nav || nav.mode !== "new" || !contactOn()) return "";
-    var name = String(session.nama || session.agentCode || "").trim();
-    if (!name) return "";
-    var hp = formatPhone(session.hp);
-    return "Hubungi " + name + (hp ? "\n" + hp : "");
+    if (!String(session.nama || session.agentCode || "").trim()) return "";
+    return fillContact(contactTemplate());
   }
 
   function contactHtml() {
     var on = contactOn();
-    var name = String((session && (session.nama || session.agentCode)) || "").trim();
-    return '<button type="button" class="hnRow hnRowBtn hnSwitchRow" data-hn-contact role="switch" aria-checked="' + on + '">'
+    var preview = fillContact(contactTemplate()).split("\n")[0] || "";
+    var html = '<button type="button" class="hnRow hnRowBtn hnSwitchRow" data-hn-contact role="switch" aria-checked="' + on + '">'
       + '<span class="hnRowIcon">' + icon("phone") + "</span>"
-      + '<span class="hnRowText">Kontak saya di narasi<small>Tambah "Hubungi ' + esc(name) + '" dan nomor HP kamu saat copy dan share narasi</small></span>'
+      + '<span class="hnRowText">Kontak saya di narasi<small>Tambah "' + esc(preview) + '…" saat copy dan share narasi</small></span>'
       + '<span class="hnSwitch" aria-hidden="true"></span></button>';
+    if (!session || !session.contactEditable) return html;
+    if (!contactEditing) {
+      return html + '<button type="button" class="hnRow hnRowBtn hnSubRow" data-hn-contact-edit>'
+        + '<span class="hnRowIcon">' + icon("edit") + "</span><span>Ubah teks kontak</span></button>";
+    }
+    var draft = contactDraft;
+    return html + '<div class="hnContactBox">'
+      + '<label class="hnContactLabel" for="hnContactText">Teks kontak</label>'
+      + '<textarea id="hnContactText" class="hnContactText" data-hn-contact-text maxlength="' + CONTACT_MAX + '" rows="4">' + esc(draft) + "</textarea>"
+      + '<span class="hnContactHint">{nama} diganti nama kamu, {hp} nomor HP kamu dari Data Agen. Boleh beberapa baris.</span>'
+      + '<span class="hnContactLabel">Contoh di narasi</span>'
+      + '<div class="hnContactPreview" data-hn-contact-preview>' + esc(fillContact(draft || DEFAULT_CONTACT)) + "</div>"
+      + (contactNote ? '<span class="hnEditNote" role="status">' + esc(contactNote) + "</span>" : "")
+      + '<div class="hnEditActions">'
+      + '<button type="button" class="hnTextBtn" data-hn-contact-default>Pakai bawaan</button>'
+      + '<button type="button" class="hnTextBtn" data-hn-contact-cancel>Batal</button>'
+      + '<button type="button" class="hnPrimaryBtn" data-hn-contact-save' + (contactSaving ? " disabled" : "") + ">" + (contactSaving ? "Menyimpan..." : "Simpan") + "</button>"
+      + "</div></div>";
+  }
+
+  function contactDraftError(text) {
+    if (text.length > CONTACT_MAX) return "Maksimal " + CONTACT_MAX + " huruf.";
+    if (text.split("\n").length > CONTACT_MAX_LINES) return "Maksimal " + CONTACT_MAX_LINES + " baris.";
+    return "";
+  }
+
+  function saveContact() {
+    if (contactSaving) return;
+    var text = contactDraft.replace(/\r\n?/g, "\n").trim();
+    // Saving the default text keeps the account on the default.
+    if (text === DEFAULT_CONTACT) text = "";
+    var problem = contactDraftError(text);
+    if (problem) { contactNote = problem; renderAll(); return; }
+    if (typeof window.hepiApi !== "function") return;
+    contactSaving = true;
+    contactNote = "";
+    renderAll();
+    window.hepiApi("/api/me/kontak", { body: { template: text } }).then(function (res) {
+      session.contactTemplate = (res && res.template) || "";
+      contactSaving = false;
+      contactEditing = false;
+      // Turn it on: writing the text means the agent wants it in narratives.
+      storageSet(CONTACT_KEY, "on");
+      renderAll();
+    }).catch(function (err) {
+      contactSaving = false;
+      contactNote = (err && err.message) || "Gagal menyimpan.";
+      renderAll();
+    });
+  }
+
+  function onInput(event) {
+    var el = event.target;
+    if (!el || !el.hasAttribute || !el.hasAttribute("data-hn-contact-text")) return;
+    contactDraft = el.value;
+    var text = fillContact(contactDraft || DEFAULT_CONTACT);
+    document.querySelectorAll("[data-hn-contact-preview]").forEach(function (box) { box.textContent = text; });
+  }
+
+  // A redraw while typing (badges, coming back to the app) must not lose
+  // the cursor in the contact text.
+  function keepContactFocus(draw) {
+    var active = document.activeElement;
+    var typing = active && active.hasAttribute && active.hasAttribute("data-hn-contact-text");
+    var inSide = typing && !!active.closest("#hnSide");
+    var start = typing ? active.selectionStart : 0;
+    var end = typing ? active.selectionEnd : 0;
+    draw();
+    if (!typing) return;
+    var again = document.querySelector((inSide ? "#hnSide" : "#hnSheet") + " [data-hn-contact-text]");
+    if (!again) return;
+    again.focus();
+    try { again.setSelectionRange(start, end); } catch (e) {}
   }
 
   // ---------- drawing ----------
@@ -468,12 +576,14 @@
 
   function renderAll() {
     if (!built) return;
-    renderTitle();
-    renderBar();
-    renderSheet();
-    renderSide();
-    renderAbsenBanner();
-    renderReviewSwitch();
+    keepContactFocus(function () {
+      renderTitle();
+      renderBar();
+      renderSheet();
+      renderSide();
+      renderAbsenBanner();
+      renderReviewSwitch();
+    });
   }
 
   function insertAfterHeader(el) {
@@ -539,6 +649,31 @@
     if ((el = target.closest("[data-hn-contact]"))) {
       storageSet(CONTACT_KEY, contactOn() ? null : "on");
       renderAll();
+      return;
+    }
+    if ((el = target.closest("[data-hn-contact-edit]"))) {
+      contactEditing = true;
+      contactDraft = contactTemplate();
+      contactNote = "";
+      renderAll();
+      var box = document.querySelector((el.closest("#hnSide") ? "#hnSide" : "#hnSheet") + " [data-hn-contact-text]");
+      if (box) box.focus();
+      return;
+    }
+    if ((el = target.closest("[data-hn-contact-cancel]"))) {
+      contactEditing = false;
+      contactNote = "";
+      renderAll();
+      return;
+    }
+    if ((el = target.closest("[data-hn-contact-default]"))) {
+      contactDraft = DEFAULT_CONTACT;
+      contactNote = "";
+      renderAll();
+      return;
+    }
+    if ((el = target.closest("[data-hn-contact-save]"))) {
+      saveContact();
       return;
     }
     if ((el = target.closest("[data-hn-logout]"))) {
@@ -613,7 +748,7 @@
     ".hnPinMark svg { width: 13px; height: 13px; stroke-width: 3; }",
     ".hnEditBox { margin-top: 14px; padding: 12px; border-radius: 12px; background: #e8f1fc; border: 1px solid #c4dbf3; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #183b59; }",
     ".hnEditNote { color: #b71c1c; font-weight: 700; }",
-    ".hnEditActions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }",
+    ".hnEditActions { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: flex-end; margin-top: 4px; }",
     ".hnAccount { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid #e1e7ee; border-radius: 14px; padding: 8px; }",
 
     // Shared controls in the sheet and the sidebar
@@ -637,6 +772,16 @@
     "#hnSheet .hnSizeBtn.on, #hnSide .hnSizeBtn.on { background: #1565c0 !important; color: #fff !important; }",
     "#hnSheet .hnIconBtn { display: flex !important; align-items: center; justify-content: center; width: 44px !important; height: 44px; min-height: 44px !important; padding: 0 !important; margin: 0 !important; background: #fff !important; color: #37474f !important; border: 1px solid #dfe5ec !important; border-radius: 50% !important; box-shadow: none !important; transform: none !important; cursor: pointer; }",
     "#hnSheet .hnIconBtn svg { width: 22px; height: 22px; }",
+    ".hnContactBox { display: flex; flex-direction: column; gap: 6px; margin: 2px 4px 8px; padding: 10px; border-radius: 12px; background: #f5f8fc; border: 1px solid #dfe5ec; font-size: 13px; color: #37474f; }",
+    ".hnContactLabel { font-weight: 800; color: #183b59; font-size: 13px; }",
+    "#hnSheet .hnContactText, #hnSide .hnContactText { width: 100% !important; box-sizing: border-box; min-height: 92px; margin: 0 !important; padding: 8px 10px !important; font: inherit; font-size: 15px !important; line-height: 1.35; border: 1px solid #b0bec5 !important; border-radius: 10px !important; background: #fff !important; color: #263238 !important; resize: vertical; text-indent: 0 !important; animation: none !important; }",
+    ".hnContactHint { color: #5b6b7c; font-size: 12px; line-height: 1.35; }",
+    ".hnContactPreview { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px dashed #b0bec5; border-radius: 10px; padding: 8px 10px; font-size: 14px; color: #263238; min-height: 1.2em; }",
+    "#hnSheet .hnSubRow, #hnSide .hnSubRow { min-height: 40px !important; padding-left: 44px !important; font-size: 14px !important; color: #1565c0 !important; }",
+    "#hnSheet .hnSubRow .hnRowIcon svg, #hnSide .hnSubRow .hnRowIcon svg { width: 18px; height: 18px; }",
+    "#hnSide .hnTextBtn, #hnSide .hnPrimaryBtn { width: auto !important; min-height: 36px !important; padding: 6px 10px !important; margin: 0 !important; border: 0 !important; border-radius: 10px !important; box-shadow: none !important; transform: none !important; font: inherit; font-size: 13px !important; font-weight: 800 !important; cursor: pointer; }",
+    "#hnSide .hnTextBtn { background: transparent !important; color: #1565c0 !important; }",
+    "#hnSide .hnPrimaryBtn { background: #1565c0 !important; color: #fff !important; }",
     "#hnSheet .hnTextBtn { width: auto !important; min-height: 40px !important; padding: 6px 10px !important; margin: 0 !important; background: transparent !important; color: #1565c0 !important; border: 0 !important; border-radius: 10px !important; box-shadow: none !important; transform: none !important; font: inherit; font-size: 14px !important; font-weight: 700 !important; cursor: pointer; }",
     "#hnSheet .hnPrimaryBtn { width: auto !important; min-height: 40px !important; padding: 6px 16px !important; margin: 0 !important; background: #1565c0 !important; color: #fff !important; border: 0 !important; border-radius: 10px !important; box-shadow: none !important; transform: none !important; font: inherit; font-size: 14px !important; font-weight: 800 !important; cursor: pointer; }",
 
@@ -712,6 +857,7 @@
     document.body.appendChild(bar);
 
     document.addEventListener("click", onClick);
+    document.addEventListener("input", onInput);
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && sheetOpen) closeSheet();
     });

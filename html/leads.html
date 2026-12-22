@@ -15,6 +15,7 @@
   <script src="/js/hepi-auth.js"></script>
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
+  <script src="/js/contact-pick.js"></script>
   <script>
     try {
       var _hepiText = localStorage.getItem("hepi_textSize");
@@ -67,6 +68,9 @@
     .ldEventTime { font-size: 0.78em; color: #78909c; }
     .ldEventText { white-space: pre-wrap; overflow-wrap: anywhere; }
     .ldEvent.kind-status .ldEventText, .ldEvent.kind-followup .ldEventText, .ldEvent.kind-listing .ldEventText { color: #546e7a; font-style: italic; }
+    .ldEvent.kind-survey .ldEventText { color: #4527a0; font-style: italic; }
+    .ldSurvey { display: block; border: 1px solid #d1c4e9; background: #faf8ff; border-radius: 10px; padding: 8px 10px; margin-top: 8px; color: #263238; text-decoration: none; }
+    .ldSurvey.st-batal { opacity: 0.6; }
     .ldListing { display: flex; gap: 10px; align-items: center; border: 1px solid #dbe3ef; border-radius: 10px; padding: 8px; margin-top: 8px; background: #fff; }
     .ldListing img, .ldListing .ldThumbEmpty { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; background: #eceff1; flex: none; }
     .ldListingBody { flex: 1; min-width: 0; font-size: 0.92em; overflow-wrap: anywhere; }
@@ -80,6 +84,7 @@
     .ldHint { font-size: 0.8em; color: #78909c; min-height: 1em; }
     .ldCheck { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #e65100; }
     .ldCheck input { width: auto; }
+    .ldPick { width: auto; justify-self: start; padding: 8px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
   </style>
 </head>
 <body>
@@ -132,16 +137,17 @@
       <button type="button" class="ldBack" onclick="history.back()">‹ Kembali</button>
       <div class="ldTitle" id="formTitle">Lead Baru</div>
       <div class="ldForm">
+        <button id="btnPickContact" type="button" class="ldPick ldFull" style="display:none;">📇 Ambil dari kontak HP</button>
         <div class="specGroup ldFull"><div class="specLabel">Nama *</div><input id="fNama" maxlength="160" autocomplete="off"></div>
         <div class="specGroup"><div class="specLabel">No HP / WhatsApp</div><input id="fHp" type="tel" inputmode="tel" maxlength="32" autocomplete="off" placeholder="0812..."></div>
         <div class="specGroup"><div class="specLabel">Sumber</div><input id="fSumber" list="sumberList" maxlength="64" placeholder="IG, Website, Referensi..."></div>
         <div class="specGroup"><div class="specLabel">Kebutuhan</div>
           <select id="fKebutuhan"><option value="">-</option><option value="beli">Beli</option><option value="sewa">Sewa</option></select></div>
-        <div class="specGroup"><div class="specLabel">Tipe</div><input id="fTipe" list="tipeList" maxlength="64" placeholder="Rumah, Ruko..."></div>
+        <div class="specGroup"><div class="specLabel">Tipe</div><select id="fTipe"></select></div>
         <div class="specGroup"><div class="specLabel">Area</div><input id="fArea" maxlength="160" placeholder="Darmo, Citraland..."></div>
         <div class="specGroup"><div class="specLabel">Kamar tidur</div><input id="fKt" maxlength="8" inputmode="numeric" placeholder="3"></div>
-        <div class="specGroup"><div class="specLabel">Budget minimal (Rp)</div><input id="fMin" inputmode="numeric" maxlength="20"><div class="ldHint" id="fMinHint"></div></div>
-        <div class="specGroup"><div class="specLabel">Budget maksimal (Rp)</div><input id="fMax" inputmode="numeric" maxlength="20"><div class="ldHint" id="fMaxHint"></div></div>
+        <div class="specGroup"><div class="specLabel">Budget minimal (juta)</div><input id="fMin" inputmode="decimal" maxlength="16" placeholder="Harga Min (juta)"><div class="ldHint" id="fMinHint"></div></div>
+        <div class="specGroup"><div class="specLabel">Budget maksimal (juta)</div><input id="fMax" inputmode="decimal" maxlength="16" placeholder="Harga Max (juta)"><div class="ldHint" id="fMaxHint"></div></div>
         <div class="specGroup"><div class="specLabel">Status</div><select id="fStatus"></select></div>
         <div class="specGroup"><div class="specLabel">Follow-up berikutnya</div><input id="fFollow" type="date"></div>
         <div class="specGroup ldFull"><div class="specLabel">Catatan kebutuhan</div><textarea id="fCatatan" maxlength="5000" class="ldTextarea"></textarea></div>
@@ -157,10 +163,6 @@
   <datalist id="sumberList">
     <option value="Instagram"><option value="Facebook"><option value="TikTok"><option value="Website">
     <option value="Rumah123"><option value="OLX"><option value="Walk-in"><option value="Referensi"><option value="Spanduk">
-  </datalist>
-  <datalist id="tipeList">
-    <option value="Rumah"><option value="Ruko"><option value="Tanah"><option value="Apartemen">
-    <option value="Gudang"><option value="Kantor"><option value="Villa"><option value="Kost">
   </datalist>
 
 <script>
@@ -182,6 +184,8 @@
   function closeMessage() { $("messageModal").style.display = "none"; }
   function errText(err) { return err && err.message ? err.message : String(err); }
 
+  // The same types as the Tipe filter on Cari Listing.
+  const TIPES = ["Rumah", "Tanah", "Ruko", "Apartemen", "Gudang", "Kost", "Ruang Usaha", "Kantor", "Pabrik"];
   const STATUS_LABELS = { baru: "Baru", dihubungi: "Dihubungi", survey: "Survey", negosiasi: "Negosiasi", closing: "Closing", batal: "Batal" };
   const STATUSES = Object.keys(STATUS_LABELS);
   const OPEN = ["baru", "dihubungi", "survey", "negosiasi"];
@@ -348,6 +352,21 @@
     return '<div class="ldListing">' + img + body + actions + '</div>';
   }
 
+  // Shown when Jadwal Survey is on for this account.
+  const SURVEY_STATUS = { terjadwal: "", selesai: " · Selesai", batal: " · Batal" };
+  function surveysHtml(l) {
+    if (!l.surveys) return "";
+    const items = l.surveys.map(function(s) {
+      const place = s.listing ? [s.listing.tipe, s.listing.area].filter(Boolean).join(" · ") : s.lokasi;
+      return '<a class="ldSurvey st-' + escapeHtml(s.status) + '" target="_top" href="/jadwal#s' + s.id + '">📅 <b>'
+        + escapeHtml(formatDay(s.tanggal) + " " + s.jam) + '</b>' + escapeHtml(SURVEY_STATUS[s.status] || "")
+        + (place ? '<div class="ldMeta">' + escapeHtml(place) + '</div>' : '') + '</a>';
+    }).join("");
+    return '<div class="ldSection">Jadwal survey</div>'
+      + (items || '<div class="ldMeta">Belum ada.</div>')
+      + '<div class="ldQuick"><a class="ldGhost" target="_top" href="/jadwal#baru/lead/' + l.id + '">📅 + Jadwal survey</a></div>';
+  }
+
   function renderDetail() {
     const l = current;
     if (!l) return;
@@ -386,6 +405,7 @@
       + ((l.listings || []).length ? l.listings.map(function(x) { return listingHtml(x, "linked"); }).join("") : '<div class="ldMeta">Belum ada.</div>')
       + '<input id="dSearch" class="ldSearch" type="search" placeholder="Cari listing (area, tipe, harga)">'
       + '<div id="dResults" class="ldResults"></div>'
+      + surveysHtml(l)
       + '<div class="ldSection">Riwayat</div>'
       + '<div class="ldTimeline">' + (l.notes || []).map(function(n) {
           return '<div class="ldEvent kind-' + escapeHtml(n.kind) + '"><div class="ldEventTime">' + escapeHtml(formatTime(n.createdAt)) + '</div>'
@@ -506,9 +526,38 @@
 
   // ---- form ----
 
+  // Budgets are typed in juta, like the Harga filter on Cari Listing:
+  // "1.500" is Rp 1,5 M and "2,5" is Rp 2,5 jt. The server keeps rupiah.
+  function formatJuta(input) {
+    const raw = input.value.replace(/[^\d,]/g, "");
+    const comma = raw.indexOf(",");
+    const whole = (comma >= 0 ? raw.slice(0, comma) : raw).replace(/^0+(?=\d)/, "");
+    const fraction = comma >= 0 ? raw.slice(comma + 1).replace(/,/g, "").slice(0, 3) : "";
+    if (!whole && comma < 0) { input.value = ""; return; }
+    input.value = (whole ? Number(whole).toLocaleString("id-ID") : "0") + (comma >= 0 ? "," + fraction : "");
+  }
+  function jutaToRupiah(value) {
+    const text = String(value || "").replace(/\./g, "").replace(",", ".").trim();
+    if (!text || text === ".") return "";
+    const n = Number(text);
+    return isFinite(n) ? String(Math.round(n * 1e6)) : "";
+  }
+  function rupiahToJuta(value) {
+    if (value == null || value === "") return "";
+    return (Number(value) / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 3 });
+  }
   function budgetHint(input, hint) {
-    const digits = input.value.replace(/\D/g, "");
-    hint.textContent = digits ? shortRp(Number(digits)) : "";
+    const rupiah = jutaToRupiah(input.value);
+    hint.textContent = rupiah ? shortRp(Number(rupiah)) : "";
+  }
+  function fillTipe(value) {
+    const list = TIPES.slice();
+    // An older lead may have a type typed by hand: keep it selectable.
+    if (value && list.indexOf(value) < 0) list.push(value);
+    $("fTipe").innerHTML = '<option value="">-</option>' + list.map(function(t) {
+      return '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>';
+    }).join("");
+    $("fTipe").value = value || "";
   }
 
   function fillForm(lead) {
@@ -518,11 +567,11 @@
     $("fHp").value = lead.hp || "";
     $("fSumber").value = lead.sumber || "";
     $("fKebutuhan").value = lead.kebutuhan || "";
-    $("fTipe").value = lead.tipe || "";
+    fillTipe(lead.tipe || "");
     $("fArea").value = lead.area || "";
     $("fKt").value = lead.kamarTidur || "";
-    $("fMin").value = lead.budgetMin != null ? String(lead.budgetMin) : "";
-    $("fMax").value = lead.budgetMax != null ? String(lead.budgetMax) : "";
+    $("fMin").value = rupiahToJuta(lead.budgetMin);
+    $("fMax").value = rupiahToJuta(lead.budgetMax);
     $("fStatus").innerHTML = STATUSES.map(function(s) { return '<option value="' + s + '">' + STATUS_LABELS[s] + '</option>'; }).join("");
     $("fStatus").value = lead.status || "baru";
     $("fFollow").value = lead.nextFollowup || (lead.id ? "" : (today ? addDays(today, 1) : ""));
@@ -540,11 +589,11 @@
       hp: $("fHp").value.trim(),
       sumber: $("fSumber").value.trim(),
       kebutuhan: $("fKebutuhan").value,
-      tipe: $("fTipe").value.trim(),
+      tipe: $("fTipe").value,
       area: $("fArea").value.trim(),
       kamarTidur: $("fKt").value.trim(),
-      budgetMin: $("fMin").value.replace(/\D/g, ""),
-      budgetMax: $("fMax").value.replace(/\D/g, ""),
+      budgetMin: jutaToRupiah($("fMin").value),
+      budgetMax: jutaToRupiah($("fMax").value),
       status: $("fStatus").value,
       nextFollowup: $("fFollow").value,
       catatan: $("fCatatan").value.trim(),
@@ -608,8 +657,17 @@
     if ((el = t.closest("[data-open]"))) location.hash = "#lead/" + el.getAttribute("data-open");
   });
   $("search").addEventListener("input", renderList);
-  $("fMin").addEventListener("input", function() { budgetHint($("fMin"), $("fMinHint")); });
-  $("fMax").addEventListener("input", function() { budgetHint($("fMax"), $("fMaxHint")); });
+  ["fMin", "fMax"].forEach(function(id) {
+    $(id).addEventListener("input", function() { formatJuta($(id)); budgetHint($(id), $(id + "Hint")); });
+  });
+  if (window.hepiContactPick && hepiContactPick.supported()) {
+    $("btnPickContact").style.display = "";
+    $("btnPickContact").addEventListener("click", function() {
+      hepiContactPick.fill($("fNama"), $("fHp")).then(function(contact) {
+        if (contact && !contact.phone) showMessage("Kontak ini tidak punya nomor HP.");
+      });
+    });
+  }
   window.addEventListener("hashchange", route);
 
   hepiAuth.onReady(function() {

@@ -43,6 +43,9 @@ const extraDb = require("./lib/extraDb");
 const adminLog = require("./lib/adminLog");
 const owners = require("./lib/owners");
 const leads = require("./lib/leads");
+const agentPrefs = require("./lib/agentPrefs");
+const surveys = require("./lib/surveys");
+const calendar = require("./lib/calendar");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
 const BODY_LIMIT = 40 * 1024 * 1024;
@@ -62,8 +65,10 @@ const PAGE_FILES = {
   "/import-monitor": "importmonitor.html",
   "/kelola-agen": "kelolaagen.html",
   "/log-harian": "logharian.html",
+  "/log-harian/form": "logharian.html",
   "/pemilik": "pemilik.html",
-  "/leads": "leads.html"
+  "/leads": "leads.html",
+  "/jadwal": "jadwal.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -99,7 +104,8 @@ function sendHtml(reply, filename) {
     .replace('src="/js/hepi-auth.js"', 'src="' + assetUrl("js/hepi-auth.js") + '"')
     .replace('src="/js/textsize.js"', 'src="' + assetUrl("js/textsize.js") + '"')
     .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"')
-    .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"');
+    .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"')
+    .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"');
   // The role menu (bottom bar on phones, sidebar on computers). It stays
   // idle unless /api/me says this account uses the new menu.
   // Dark mode is set in <head>, before the page is drawn, so it never
@@ -669,13 +675,24 @@ async function build() {
       email: s.email,
       canManageAgents: agents.canManageAgents(agent),
       canInputClosing: agents.canInputClosing(agent),
-      // The agent's own phone, for the optional "Hubungi" line in narratives.
+      // The agent's own phone, for the optional "Hubungi" line in narratives,
+      // and the agent's own text for it ("" = the default). It can only be
+      // changed where the MySQL tables are available.
       hp: agent.hp || "",
+      contactTemplate: await agentPrefs.getContactTemplate(s.agentCode),
+      contactEditable: extraDb.enabled(),
       listingEditor: agents.isListingEditor(agent),
       adminPowers: agents.hasAdminPowers(agent),
       nav: access.navFor(agent),
       features: access.featuresFor(agent)
     };
+  });
+
+  app.post("/api/me/kontak", {
+    config: { rateLimit: { max: 30, timeWindow: "10 minutes", groupId: "me-kontak" } }
+  }, async (req) => {
+    const { agentCode } = requireSession(req);
+    return agentPrefs.saveContactTemplate(agentCode, req.body || {});
   });
 
   app.get("/api/agents/manage", async (req) => {
@@ -993,6 +1010,64 @@ async function build() {
   leadRoute("/api/leads/unlink", (code, body) => leads.unlink(code, body.id, body.fileId), 120);
   leadRoute("/api/leads/listing-search", (code, body) => leads.searchListings(code, body.q));
 
+  // ---- Jadwal Survey (FEATURE_SURVEY): each agent's own appointments ----
+
+  const surveyRoute = (url, fn, limit) => app.post(url, limit
+    ? { config: { rateLimit: { max: limit, timeWindow: "10 minutes", groupId: "jadwal-write" } } }
+    : {}, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {});
+  });
+  surveyRoute("/api/jadwal", (code) => surveys.list(code));
+  surveyRoute("/api/jadwal/save", (code, body) => surveys.save(code, body), 120);
+  surveyRoute("/api/jadwal/status", (code, body) => surveys.setStatus(code, body), 120);
+  surveyRoute("/api/jadwal/delete", (code, body) => surveys.remove(code, body), 120);
+  surveyRoute("/api/jadwal/listing-search", (code, body) => surveys.searchListings(code, body.q));
+
+  // Google Calendar (FEATURE_SURVEY_CALENDAR). Connecting is a trip to
+  // Google and back; the state cookie ties the answer to this browser and
+  // this agent.
+  app.get("/api/kalender/connect", {
+    config: { rateLimit: { max: 30, timeWindow: "10 minutes", groupId: "kalender-connect" } }
+  }, async (req, reply) => {
+    credsOrThrow();
+    const s = requireSession(req);
+    const agent = await agents.requireAgent(s.agentCode);
+    const state = crypto.randomBytes(16).toString("hex");
+    const url = calendar.connectUrl(agent, state, s.email);
+    setCookie(reply, req, "hepi_cal_state", state + "|" + String(s.agentCode).toUpperCase(), 600);
+    return reply.redirect(url);
+  });
+
+  app.get("/auth/google/calendar/callback", {
+    config: { rateLimit: { max: 60, timeWindow: "10 minutes", groupId: "kalender-callback" } }
+  }, async (req, reply) => {
+    const cookies = session.parseCookies(req.headers.cookie);
+    const [storedState, storedCode] = String(cookies.hepi_cal_state || "").split("|");
+    clearCookie(reply, req, "hepi_cal_state");
+    const s = sessionFrom(req);
+    const state = String(req.query.state || "");
+    if (!s || !storedState || !session.timingSafeEqual(state, storedState)
+      || String(s.agentCode).toUpperCase() !== storedCode) {
+      return reply.redirect("/jadwal?kalender=gagal");
+    }
+    // The agent pressed Cancel on Google's page.
+    if (req.query.error || !req.query.code) return reply.redirect("/jadwal?kalender=batal");
+    try {
+      await calendar.handleCallback(s.agentCode, String(req.query.code));
+    } catch (err) {
+      req.log.warn({ err: err && err.message }, "Google Calendar connect failed");
+      return reply.redirect("/jadwal?kalender=" + (err && err.code === "noscope" ? "izin" : "gagal"));
+    }
+    return reply.redirect("/jadwal?kalender=ok");
+  });
+
+  app.post("/api/kalender/disconnect", async (req) => {
+    const { agentCode } = requireSession(req);
+    return calendar.disconnect(agentCode);
+  });
+
   // ---- Log Harian (FEATURE_ADMIN_LOG) ----
 
   app.post("/api/log-harian", async (req) => {
@@ -1302,10 +1377,16 @@ async function build() {
       req.log.error({ err }, "Daily activity reminder failed");
       reminderResult = { ok: false, error: "Daily activity reminder failed" };
     }
-    // Log Harian (16:45 / Saturday 14:45) and the 08:00 Leads follow-up
-    // reminder. Each runs once a day per person.
+    // Log Harian (16:45 / Saturday 14:45), the 08:00 Leads follow-up
+    // reminder (each once a day per person), Jadwal Survey reminders and
+    // Google Calendar changes that are still waiting.
     const workReminders = {};
-    for (const [name, job] of [["logHarian", adminLog.handleReminderCron], ["leads", leads.handleReminderCron]]) {
+    for (const [name, job] of [
+      ["logHarian", adminLog.handleReminderCron],
+      ["leads", leads.handleReminderCron],
+      ["survey", surveys.handleReminderCron],
+      ["surveyCalendar", calendar.handleRetryCron]
+    ]) {
       try {
         workReminders[name] = await job(new Date());
       } catch (err) {
