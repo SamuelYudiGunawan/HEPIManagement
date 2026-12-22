@@ -8,27 +8,29 @@ const inputPath = process.argv[2];
 const doRestore = process.argv.includes("--restore");
 
 // Supports the activity-only v1 files and the v2 files that can also hold
-// the app tables (agents, form listings, revisions, push subscriptions) and
-// Data Properti (hepi_listings).
+// the app tables (agents, form listings, revisions, push subscriptions),
+// Data Properti (hepi_listings) and Log Harian / Pemilik / Leads ("work").
 function readBackup(path) {
   const backup = JSON.parse(fs.readFileSync(path, "utf8"));
   if (backup.format === "hepi-activity-backup-v1") {
     if (!Array.isArray(backup.activity) || !Array.isArray(backup.attendance)) {
       throw new Error("Incomplete activity backup file.");
     }
-    return { createdAt: backup.createdAt, activity: backup.activity, attendance: backup.attendance, app: null, listings: null };
+    return { createdAt: backup.createdAt, activity: backup.activity, attendance: backup.attendance, app: null, listings: null, work: null };
   }
   if (backup.format === "hepi-backup-v2") {
     const hasActivity = Array.isArray(backup.activity) && Array.isArray(backup.attendance);
     const app = backup.app && typeof backup.app === "object" ? backup.app : null;
     const listings = Array.isArray(backup.listings) ? backup.listings : null;
-    if (!hasActivity && !app && !listings) throw new Error("Backup file has no data sections.");
+    const work = backup.work && typeof backup.work === "object" ? backup.work : null;
+    if (!hasActivity && !app && !listings && !work) throw new Error("Backup file has no data sections.");
     return {
       createdAt: backup.createdAt,
       activity: hasActivity ? backup.activity : null,
       attendance: hasActivity ? backup.attendance : null,
       app,
-      listings
+      listings,
+      work
     };
   }
   throw new Error("Unsupported backup file format.");
@@ -55,6 +57,11 @@ async function main() {
     });
   }
   if (backup.listings) console.log("Data Properti (hepi_listings): " + backup.listings.length + " row(s)");
+  if (backup.work) {
+    Object.keys(backup.work).forEach((key) => {
+      if (Array.isArray(backup.work[key])) console.log("Log Harian / Pemilik / Leads table " + key + ": " + backup.work[key].length + " row(s)");
+    });
+  }
   if (!doRestore) {
     console.log("Dry run only; no database rows were written. Use --restore after reviewing this report.");
     return;
@@ -77,6 +84,11 @@ async function main() {
     const propertyStore = require("../lib/propertyStore");
     const count = await propertyStore.importRows(backup.listings);
     console.log("Restored Data Properti rows: " + count);
+  }
+  if (backup.work) {
+    const extraDb = require("../lib/extraDb");
+    const counts = await extraDb.importRows(backup.work);
+    console.log("Restored Log Harian / Pemilik / Leads rows: " + Object.keys(counts).map((key) => key + "=" + counts[key]).join(", "));
   }
 }
 

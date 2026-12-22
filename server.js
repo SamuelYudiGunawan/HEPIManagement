@@ -39,6 +39,8 @@ const { hashFile } = require("./lib/assetVersion");
 const session = require("./lib/session");
 const googleSignIn = require("./lib/googleSignIn");
 const access = require("./lib/access");
+const extraDb = require("./lib/extraDb");
+const adminLog = require("./lib/adminLog");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
 const BODY_LIMIT = 40 * 1024 * 1024;
@@ -56,7 +58,8 @@ const PAGE_FILES = {
   "/revisi-listing": "revisilisting.html",
   "/revisi-review": "revisireview.html",
   "/import-monitor": "importmonitor.html",
-  "/kelola-agen": "kelolaagen.html"
+  "/kelola-agen": "kelolaagen.html",
+  "/log-harian": "logharian.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -408,6 +411,7 @@ async function build() {
   if (appDb.enabled()) await appDb.checkSchema();
   if (propertyStore.enabled()) await propertyStore.checkSchema();
   await supportDb.ensureSchema(app.log);
+  await extraDb.ensureSchema(app.log);
 
   await app.register(rateLimit, {
     global: true,
@@ -516,7 +520,8 @@ async function build() {
     }
     if (agent) {
       // FEATURE_NAV=on: a page outside this role's menu goes back to Cari
-      // Listing, and its page-only API answers 403.
+      // Listing, and its page-only API answers 403. Leads, Pemilik and Log
+      // Harian are checked this way whatever FEATURE_NAV is.
       const page = isPage ? path : access.pageForApi(path);
       if (page && !access.canOpenPage(agent, page)) {
         if (isPage) return reply.redirect("/");
@@ -664,7 +669,8 @@ async function build() {
       hp: agent.hp || "",
       listingEditor: agents.isListingEditor(agent),
       adminPowers: agents.hasAdminPowers(agent),
-      nav: access.navFor(agent)
+      nav: access.navFor(agent),
+      features: access.featuresFor(agent)
     };
   });
 
@@ -937,7 +943,32 @@ async function build() {
   app.post("/api/history", async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
+    // Adminkantor who use Log Harian see those logs as their history.
+    const agent = await agents.requireAgent(agentCode);
+    if (adminLog.usesLog(agent)) return adminLog.history(agent);
     return activity.getAgentMonthHistory(agentCode);
+  });
+
+  // ---- Log Harian (FEATURE_ADMIN_LOG) ----
+
+  app.post("/api/log-harian", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return adminLog.getPage(agentCode, req.body || {});
+  });
+
+  app.post("/api/log-harian/submit", {
+    config: { rateLimit: { max: 20, timeWindow: "15 minutes", groupId: "log-harian-submit" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return adminLog.submit(agentCode, req.body || {});
+  });
+
+  app.post("/api/log-harian/delete", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return adminLog.remove(agentCode, (req.body || {}).id);
   });
 
   app.post("/api/closings", {
@@ -1203,6 +1234,17 @@ async function build() {
       req.log.error({ err }, "Daily activity reminder failed");
       reminderResult = { ok: false, error: "Daily activity reminder failed" };
     }
+    // Log Harian (16:45 / Saturday 14:45) and the 08:00 Leads follow-up
+    // reminder. Each runs once a day per person.
+    const workReminders = {};
+    for (const [name, job] of [["logHarian", adminLog.handleReminderCron]]) {
+      try {
+        workReminders[name] = await job(new Date());
+      } catch (err) {
+        req.log.error({ err }, name + " reminder failed");
+        workReminders[name] = { ok: false, error: name + " reminder failed" };
+      }
+    }
     let cleanupResult;
     try {
       cleanupResult = await appMaintenance.handleCron(new Date(), req.log);
@@ -1238,6 +1280,7 @@ async function build() {
     }
     return Object.assign({}, importResult, {
       activityReminder: reminderResult,
+      workReminders,
       databaseCleanup: cleanupResult,
       formListingDriveSync: driveSyncResult,
       listingSheetBackup
