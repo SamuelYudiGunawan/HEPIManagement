@@ -36,7 +36,7 @@ Include:
 - `server.js`, `package.json`, `.env.example`, `.gitignore`, `README.md`
 - `lib/`, `html/` (new pages), `static/` (css/js/icons), `scripts/`, `database/`, `data/`
 
-Do **not** upload: `.env`, `node_modules/`, `service-account.json`, or the GAS files outside this folder.
+Do **not** upload: `.env`, `node_modules/`, `service-account.json`, `android/` (the Android app is built on a computer, not on the host), or the GAS files outside this folder.
 
 Zip from this folder (so `server.js` is at the zip root):
 
@@ -47,7 +47,8 @@ zip -r ../hepi-website.zip . \
   "service-account.json" "*/service-account.json" \
   "activity-backup-private.pem" "*/activity-backup-private.pem" \
   "*.enc.json" "decrypted-backup.json" \
-  "node_modules/*" "*/node_modules/*" "data/*.json" "data/*.lock"
+  "node_modules/*" "*/node_modules/*" "data/*.json" "data/*.lock" \
+  "android/*"
 ```
 
 On the host run `npm install` after upload. Put secrets in hPanel env vars, not in the zip.
@@ -381,16 +382,33 @@ Release: every switch is `on` unless `.env` says otherwise, so after a deploy ev
 
 To try a new feature with HPSAM and HPELS first, set its switch to `preview`. Roll back any of them by setting it to `off` and restarting; the data stays in the tables.
 
-## Android APK later
+## Android app (`android/`)
 
 This site already has `manifest.webmanifest`, icons, and a service worker. The service worker keeps only the content-hashed `/assets/<hash>/…` files (CSS and JS, whose address changes with their content); pages, the API, icons and every other file always come from the network, so a phone never keeps an old copy.
 
-After HTTPS is live:
+`android/` is a small Android app (package `com.hepiproperty.management`) that opens the website full screen in Chrome as a Trusted Web Activity. Sign-in with Google, notifications and every website update work exactly as in Chrome; the APK only changes when `android/` changes. It needs Android 7+ with Chrome 115 or newer.
 
-1. Open [PWABuilder](https://www.pwabuilder.com/) and enter your domain, **or**
-2. Use Capacitor / Trusted Web Activity against the same URL
+What it adds: **Ambil dari kontak** (Leads, Pemilik, Jadwal Survey, Tambah Listing) uses Android's own contact picker (the Contacts app's list) instead of Chrome's Contact Picker, which loads the whole address book and can crash on phones with very many contacts. The app asks for no contacts permission: Android lets it read only the entry the agent picks.
 
-Then sideload the `.apk` or use Play internal testing. No iOS / App Store in this project.
+How it works: after every page load the app opens Chrome's message channel to the page (`SiteBridge.java`) and sends a hello with a random code. `static/js/contact-pick.js` then opens `hepi-contact://pick?n=<code>&id=<request>`; `PickContactActivity` checks the code (so no other website can open the picker), shows the picker and sends the name and number back over the channel. In Chrome itself, on an app whose Chrome is older than 115, or when the app does not answer, the button falls back to Chrome's picker as before.
+
+Build (Java 17 and the Android SDK; `android/local.properties` holds `sdk.dir`):
+
+```bash
+cd android && JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home ./gradlew assembleDebug
+```
+
+The debug APK (`android/app/build/outputs/apk/debug/app-debug.apk`) is signed with this computer's debug key: good for testing. For the agents, build a release APK signed with your own key. Create the key once, on a trusted computer, and keep the `.jks` file and its passwords backed up: an app signed with a lost key can never be updated.
+
+```bash
+keytool -genkeypair -v -keystore ~/hepi-release.jks -alias hepi -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then create `android/keystore.properties` (ignored by git) with `storeFile`, `storePassword`, `keyAlias=hepi` and `keyPassword`, and run `./gradlew assembleRelease` (`android/app/build/outputs/apk/release/app-release.apk`). Raise `versionCode` in `android/app/build.gradle` for every new APK.
+
+Link the app to the site: set `ANDROID_APP_SHA256` in `.env` to the SHA-256 fingerprints of the signing keys, comma separated (the debug key while testing, the release key after), and restart. Read a fingerprint with `keytool -list -v -keystore ~/hepi-release.jks -alias hepi` (the `SHA256:` line), or `apksigner verify --print-certs <apk>`. Check that `https://management.hepiproperty.com/.well-known/assetlinks.json` shows it. If that address answers 404 from LiteSpeed instead of the app, put the same JSON in `public/.well-known/assetlinks.json`. Without a matching fingerprint the app still opens the site, but with Chrome's address bar on top and with Chrome's contact picker.
+
+Install: send the APK to the phone, open it and allow installing from that source once. Agents who added the website to their home screen should remove that icon, so they open the app. The Play Store is possible later (a developer account, and for a new personal account a 14-day closed test with 12 testers). No iOS / App Store in this project.
 
 ## Local files
 

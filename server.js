@@ -600,6 +600,24 @@ async function build() {
     sheets: !!process.env.GOOGLE_SHEETS_ID
   }));
 
+  // Digital Asset Links for the HEPI Android app (android/): Chrome reads
+  // this to open the site full screen in the app and to let the app and
+  // the page exchange messages (the app's contact picker). ANDROID_APP_SHA256
+  // lists the SHA-256 fingerprints of the keys the APK is signed with.
+  app.get("/.well-known/assetlinks.json", async (req, reply) => {
+    const pkg = String(process.env.ANDROID_APP_PACKAGE || "com.hepiproperty.management").trim();
+    const prints = String(process.env.ANDROID_APP_SHA256 || "")
+      .split(/[,\s]+/)
+      .map((value) => value.trim().toUpperCase())
+      .filter((value) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(value));
+    reply.header("Cache-Control", "public, max-age=3600");
+    if (!prints.length || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)) return [];
+    return [{
+      relation: ["delegate_permission/common.handle_all_urls", "delegate_permission/common.use_as_origin"],
+      target: { namespace: "android_app", package_name: pkg, sha256_cert_fingerprints: prints }
+    }];
+  });
+
   app.get("/auth/google", {
     config: { rateLimit: { max: 120, timeWindow: "10 minutes", groupId: "google-login" } }
   }, async (req, reply) => {

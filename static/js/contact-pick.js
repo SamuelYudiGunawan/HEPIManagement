@@ -1,15 +1,153 @@
 // "Ambil dari kontak": fill a name and a phone field from the phone's own
-// contacts. It uses the browser's Contact Picker, which only Chrome on
-// Android has; pages hide the button everywhere else.
+// contacts. Pages hide the button where neither way below works.
+//
+// - In the HEPI Android app (android/ in this repo) the app's own picker is
+//   used: Android's contact list, which copes with thousands of contacts.
+//   The app sends each page a hello with a code over Chrome's message
+//   channel; the page opens hepi-contact://pick with that code and the app
+//   answers over the same channel.
+// - Elsewhere, Chrome on Android's Contact Picker. It loads the whole
+//   address book and can crash on phones with very many contacts.
 (function() {
   "use strict";
 
-  function supported() {
+  var APP_PACKAGE = "com.hepiproperty.management";
+  var IN_APP_KEY = "hepi_inApp";
+
+  // The app's channel for this page: { port, nonce } once its hello came.
+  var app = null;
+  var appWaiters = [];
+  var pending = null;
+
+  function rememberInApp() {
+    try { sessionStorage.setItem(IN_APP_KEY, "1"); } catch (e) {}
+  }
+
+  function knownInApp() {
+    try { return sessionStorage.getItem(IN_APP_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  // The first page the app opens has the app as its referrer; later pages
+  // remember it for the tab.
+  if (String(document.referrer || "").indexOf("android-app://" + APP_PACKAGE) === 0) rememberInApp();
+
+  function parse(data) {
+    if (typeof data !== "string") return null;
+    try { return JSON.parse(data); } catch (e) { return null; }
+  }
+
+  window.addEventListener("message", function(event) {
+    var port = event.ports && event.ports[0];
+    if (!port) return;
+    // The app speaks for our own site only (checked by Chrome against
+    // /.well-known/assetlinks.json); anything else is not the app.
+    if (String(event.origin || "").replace(/\/$/, "") !== location.origin) return;
+    var hello = parse(event.data);
+    if (!hello || hello.type !== "hepi-app" || !/^[A-Za-z0-9_-]{16,64}$/.test(String(hello.nonce || ""))) return;
+    app = { port: port, nonce: hello.nonce };
+    rememberInApp();
+    port.onmessage = function(e) {
+      var msg = parse(e.data);
+      if (msg && pending) pending(msg);
+    };
+    var waiters = appWaiters;
+    appWaiters = [];
+    waiters.forEach(function(fn) { fn(); });
+  });
+
+  function chromePickerSupported() {
     return typeof navigator !== "undefined"
       && "contacts" in navigator
       && "ContactsManager" in window
       && navigator.contacts && typeof navigator.contacts.select === "function"
       && window.isSecureContext !== false;
+  }
+
+  function supported() {
+    return !!app || knownInApp() || chromePickerSupported();
+  }
+
+  // In the app but this page's hello has not come yet (a tap right after
+  // the page opened): wait a moment for it.
+  function waitForApp(ms) {
+    if (app || !knownInApp()) return Promise.resolve(!!app);
+    return new Promise(function(resolve) {
+      var timer = setTimeout(function() {
+        // No hello at all: an app on a Chrome without the message channel
+        // (before Chrome 115). Use Chrome's picker from now on.
+        if (!app) {
+          try { sessionStorage.removeItem(IN_APP_KEY); } catch (e) {}
+        }
+        resolve(!!app);
+      }, ms);
+      appWaiters.push(function() { clearTimeout(timer); resolve(true); });
+    });
+  }
+
+  function notify(text) {
+    if (typeof window.showMessage === "function") window.showMessage(text);
+    else alert(text);
+  }
+
+  function pickInApp() {
+    // A second tap while the list is open.
+    if (pending) return Promise.resolve(null);
+    return new Promise(function(resolve) {
+      var id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      var finished = false, opened = false, wentAway = false;
+      var openTimer = null, backTimer = null;
+      function finish(value) {
+        if (finished) return;
+        finished = true;
+        pending = null;
+        clearTimeout(openTimer);
+        clearTimeout(backTimer);
+        document.removeEventListener("visibilitychange", onVisibility);
+        resolve(value);
+      }
+      function onVisibility() {
+        if (document.visibilityState === "hidden") {
+          wentAway = true;
+          return;
+        }
+        // Back on the page: the answer normally arrives with it. If the
+        // app was closed while the list was open, it never does.
+        if (wentAway && !backTimer) {
+          backTimer = setTimeout(function() {
+            notify("Kontak tidak diterima. Coba lagi.");
+            finish(null);
+          }, 4000);
+        }
+      }
+      pending = function(msg) {
+        if (msg.id !== id) return;
+        if (msg.type === "contactOpened") {
+          opened = true;
+          return;
+        }
+        if (msg.type === "contact") {
+          var numbers = [];
+          var phone = cleanPhone(msg.phone);
+          if (phone) numbers.push(phone);
+          finish({ name: cleanName([msg.name]), numbers: numbers });
+          return;
+        }
+        if (msg.type === "contactError") notify("Daftar kontak tidak bisa dibuka.");
+        finish(null);
+      };
+      document.addEventListener("visibilitychange", onVisibility);
+      // The app did not answer at all (an old app, or it was closed): use
+      // Chrome's picker next time.
+      openTimer = setTimeout(function() {
+        if (opened || wentAway) return;
+        app = null;
+        try { sessionStorage.removeItem(IN_APP_KEY); } catch (e) {}
+        notify("Aplikasi HEPI tidak merespons. Tutup lalu buka lagi aplikasinya.");
+        finish(null);
+      }, 5000);
+      location.href = "intent://pick?n=" + encodeURIComponent(app.nonce) + "&id=" + id
+        + "#Intent;scheme=hepi-contact;package=" + APP_PACKAGE + ";end";
+    });
   }
 
   // Contacts are saved every which way: "+62 812-3456-7890", "0812 3456 7890",
@@ -62,10 +200,13 @@
     });
   }
 
-  // Must run inside a tap: the browser refuses to open the picker otherwise.
-  // Resolves to { name, phone } or null when nothing was picked.
-  function pick() {
-    if (!supported()) return Promise.resolve(null);
+  function cleanName(names) {
+    return String((names || []).find(function(n) { return n && String(n).trim(); }) || "")
+      .replace(/\s+/g, " ").trim().slice(0, 160);
+  }
+
+  function pickInChrome() {
+    if (!chromePickerSupported()) return Promise.resolve(null);
     let request;
     try {
       request = navigator.contacts.select(["name", "tel"], { multiple: false });
@@ -75,19 +216,30 @@
     return Promise.resolve(request).then(function(list) {
       const contact = list && list[0];
       if (!contact) return null;
-      const name = String((contact.name || []).find(function(n) { return n && String(n).trim(); }) || "")
-        .replace(/\s+/g, " ").trim().slice(0, 160);
       const numbers = [];
       (contact.tel || []).forEach(function(raw) {
         const phone = cleanPhone(raw);
         if (phone && numbers.indexOf(phone) < 0) numbers.push(phone);
       });
-      if (numbers.length <= 1) return { name: name, phone: numbers[0] || "" };
-      return choosePhone(numbers).then(function(phone) {
-        return phone === null ? null : { name: name, phone: phone };
-      });
+      return { name: cleanName(contact.name), numbers: numbers };
     }).catch(function() {
       return null;
+    });
+  }
+
+  // Must run inside a tap: the browser refuses to open the picker otherwise.
+  // Resolves to { name, phone } or null when nothing was picked.
+  function pick() {
+    if (!supported()) return Promise.resolve(null);
+    return waitForApp(2000).then(function(inApp) {
+      return inApp ? pickInApp() : pickInChrome();
+    }).then(function(contact) {
+      if (!contact) return null;
+      const numbers = contact.numbers;
+      if (numbers.length <= 1) return { name: contact.name, phone: numbers[0] || "" };
+      return choosePhone(numbers).then(function(phone) {
+        return phone === null ? null : { name: contact.name, phone: phone };
+      });
     });
   }
 

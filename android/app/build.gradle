@@ -1,0 +1,66 @@
+plugins {
+    id "com.android.application"
+}
+
+// Release signing comes from android/keystore.properties (not in git):
+//   storeFile=/full/path/to/hepi-release.jks
+//   storePassword=...
+//   keyAlias=hepi
+//   keyPassword=...
+// See README "Android app". Without it only the debug APK can be built.
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file("keystore.properties")
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystoreProps.load(it) }
+}
+
+// The website the app opens. Override for a test server with
+//   ./gradlew assembleDebug -PsiteOrigin=https://staging.example.com
+def siteOrigin = (project.findProperty("siteOrigin") ?: "https://management.hepiproperty.com").toString()
+
+android {
+    namespace "com.hepiproperty.management"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.hepiproperty.management"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "String", "SITE_ORIGIN", "\"" + siteOrigin + "\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            release {
+                storeFile file(keystoreProps["storeFile"])
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystoreFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.browser:browser:1.10.0"
+}
