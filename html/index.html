@@ -556,6 +556,10 @@
     line-clamp: unset;
   }
 
+  .detailBackRow {
+    padding: 12px 12px 0;
+  }
+
   .narrativeBox {
     margin: 12px 16px 0;
     padding-top: 12px;
@@ -1006,9 +1010,17 @@
     }
 
     /* --- Card: vertical (image top, content below) --- */
+    /* cards in one row share a height; pin the buttons to the bottom so
+       they line up across the row even when one card has an extra line */
     .card {
       border-radius: 10px;
       overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card > .actions {
+      margin-top: auto;
     }
 
     .cardMain {
@@ -1016,15 +1028,24 @@
       min-height: unset;
     }
 
+    /* show the whole listing poster instead of a cropped 160px strip: a
+       fixed 4:5 frame (the posters' usual shape) keeps every card in a row
+       the same height, and "contain" fits any other shape inside it */
     .thumbWrap {
-      min-height: 160px;
-      height: 160px;
+      min-height: 0;
+      height: auto;
+      aspect-ratio: 4 / 5;
     }
 
     .thumb,
     .placeholder {
-      min-height: 160px;
-      height: 160px;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .thumb {
+      object-fit: contain;
+      background: #f0f0f0;
     }
 
     .cardBody {
@@ -1095,13 +1116,33 @@
     }
 
     /* --- Detail mode: photo on the left, info/buttons on the right --- */
+    /* the "Semua Listing" button lines up with the card's left edge
+       instead of hugging the far left of a wide screen */
+    body.detailMode .detailBackRow {
+      max-width: 1040px;
+      margin: 0 auto 16px;
+      padding: 0;
+    }
+
     body.detailMode .card {
-      max-width: 1000px;
+      box-sizing: border-box;
+      max-width: 1040px;
       display: grid;
-      grid-template-columns: 46% 54%;
-      column-gap: 28px;
+      /* minmax(0, …) so both columns plus the gap always fit inside the
+         card — the old 46% + 54% + gap ran past its right edge, pushing
+         the badge and the button rows out of the card */
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      /* info, description, buttons; the last row takes whatever height the
+         photo needs beyond them, so no gaps open up between the three */
+      grid-template-rows: auto auto 1fr;
+      column-gap: 32px;
       align-items: start;
+      padding: 24px;
+      border-radius: 14px;
+      /* clip (not hidden) cuts the SOLD ribbon at the corner like the small
+         cards, without breaking the sticky photo */
       overflow: visible;
+      overflow: clip;
     }
 
     /* let thumbWrap/cardBody become direct grid items of .card so the
@@ -1119,19 +1160,83 @@
       position: sticky;
       top: 20px;
       align-self: start;
+      border-radius: 10px;
     }
 
+    /* everything in the right column shares one left edge: the card's
+       padding, not each block's own (12px / 16px / 10px) inset */
     body.detailMode .cardBody {
-      padding-top: 16px;
+      grid-column: 2;
+      grid-row: 1;
+      padding: 0;
+    }
+
+    body.detailMode .topRow {
+      gap: 16px;
+      margin-bottom: 10px;
+    }
+
+    body.detailMode .title {
+      display: block;
+      overflow: visible;
+      min-height: 0;
+      font-size: 28px;
+      margin-bottom: 4px;
+    }
+
+    body.detailMode .subline {
+      font-size: 15px;
+      margin-bottom: 0;
+    }
+
+    body.detailMode .badge {
+      flex-shrink: 0;
+      font-size: 13px;
+      padding: 6px 14px;
+      margin: 4px 0 0;
+    }
+
+    body.detailMode .price {
+      font-size: 26px;
+      margin: 6px 0 12px;
+    }
+
+    body.detailMode .meta {
+      font-size: 15px;
+      line-height: 1.7;
     }
 
     /* keep the description compact on laptop screens instead of the huge
        mobile-friendly paragraph size */
     body.detailMode .narrativeBox {
-      font-size: 14px;
-      line-height: 1.5;
-      margin-top: 10px;
-      padding-top: 10px;
+      grid-column: 2;
+      grid-row: 2;
+      margin: 18px 0 0;
+      padding-top: 18px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    body.detailMode .actions {
+      grid-column: 2;
+      grid-row: 3;
+      align-self: start;
+      gap: 10px !important;
+      margin-top: 18px;
+      padding: 18px 0 0 !important;
+      border-top: 1px solid #eee;
+      background: transparent;
+    }
+
+    body.detailMode .actionsRow {
+      gap: 10px;
+    }
+
+    body.detailMode .actions a,
+    body.detailMode .actions button {
+      font-size: 14px !important;
+      min-height: 42px !important;
+      padding: 0 10px !important;
     }
     .headerLogout { font-size: 16px !important; padding: 8px 14px !important; }
     .textSizeBtn { font-size: 13px !important; min-height: 36px !important; padding: 8px 12px !important; }
@@ -1274,7 +1379,15 @@
     html[data-text-size="large"] .stats { font-size: 18px; }
     html[data-text-size="large"] .actions a,
     html[data-text-size="large"] .actions button { font-size: 15px !important; }
-    html[data-text-size="large"] body.detailMode .narrativeBox { font-size: 16px; }
+    html[data-text-size="large"] body.detailMode .narrativeBox { font-size: 17px; }
+    /* the plain .title/.meta/... size rules above would otherwise shrink
+       the detail page's text below its Normal size */
+    html[data-text-size="large"] body.detailMode .title { font-size: 32px; min-height: 0; }
+    html[data-text-size="large"] body.detailMode .subline { font-size: 17px; }
+    html[data-text-size="large"] body.detailMode .price { font-size: 30px; }
+    html[data-text-size="large"] body.detailMode .meta { font-size: 17px; }
+    html[data-text-size="large"] body.detailMode .actions a,
+    html[data-text-size="large"] body.detailMode .actions button { font-size: 15px !important; min-height: 46px !important; }
 
     html[data-text-size="xlarge"] .appNavLink { font-size: 18px; min-height: 44px; }
     html[data-text-size="xlarge"] .filterTitle { font-size: 22px; }
@@ -1290,7 +1403,13 @@
     html[data-text-size="xlarge"] .stats { font-size: 20px; }
     html[data-text-size="xlarge"] .actions a,
     html[data-text-size="xlarge"] .actions button { font-size: 16px !important; }
-    html[data-text-size="xlarge"] body.detailMode .narrativeBox { font-size: 18px; }
+    html[data-text-size="xlarge"] body.detailMode .narrativeBox { font-size: 19px; }
+    html[data-text-size="xlarge"] body.detailMode .title { font-size: 36px; min-height: 0; }
+    html[data-text-size="xlarge"] body.detailMode .subline { font-size: 19px; }
+    html[data-text-size="xlarge"] body.detailMode .price { font-size: 34px; }
+    html[data-text-size="xlarge"] body.detailMode .meta { font-size: 19px; }
+    html[data-text-size="xlarge"] body.detailMode .actions a,
+    html[data-text-size="xlarge"] body.detailMode .actions button { font-size: 16px !important; min-height: 50px !important; }
   }
 </style>
   <script src="/js/hepi-api.js"></script>
@@ -2561,7 +2680,7 @@
       document.title = (item.area || "Detail Properti") + " - HEPI PROPERTY";
       $("stats").innerHTML = "📌 Detail Properti";
       $("results").innerHTML = `
-        <div style="padding:12px 12px 0;">
+        <div class="detailBackRow">
           <button onclick="goToFullList()" style="width:auto;background:#546e7a;padding:10px 20px;font-size:16px;">⬅ Semua Listing</button>
         </div>
       ` + buildCardHtml(item);
