@@ -43,6 +43,7 @@ const extraDb = require("./lib/extraDb");
 const adminLog = require("./lib/adminLog");
 const owners = require("./lib/owners");
 const leads = require("./lib/leads");
+const agentPrefs = require("./lib/agentPrefs");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
 const BODY_LIMIT = 40 * 1024 * 1024;
@@ -671,13 +672,24 @@ async function build() {
       email: s.email,
       canManageAgents: agents.canManageAgents(agent),
       canInputClosing: agents.canInputClosing(agent),
-      // The agent's own phone, for the optional "Hubungi" line in narratives.
+      // The agent's own phone, for the optional "Hubungi" line in narratives,
+      // and the agent's own text for it ("" = the default). It can only be
+      // changed where the MySQL tables are available.
       hp: agent.hp || "",
+      contactTemplate: await agentPrefs.getContactTemplate(s.agentCode),
+      contactEditable: extraDb.enabled(),
       listingEditor: agents.isListingEditor(agent),
       adminPowers: agents.hasAdminPowers(agent),
       nav: access.navFor(agent),
       features: access.featuresFor(agent)
     };
+  });
+
+  app.post("/api/me/kontak", {
+    config: { rateLimit: { max: 30, timeWindow: "10 minutes", groupId: "me-kontak" } }
+  }, async (req) => {
+    const { agentCode } = requireSession(req);
+    return agentPrefs.saveContactTemplate(agentCode, req.body || {});
   });
 
   app.get("/api/agents/manage", async (req) => {

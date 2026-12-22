@@ -67,3 +67,10 @@ CREATE TABLE IF NOT EXISTS hepi_lead_listings (
   PRIMARY KEY (lead_id, file_id),
   KEY ix_hepi_lead_listings_file (file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hepi_agent_prefs (
+  agent_code VARCHAR(32) NOT NULL,
+  contact_template TEXT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (agent_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
