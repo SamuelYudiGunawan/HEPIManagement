@@ -57,6 +57,8 @@
     { id: "pemilik", pages: ["/pemilik"], label: "Pemilik", short: "Pemilik", group: "klien", icon: "home" },
     { id: "aktivitas", pages: ["/activity"], label: "Aktivitas", short: "Aktivitas", group: "harian", icon: "chart" },
     { id: "logharian", pages: ["/log-harian"], label: "Log Harian", short: "Log", group: "harian", icon: "clipboard" },
+    // Super codes only: the adminkantor form, read-only.
+    { id: "logharianform", pages: ["/log-harian/form"], label: "Form Log Harian", short: "Form Log", group: "harian", icon: "clipboard" },
     { id: "skor", pages: ["/scores"], label: "Skor", short: "Skor", group: "harian", icon: "trophy" },
     { id: "history", pages: ["/history"], label: "History", short: "History", group: "harian", icon: "history" },
     // Shown only while the Wednesday meeting check-in is open.

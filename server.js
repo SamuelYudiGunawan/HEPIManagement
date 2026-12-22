@@ -62,6 +62,7 @@ const PAGE_FILES = {
   "/import-monitor": "importmonitor.html",
   "/kelola-agen": "kelolaagen.html",
   "/log-harian": "logharian.html",
+  "/log-harian/form": "logharian.html",
   "/pemilik": "pemilik.html",
   "/leads": "leads.html"
 };
