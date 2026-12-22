@@ -97,6 +97,7 @@
     var links = [
       ["/", "Cari Listing", false],
       ["/leads", "Leads", false, features.leads === true],
+      ["/jadwal", "Jadwal Survey", false, features.survey === true],
       ["/pemilik", "Pemilik", false, features.pemilik === true],
       ["/activity", "Aktivitas", false, !(features.adminLog === true && session.status === "adminkantor")],
       ["/log-harian", "Log Harian", false, features.adminLog === true],

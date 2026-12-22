@@ -40,6 +40,7 @@
     adjust: '<circle cx="6" cy="10" r="2"/><path d="M6 4v4M6 12v8"/><circle cx="12" cy="16" r="2"/><path d="M12 4v10M12 18v2"/><circle cx="18" cy="7" r="2"/><path d="M18 4v1M18 9v11"/>',
     tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'
   };
 
@@ -54,6 +55,7 @@
     { id: "input", pages: ["/inputlisting"], label: "Input Listing", short: "Input", group: "listing", icon: "upload" },
     { id: "import", pages: ["/import-monitor"], label: "Monitor Import", short: "Import", group: "listing", icon: "database" },
     { id: "leads", pages: ["/leads"], label: "Leads", short: "Leads", group: "klien", icon: "users" },
+    { id: "jadwal", pages: ["/jadwal"], label: "Jadwal Survey", short: "Jadwal", group: "klien", icon: "calendar" },
     { id: "pemilik", pages: ["/pemilik"], label: "Pemilik", short: "Pemilik", group: "klien", icon: "home" },
     { id: "aktivitas", pages: ["/activity"], label: "Aktivitas", short: "Aktivitas", group: "harian", icon: "chart" },
     { id: "logharian", pages: ["/log-harian"], label: "Log Harian", short: "Log", group: "harian", icon: "clipboard" },

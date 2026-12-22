@@ -68,6 +68,9 @@
     .ldEventTime { font-size: 0.78em; color: #78909c; }
     .ldEventText { white-space: pre-wrap; overflow-wrap: anywhere; }
     .ldEvent.kind-status .ldEventText, .ldEvent.kind-followup .ldEventText, .ldEvent.kind-listing .ldEventText { color: #546e7a; font-style: italic; }
+    .ldEvent.kind-survey .ldEventText { color: #4527a0; font-style: italic; }
+    .ldSurvey { display: block; border: 1px solid #d1c4e9; background: #faf8ff; border-radius: 10px; padding: 8px 10px; margin-top: 8px; color: #263238; text-decoration: none; }
+    .ldSurvey.st-batal { opacity: 0.6; }
     .ldListing { display: flex; gap: 10px; align-items: center; border: 1px solid #dbe3ef; border-radius: 10px; padding: 8px; margin-top: 8px; background: #fff; }
     .ldListing img, .ldListing .ldThumbEmpty { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; background: #eceff1; flex: none; }
     .ldListingBody { flex: 1; min-width: 0; font-size: 0.92em; overflow-wrap: anywhere; }
@@ -349,6 +352,21 @@
     return '<div class="ldListing">' + img + body + actions + '</div>';
   }
 
+  // Shown when Jadwal Survey is on for this account.
+  const SURVEY_STATUS = { terjadwal: "", selesai: " · Selesai", batal: " · Batal" };
+  function surveysHtml(l) {
+    if (!l.surveys) return "";
+    const items = l.surveys.map(function(s) {
+      const place = s.listing ? [s.listing.tipe, s.listing.area].filter(Boolean).join(" · ") : s.lokasi;
+      return '<a class="ldSurvey st-' + escapeHtml(s.status) + '" target="_top" href="/jadwal#s' + s.id + '">📅 <b>'
+        + escapeHtml(formatDay(s.tanggal) + " " + s.jam) + '</b>' + escapeHtml(SURVEY_STATUS[s.status] || "")
+        + (place ? '<div class="ldMeta">' + escapeHtml(place) + '</div>' : '') + '</a>';
+    }).join("");
+    return '<div class="ldSection">Jadwal survey</div>'
+      + (items || '<div class="ldMeta">Belum ada.</div>')
+      + '<div class="ldQuick"><a class="ldGhost" target="_top" href="/jadwal#baru/lead/' + l.id + '">📅 + Jadwal survey</a></div>';
+  }
+
   function renderDetail() {
     const l = current;
     if (!l) return;
@@ -387,6 +405,7 @@
       + ((l.listings || []).length ? l.listings.map(function(x) { return listingHtml(x, "linked"); }).join("") : '<div class="ldMeta">Belum ada.</div>')
       + '<input id="dSearch" class="ldSearch" type="search" placeholder="Cari listing (area, tipe, harga)">'
       + '<div id="dResults" class="ldResults"></div>'
+      + surveysHtml(l)
       + '<div class="ldSection">Riwayat</div>'
       + '<div class="ldTimeline">' + (l.notes || []).map(function(n) {
           return '<div class="ldEvent kind-' + escapeHtml(n.kind) + '"><div class="ldEventTime">' + escapeHtml(formatTime(n.createdAt)) + '</div>'
