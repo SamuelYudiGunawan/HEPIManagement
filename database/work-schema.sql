@@ -130,3 +130,43 @@ CREATE TABLE IF NOT EXISTS hepi_saran (
   KEY idx_saran_agent (agent_code, created_at),
   KEY idx_saran_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Kebutuhan Buyer (FEATURE_BUYER): what a buyer is looking for, and the
+-- listings already known to match it (new ones bring a push).
+CREATE TABLE IF NOT EXISTS hepi_buyer_needs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  agent_code VARCHAR(32) NOT NULL,
+  lead_id BIGINT UNSIGNED NULL,
+  nama VARCHAR(160) NOT NULL DEFAULT '',
+  kategori VARCHAR(8) NOT NULL DEFAULT '',
+  tipe VARCHAR(255) NOT NULL DEFAULT '',
+  area VARCHAR(255) NOT NULL DEFAULT '',
+  harga_min BIGINT UNSIGNED NULL,
+  harga_max BIGINT UNSIGNED NULL,
+  lt_min INT UNSIGNED NULL,
+  lb_min INT UNSIGNED NULL,
+  kt_min SMALLINT UNSIGNED NULL,
+  km_min SMALLINT UNSIGNED NULL,
+  hadap VARCHAR(160) NOT NULL DEFAULT '',
+  furnished VARCHAR(16) NOT NULL DEFAULT '',
+  catatan TEXT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'aktif',
+  expires_at DATETIME(3) NOT NULL,
+  baseline_at DATETIME(3) NULL,
+  created_at DATETIME(3) NOT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_hepi_buyer_needs_agent (agent_code, status, updated_at),
+  KEY ix_hepi_buyer_needs_active (status, expires_at),
+  KEY ix_hepi_buyer_needs_lead (lead_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hepi_buyer_matches (
+  need_id BIGINT UNSIGNED NOT NULL,
+  file_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  kind VARCHAR(8) NOT NULL DEFAULT 'awal',
+  matched_at DATETIME(3) NOT NULL,
+  seen TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (need_id, file_id),
+  KEY ix_hepi_buyer_matches_unseen (need_id, seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

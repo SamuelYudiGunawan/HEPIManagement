@@ -33,6 +33,7 @@ const formListing = require("./lib/formListing");
 const parser = require("./lib/parser");
 const revision = require("./lib/revision");
 const saran = require("./lib/saran");
+const buyer = require("./lib/buyer");
 const review = require("./lib/review");
 const push = require("./lib/push");
 const notifications = require("./lib/notifications");
@@ -70,7 +71,8 @@ const PAGE_FILES = {
   "/pemilik": "pemilik.html",
   "/leads": "leads.html",
   "/jadwal": "jadwal.html",
-  "/saran": "saran.html"
+  "/saran": "saran.html",
+  "/kebutuhan": "kebutuhan.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -1089,6 +1091,23 @@ async function build() {
     return supportDb.runOnce("saran", fields.requestId, agentCode, () => saran.submit(agentCode, fields, files));
   });
 
+  // ---- Kebutuhan Buyer (FEATURE_BUYER): each agent's own needs only ----
+
+  const buyerRoute = (url, fn, limit) => app.post(url, limit
+    ? { config: { rateLimit: { max: limit, timeWindow: "10 minutes", groupId: "kebutuhan-write" } } }
+    : {}, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {});
+  });
+  buyerRoute("/api/kebutuhan", (code) => buyer.list(code));
+  buyerRoute("/api/kebutuhan/get", (code, body) => buyer.get(code, body.id));
+  buyerRoute("/api/kebutuhan/matches", (code, body) => buyer.matches(code, body.id));
+  buyerRoute("/api/kebutuhan/save", (code, body) => buyer.save(code, body), 120);
+  buyerRoute("/api/kebutuhan/status", (code, body) => buyer.setActive(code, body.id, body.aktif === true), 120);
+  buyerRoute("/api/kebutuhan/extend", (code, body) => buyer.extend(code, body.id), 120);
+  buyerRoute("/api/kebutuhan/delete", (code, body) => buyer.remove(code, body.id), 120);
+
   app.post("/api/log-harian", async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
@@ -1446,6 +1465,15 @@ async function build() {
       req.log.error({ err }, "Listing import failed");
       importResult = { ok: false, error: "Listing import failed" };
     }
+    // Kebutuhan Buyer: listings that started to match a buyer's need since
+    // the last run (after the import, so new listings are already in).
+    let buyerMatchResult;
+    try {
+      buyerMatchResult = await buyer.handleMatchCron(new Date());
+    } catch (err) {
+      req.log.error({ err }, "Kebutuhan Buyer matching failed");
+      buyerMatchResult = { ok: false, error: "Kebutuhan Buyer matching failed" };
+    }
     // Data Properti sheet as a backup copy of MySQL (LISTING_STORAGE=mysql).
     let listingSheetBackup;
     try {
@@ -1459,6 +1487,7 @@ async function build() {
       workReminders,
       databaseCleanup: cleanupResult,
       formListingDriveSync: driveSyncResult,
+      buyerMatches: buyerMatchResult,
       listingSheetBackup
     });
   });

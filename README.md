@@ -295,8 +295,18 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/log-harian` | Log Harian (`FEATURE_ADMIN_LOG`; adminkantor, and the summary for `SUPER_CODES`; MySQL only) |
 | `/log-harian/form` | The adminkantor Log Harian form, read-only, for `SUPER_CODES` (Menu → Form Log Harian) |
 | `/saran` | Kirim Saran (`FEATURE_SARAN`; every role sends, `SUPER_CODES` read them all; MySQL only) |
+| `/kebutuhan` | Kebutuhan Buyer (`FEATURE_BUYER`; each agent's own; MySQL only) |
 
-On Cari Listing each listing shows "Iklan dibuat" (its month folder) and "Iklan diupdate", the day (for example "20 Des 2026") a revision was last applied to it (Data Properti `last_updated`, also what the "Terbaru" sort uses), or "-" if it never was.
+On Cari Listing each listing shows "Iklan dibuat" (its month folder) and "Iklan diupdate", the month (for example "Desember 2026", written like "Iklan dibuat") a revision was last applied to it (Data Properti `last_updated`, also what the "Terbaru" sort uses), or "-" if it never was.
+
+### Listing cards (Menu → Tampilan kartu listing)
+
+Cari Listing has two card layouts, chosen per phone in the Menu:
+
+- **Ringkas** (default): area, type and a short price ("Rp 1,5 M", "Rp 575 jt") with the price per m², small chips for LT, LB, KT, KM, hadap and furnished, and one footer line "agent · Dibuat Des 2026 · Diupdate Jan 2027" ("Diupdate" only when the listing was revised). One row of icon buttons: Detail, Share, WA, TXT and Lainnya. Lainnya opens a sheet with Buka folder, Unduh foto, Revisi listing, SOLD / UNSOLD, HOT, and Ganti agen / Takedown for adminkantor.
+- **Lengkap**: the card as it was before, with every button on the card.
+
+The listing detail page always uses the full layout. Accounts on the old menu (`FEATURE_NAV=off`) keep Lengkap, since they have no Menu to switch it.
 
 A revision request (✏️ REVISI on Cari Listing) can carry up to 5 reference photos, shrunk on the phone and viewable with 👁️ before sending, like Tambah Listing. One photo is stored as before; several go to the request's folder in `REVISI FOTO` (`foto1`…`foto5`) and the request keeps the folder's ID. Revisi and Review Revisi open them in the photo viewer with left/right arrows. The reviewer's own "Upload foto baru" still replaces the listing's photo with one photo.
 
@@ -306,48 +316,49 @@ A revision request (✏️ REVISI on Cari Listing) can carry up to 5 reference p
 
 | Value | Effect |
 |---|---|
-| `off` (default) | Nothing changes: old top links, old permissions. `SUPER_CODES` has no effect. |
+| `off` | Nothing changes: old top links, old permissions. `SUPER_CODES` has no effect. |
 | `preview` | `PREVIEW_CODES` (default HPSAM, HPELS) get the new menu. `SUPER_CODES` get every menu and admin/adminkantor permissions. Everyone else is unchanged. |
-| `on` | Everyone gets the new menu. A page outside a role's menu sends that account back to Cari Listing, and that page's own API answers 403. |
+| `on` (default) | Everyone gets the new menu. A page outside a role's menu sends that account back to Cari Listing, and that page's own API answers 403. |
 
 Menus per role:
 
 | Role | Pages |
 |---|---|
 | `SUPER_CODES` (HPSAM, HPELS) | Every page, including Kelola Agen |
-| Agent | Cari, Tambah Listing, Revisi, Leads, Jadwal Survey, Pemilik, Aktivitas, Skor, History, Absen (banner during the Wednesday meeting), Closing for `CLOSING_AGENT_CODES` |
+| Agent | Cari, Tambah Listing, Revisi, Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Aktivitas, Skor, History, Absen (banner during the Wednesday meeting), Closing for `CLOSING_AGENT_CODES` |
 | adminkantor | Cari, Review (Form and Revisi), Input Listing, Log Harian, History (their own Log Harian) |
-| admin | Every page it has today, plus its own Leads, Jadwal Survey and Pemilik |
+| admin | Every page it has today, plus its own Leads, Kebutuhan Buyer, Jadwal Survey and Pemilik |
 
-Every role also has Kirim Saran (under "Lainnya"). Leads, Jadwal Survey, Pemilik, Log Harian and Kirim Saran appear only once their own switch (below) is on for that account.
+Every role also has Kirim Saran (under "Lainnya"). Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Log Harian and Kirim Saran appear only once their own switch (below) is on for that account.
 
-Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu bawah), stored per agent code like the text size. Release: set `FEATURE_NAV=on` and restart; roll back with `off`.
+Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu bawah), stored per agent code like the text size. Roll back with `FEATURE_NAV=off` and a restart.
 
-Two more settings live in the Menu, each kept per phone:
+More settings live in the Menu, each kept per phone (the card layout is described above):
 
 - **Tampilan**: Terang (default), Gelap, or Ikuti HP. `static/js/hepi-theme.js` is added to every page's `<head>` so the page never flashes white. Dark mode inverts the page colors and turns photos, PDFs and the photo viewer back to their real colors. An account that is not on the new menu goes back to Terang.
 - **Kontak saya di narasi** (off by default): when on, Cari Listing ends narratives it copies, shares and shows with the agent's own contact text. The default is "Hubungi <nama>" and the agent's number from Data Agen. "Ubah teks kontak" lets each agent write their own (up to 8 lines, 500 characters) with `{nama}` and `{hp}` filled in; it is kept on the account (`hepi_agent_prefs`, MySQL only), so it is the same on every phone. The listing agent's original contact is still removed as before.
 
-## Log Harian, Pemilik, Leads, Jadwal Survey and Saran
+## Log Harian, Pemilik, Leads, Kebutuhan Buyer, Jadwal Survey and Saran
 
-Five features, each with its own switch: `off` (default, nobody), `preview` (`PREVIEW_CODES` only) or `on` (everyone the feature is for). Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
+Each feature has its own switch: `on` (the default: everyone the feature is for), `preview` (`PREVIEW_CODES` only) or `off` (nobody). A switch left out of `.env`, or set to anything else, counts as `on`. Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
 
-They need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. Without the tables these pages stay closed and the rest of the site runs as before.
+They need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_buyer_needs`, `hepi_buyer_matches`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. Without the tables these pages stay closed and the rest of the site runs as before.
 
 | Switch | What it adds |
 |---|---|
 | `FEATURE_ADMIN_LOG` | **Log Harian** for adminkantor: Nama (from the login), today's date, jam masuk, jam keluar and aktivitas hari ini, sent once a day and not editable. It replaces Aktivitas for them: History shows their logs, and they no longer get the 22:00 Aktivitas reminder. A push "Sebentar lagi jam 5 jangan lupa isi aktivitas" reaches whoever has not sent it at 16:45 Monday to Friday ("jam 3" at 14:45 on Saturday). `SUPER_CODES` see every adminkantor's logs on the same page, filtered by date and person, with who has not sent today; they can delete a log so it can be sent again (only today's can be). |
 | `FEATURE_PEMILIK` | **Pemilik**: optional Nama pemilik and No HP pemilik on Tambah Listing. They move to the listing when Input Listing saves it from that submission. The Pemilik page lists the agent's own listings with their owners (filter "Belum lengkap", WhatsApp and call buttons) so older listings can be completed. The listing detail on Cari Listing has a Pemilik button for its own agent. |
-| `FEATURE_LEADS` | **Leads**: each agent's buyers and renters, with source, needs, type (the Cari Listing types), budget in juta, status (Baru, Dihubungi, Survey, Negosiasi, Closing, Batal), a HOT mark, WhatsApp, the next follow-up date, a timeline of notes, and listings offered to the lead. At 08:00 WIB an agent with follow-ups due gets one push. |
+| `FEATURE_LEADS` | **Leads**: each agent's buyers and renters, with source, needs, type (the Cari Listing types), budget in juta, status (Baru, Dihubungi, Survey, Negosiasi, Closing, Batal), a HOT mark, WhatsApp, the next follow-up date, a timeline of notes, and listings offered to the lead. "Cari & tawarkan listing" opens Cari Listing in an offer mode (`/?tawarkan=<lead id>`): the filters start from the lead (Jual for beli, Sewa for sewa, the type, the area as keyword, KT, and the budget ±30%), every card gets a "Tawarkan" button, and the banner shows how many listings are offered with a Selesai button back to the lead. Its filters are kept apart from the agent's normal Cari Listing filters. At 08:00 WIB an agent with follow-ups due gets one push. |
+| `FEATURE_BUYER` | **Kebutuhan Buyer** (Menu → Klien): what a buyer or renter is looking for, saved like a Cari Listing search: Jual/Sewa, types, area keywords, price range in juta, minimum LT, LB, KT and KM, hadap and furnished. Jual/Sewa and at least one of area, type or maximum price are required. It can stand alone or be linked to one of the agent's leads (a lead's detail has "Simpan sebagai kebutuhan buyer"). Listings of every agent are checked, with the price ±30% like the offer mode; a listing without a hadap still counts, as on Cari Listing, and sold listings never do. What already fits when a need is saved is shown but not pushed. After that, the 10-minute cron finds listings that start to fit, new ones or ones a revision changed, and sends the agent one push per run ("2 listing baru cocok untuk Pak Andi"). `/?kebutuhan=<id>` shows a need's listings, newest first, with a "BARU COCOK" sticker on those not seen yet, and the offer buttons when the need is linked to a lead. A need is active for 90 days: it then turns itself off with a push, and Perpanjang (from 14 days before) or Aktifkan lagi starts another 90 days. Nonaktifkan and Hapus stop it at any time. Deleting the lead keeps the need under the lead's name. |
 | `FEATURE_SURVEY` | **Jadwal Survey**: survey appointments with a client (one of the agent's leads, or a name typed in), date, time, length, an optional listing, a meeting place and notes. Scheduling from a lead writes it in the lead's timeline, moves a Baru or Dihubungi lead to Survey and offers the listing to it. Pushes: at 19:00 the evening before and 07:00 on the day (one message listing that day's surveys), and 1 hour before each survey. Each survey has WhatsApp (with a reminder text), Maps, Selesai and Batal. |
 | `FEATURE_SURVEY_CALENDAR` | **Google Calendar** for Jadwal Survey (needs `FEATURE_SURVEY`; see below). |
 | `FEATURE_SARAN` | **Kirim Saran** (Menu → Lainnya): a text of up to 3000 characters and up to 5 photos, for every role. The photos and a `saran.txt` go to Drive in `GOOGLE_DRIVE_ROOT_FOLDER_ID` / `SARAN` / `<Bulan Tahun>` / `<tanggal jam KODE>`, shared by link like revision photos so the page can show them; the text is kept in `hepi_saran`. Agents see their own saran; `SUPER_CODES` see every saran on the same page and get a push "Saran baru" for each one. |
 
 "Ambil dari kontak HP": on Chrome for Android, the name and number fields of Leads, Pemilik, Jadwal Survey and the Tambah Listing owner fields can be filled from the phone's contacts. Other browsers (iPhone included) have no contact picker, so the button is hidden there.
 
-Privacy: Pemilik, Leads and Jadwal Survey are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads, owners or surveys. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links, and keeps its surveys under the client's name.
+Privacy: Pemilik, Leads, Kebutuhan Buyer and Jadwal Survey are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads, needs, owners or surveys. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links, and keeps its surveys under the client's name.
 
-The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once.
+The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part).
 
 ### Google Calendar (`FEATURE_SURVEY_CALENDAR`)
 
@@ -360,15 +371,11 @@ Setup in Google Cloud, on the project of the Sign-in with Google client (`SSO_GO
 1. APIs & Services → Library → enable **Google Calendar API**.
 2. Google Auth Platform → Data access → Add or remove scopes → add `https://www.googleapis.com/auth/calendar.app.created`. The console shows there whether Google rates it sensitive. A sensitive scope needs Google's verification before the app may say "verified"; until then agents see "Google hasn't verified this app" (Advanced → continue), and an unverified app may have at most 100 users.
 3. Clients → the Sign-in with Google client → Authorized redirect URIs → add `https://management.hepiproperty.com/auth/google/calendar/callback` (and the local one, `http://localhost:3000/auth/google/calendar/callback`, for testing). `CALENDAR_REDIRECT_URI` overrides it; by default it is `PUBLIC_ORIGIN` + `/auth/google/calendar/callback`.
-4. Set `FEATURE_SURVEY_CALENDAR=preview`, restart, and connect as HPSAM first.
+4. Restart and connect as HPSAM first to check it.
 
-Suggested release, after a deploy and a check of the log for the "tables could not be created" warning:
+Release: every switch is `on` unless `.env` says otherwise, so after a deploy everyone gets the new menu and every feature above. A `FEATURE_...=preview` or `=off` line left in the server's `.env` still wins: change it to `on`, or delete it, and restart. Check the log for the "tables could not be created" warning after the restart.
 
-1. `FEATURE_ADMIN_LOG=preview`, `FEATURE_PEMILIK=preview`, `FEATURE_LEADS=preview`, `FEATURE_SURVEY=preview`, `FEATURE_SARAN=preview` with `FEATURE_NAV=preview`: HPSAM and HPELS try Leads, Jadwal Survey, Pemilik, Kirim Saran, the Log Harian summary and Menu → Form Log Harian (the adminkantor form, read-only). Adminkantor cannot send a log in preview.
-2. `FEATURE_NAV=on` together with `FEATURE_ADMIN_LOG=on`, so adminkantor get Log Harian at the same time as their new menu. Then `FEATURE_PEMILIK=on`, `FEATURE_LEADS=on`, `FEATURE_SURVEY=on` and `FEATURE_SARAN=on` when ready.
-3. `FEATURE_SURVEY_CALENDAR=preview` after the Google Cloud setup above, then `on`.
-
-Roll back any of them by setting it to `off` and restarting; the data stays in the tables.
+To try a new feature with HPSAM and HPELS first, set its switch to `preview`. Roll back any of them by setting it to `off` and restarting; the data stays in the tables.
 
 ## Android APK later
 

@@ -92,12 +92,13 @@
 
     var admin = isListingEditor();
     var current = window.location.pathname.replace(/\/$/, "") || "/";
-    // Leads, Jadwal, Pemilik, Log Harian and Saran follow their own feature
-    // switches.
+    // Leads, Kebutuhan Buyer, Jadwal, Pemilik, Log Harian and Saran follow
+    // their own feature switches.
     var features = session.features || {};
     var links = [
       ["/", "Cari Listing", false],
       ["/leads", "Leads", false, features.leads === true],
+      ["/kebutuhan", "Kebutuhan Buyer", false, features.buyer === true],
       ["/jadwal", "Jadwal Survey", false, features.survey === true],
       ["/pemilik", "Pemilik", false, features.pemilik === true],
       ["/activity", "Aktivitas", false, !(features.adminLog === true && session.status === "adminkantor")],

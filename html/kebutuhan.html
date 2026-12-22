@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Kebutuhan Buyer</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .kbHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .kbHead button { width: auto; padding: 9px 16px; }
+    .kbNote { font-size: 0.88em; color: #546e7a; margin-top: 4px; }
+    .kbChips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; }
+    .kbChip { flex: none; border: 1px solid #b0bec5; background: #fff; color: #37474f; border-radius: 999px; padding: 7px 12px; font-weight: 600; cursor: pointer; width: auto; white-space: nowrap; }
+    .kbChip.active { background: #0d47a1; border-color: #0d47a1; color: #fff; }
+    .kbChip .kbNum { opacity: 0.75; font-weight: 500; }
+    .kbItem { border: 1px solid #dbe3ef; border-radius: 12px; padding: 10px 12px; margin-top: 10px; background: #fff; transition: box-shadow .3s; }
+    .kbItem.kbOff { background: #f7f8fa; }
+    .kbItem.kbFlash { box-shadow: 0 0 0 3px #4db6ac; }
+    .kbRow { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .kbName { font-weight: 700; color: #0d47a1; overflow-wrap: anywhere; }
+    .kbLead { font-size: 0.72em; font-weight: 700; color: #4527a0; background: #ede7f6; border-radius: 999px; padding: 2px 8px; margin-left: 6px; text-decoration: none; }
+    .kbMeta { font-size: 0.88em; color: #546e7a; margin-top: 3px; overflow-wrap: anywhere; }
+    .kbSoon { color: #c62828; font-weight: 700; }
+    .kbPill { flex: none; font-size: 0.75em; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #e0f2f1; color: #00695c; }
+    .kbPill.off { background: #eceff1; color: #546e7a; }
+    .kbMatches { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: #00897b; color: #fff; font-weight: 800; text-decoration: none; }
+    .kbMatches.none { background: #eceff1; color: #546e7a; }
+    .kbMatches b { margin-left: auto; background: #fff; color: #00695c; border-radius: 999px; padding: 2px 9px; font-size: 0.85em; }
+    .kbQuick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .kbQuick a, .kbQuick button { width: auto; padding: 7px 12px !important; font-size: 0.85em !important; line-height: 1.3; border-radius: 8px !important; text-decoration: none; box-shadow: none !important; display: inline-flex; align-items: center; }
+    .kbGhost { background: #fff; color: #37474f; border: 1px solid #b0bec5; }
+    .kbDanger { background: #fff; color: #c62828; border: 1px solid #ef9a9a; }
+    .kbBack { width: auto; padding: 7px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
+    .kbTitle { font-size: 1.3em; font-weight: 800; color: #0d47a1; margin-top: 10px; }
+    .kbForm { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+    .kbForm .kbFull { grid-column: 1 / -1; }
+    .kbForm input, .kbForm select, .kbForm textarea { width: 100%; box-sizing: border-box; }
+    .kbHint { font-size: 0.8em; color: #78909c; min-height: 1em; }
+    .kbOptions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kbOpt { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #b0bec5; border-radius: 999px; padding: 6px 12px; background: #fff; cursor: pointer; font-weight: 600; color: #37474f; }
+    .kbOpt input { width: auto; margin: 0; min-height: 0 !important; }
+    .kbOpt:has(input:checked) { background: #0d47a1; border-color: #0d47a1; color: #fff; }
+    .kbBottom { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+    .kbBottom button { width: auto; padding: 9px 16px; }
+    .kbTextarea { min-height: 70px; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk buka Kebutuhan Buyer</div>
+      <div class="sold-buttons">
+        <button onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/kebutuhan" target="_top">Kebutuhan Buyer</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="listView" class="filterBox">
+      <div class="kbHead">
+        <div class="filterTitle">Kebutuhan Buyer</div>
+        <button type="button" onclick="location.hash = '#baru'">+ Kebutuhan Baru</button>
+      </div>
+      <div class="kbNote">Simpan apa yang dicari buyer kamu. Listing dari semua agen dicek tiap 10 menit, dan kamu dapat notifikasi begitu ada yang cocok. Hanya kamu yang bisa melihat kebutuhan buyer kamu.</div>
+      <div id="chips" class="kbChips"></div>
+      <div id="list"><div class="emptyState">Memuat...</div></div>
+    </div>
+
+    <div id="formView" class="filterBox" style="display:none;">
+      <button type="button" class="kbBack" onclick="history.back()">‹ Kembali</button>
+      <div class="kbTitle" id="formTitle">Kebutuhan Baru</div>
+      <div class="kbForm">
+        <div class="specGroup"><div class="specLabel">Nama buyer *</div><input id="fNama" maxlength="160" autocomplete="off" placeholder="Pak Andi"></div>
+        <div class="specGroup" id="leadBox" style="display:none;"><div class="specLabel">Lead</div><select id="fLead"></select></div>
+        <div class="specGroup"><div class="specLabel">Jual / Sewa *</div>
+          <select id="fKategori"><option value="">-</option><option value="Jual">Jual (buyer beli)</option><option value="Sewa">Sewa</option></select></div>
+        <div class="specGroup kbFull"><div class="specLabel">Tipe</div><div class="kbOptions" id="fTipe"></div></div>
+        <div class="specGroup kbFull"><div class="specLabel">Area</div><input id="fArea" maxlength="255" placeholder="Citraland, Darmo (pisah dengan koma)"></div>
+        <div class="specGroup"><div class="specLabel">Harga minimal (juta)</div><input id="fMin" inputmode="decimal" maxlength="16" placeholder="Harga Min (juta)"><div class="kbHint" id="fMinHint"></div></div>
+        <div class="specGroup"><div class="specLabel">Harga maksimal (juta)</div><input id="fMax" inputmode="decimal" maxlength="16" placeholder="Harga Max (juta)"><div class="kbHint" id="fMaxHint"></div></div>
+        <div class="kbHint kbFull" id="toleranceHint"></div>
+        <div class="specGroup"><div class="specLabel">LT minimal (m²)</div><input id="fLt" inputmode="numeric" maxlength="8"></div>
+        <div class="specGroup"><div class="specLabel">LB minimal (m²)</div><input id="fLb" inputmode="numeric" maxlength="8"></div>
+        <div class="specGroup"><div class="specLabel">Kamar tidur minimal</div><input id="fKt" inputmode="numeric" maxlength="2"></div>
+        <div class="specGroup"><div class="specLabel">Kamar mandi minimal</div><input id="fKm" inputmode="numeric" maxlength="2"></div>
+        <div class="specGroup kbFull"><div class="specLabel">Hadap</div><div class="kbOptions" id="fHadap"></div></div>
+        <div class="specGroup"><div class="specLabel">Furnished</div>
+          <select id="fFurnished"><option value="">Bebas</option><option value="Ya">Ya</option><option value="Semi">Semi</option><option value="Tidak">Tidak</option></select></div>
+        <div class="specGroup kbFull"><div class="specLabel">Catatan</div><textarea id="fCatatan" maxlength="2000" class="kbTextarea" placeholder="Dekat sekolah, butuh carport 2 mobil..."></textarea></div>
+      </div>
+      <div class="kbBottom">
+        <button id="btnSave" type="button" onclick="saveNeed()">SIMPAN</button>
+        <button type="button" class="kbGhost" onclick="history.back()">Batal</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const DAY_MS = 24 * 3600 * 1000;
+  let needs = [];
+  let options = { tipe: [], hadap: [] };
+  let activeDays = 90;
+  let tolerance = 0.3;
+  let leadsOn = false;
+  let leadList = null;
+  let filter = "aktif";
+  let editing = null;
+
+  function shortRp(n) {
+    const v = Number(n);
+    if (!isFinite(v) || n === null || n === "") return "";
+    if (v >= 1e9) return "Rp " + (v / 1e9).toLocaleString("id-ID", { maximumFractionDigits: 3 }) + " M";
+    if (v >= 1e6) return "Rp " + (v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " jt";
+    return "Rp " + v.toLocaleString("id-ID");
+  }
+  function priceText(need) {
+    const a = need.hargaMin, b = need.hargaMax;
+    if (a == null && b == null) return "";
+    if (a != null && b != null) return shortRp(a) + " – " + shortRp(b).replace(/^Rp /, "");
+    return a != null ? "mulai " + shortRp(a) : "maks " + shortRp(b);
+  }
+  function formatDate(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    // In WIB.
+    const w = new Date(d.getTime() + 7 * 3600 * 1000);
+    return w.getUTCDate() + " " + BULAN[w.getUTCMonth()] + " " + w.getUTCFullYear();
+  }
+  function daysLeft(need) {
+    const t = Date.parse(need.expiresAt);
+    return isNaN(t) ? 0 : Math.ceil((t - Date.now()) / DAY_MS);
+  }
+
+  // ---- list ----
+
+  const FILTERS = [
+    ["aktif", "Aktif", function(n) { return n.aktif; }],
+    ["nonaktif", "Nonaktif", function(n) { return !n.aktif; }],
+    ["semua", "Semua", function() { return true; }]
+  ];
+
+  function renderChips() {
+    $("chips").innerHTML = FILTERS.map(function(f) {
+      return '<button type="button" class="kbChip' + (filter === f[0] ? " active" : "") + '" data-filter="' + f[0] + '">'
+        + escapeHtml(f[1]) + ' <span class="kbNum">' + needs.filter(f[2]).length + '</span></button>';
+    }).join("");
+  }
+
+  function needHtml(n) {
+    const what = [n.kategori, n.tipe, n.area].filter(Boolean).join(" · ");
+    const spec = [priceText(n), n.ltMin ? "LT ≥ " + n.ltMin : "", n.lbMin ? "LB ≥ " + n.lbMin : "",
+      n.ktMin ? "KT ≥ " + n.ktMin : "", n.kmMin ? "KM ≥ " + n.kmMin : "",
+      n.hadap ? "Hadap " + n.hadap : "", n.furnished ? "Furnished " + n.furnished : ""].filter(Boolean).join(" · ");
+    const left = daysLeft(n);
+    const until = n.aktif
+      ? '<div class="kbMeta' + (left <= 7 ? " kbSoon" : "") + '">Aktif sampai ' + escapeHtml(formatDate(n.expiresAt)) + " (sisa " + left + " hari)</div>"
+      : '<div class="kbMeta">Nonaktif' + (Date.parse(n.expiresAt) <= Date.now() ? " (sudah " + activeDays + " hari)" : "") + "</div>";
+    let matches;
+    if (n.matchCount == null) {
+      matches = '<a class="kbMatches none" target="_top" href="/?kebutuhan=' + n.id + '">🏠 Lihat listing yang cocok</a>';
+    } else {
+      matches = '<a class="kbMatches' + (n.matchCount ? "" : " none") + '" target="_top" href="/?kebutuhan=' + n.id + '">🏠 '
+        + n.matchCount + " listing cocok" + (n.newCount ? "<b>" + n.newCount + " baru</b>" : "") + "</a>";
+    }
+    return '<div class="kbItem' + (n.aktif ? "" : " kbOff") + '" id="k' + n.id + '">'
+      + '<div class="kbRow"><div class="kbName">' + escapeHtml(n.nama)
+      + (n.leadId ? '<a class="kbLead" target="_top" href="/leads#lead/' + n.leadId + '">Lead</a>' : "") + "</div>"
+      + '<span class="kbPill' + (n.aktif ? "" : " off") + '">' + (n.aktif ? "Aktif" : "Nonaktif") + "</span></div>"
+      + (what ? '<div class="kbMeta">' + escapeHtml(what) + "</div>" : "")
+      + (spec ? '<div class="kbMeta">' + escapeHtml(spec) + "</div>" : "")
+      + (n.catatan ? '<div class="kbMeta">' + escapeHtml(n.catatan) + "</div>" : "")
+      + until
+      + matches
+      + '<div class="kbQuick">'
+      + '<a class="kbGhost" href="#ubah/' + n.id + '">Ubah</a>'
+      + (n.aktif && left <= 14 ? '<button type="button" class="kbGhost" data-extend="' + n.id + '">Perpanjang ' + activeDays + " hari</button>" : "")
+      + (n.aktif
+        ? '<button type="button" class="kbGhost" data-active="' + n.id + '" data-on="0">Nonaktifkan</button>'
+        : '<button type="button" class="kbGhost" data-active="' + n.id + '" data-on="1">Aktifkan lagi (' + activeDays + " hari)</button>")
+      + '<button type="button" class="kbDanger" data-delete="' + n.id + '">Hapus</button>'
+      + "</div></div>";
+  }
+
+  function renderList() {
+    renderChips();
+    const f = FILTERS.find(function(x) { return x[0] === filter; }) || FILTERS[0];
+    const shown = needs.filter(f[2]);
+    $("list").innerHTML = shown.length
+      ? shown.map(needHtml).join("")
+      : '<div class="emptyState">' + (needs.length ? "Tidak ada kebutuhan di sini." : "Belum ada kebutuhan buyer. Tekan + Kebutuhan Baru untuk mulai.") + "</div>";
+  }
+
+  function loadList() {
+    return hepiApi("/api/kebutuhan", { body: {} }).then(function(res) {
+      needs = res.needs || [];
+      options = res.options || options;
+      activeDays = res.activeDays || activeDays;
+      tolerance = res.priceTolerance || tolerance;
+      leadsOn = res.leads === true;
+      renderList();
+    }).catch(function(err) {
+      const msg = errText(err);
+      $("list").innerHTML = '<div class="emptyState">' + escapeHtml(msg) + "</div>";
+      if (/login/i.test(msg)) $("loginModal").style.display = "block";
+    });
+  }
+
+  function flash(id) {
+    const el = $("k" + id);
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.classList.add("kbFlash");
+    setTimeout(function() { el.classList.remove("kbFlash"); }, 1800);
+  }
+
+  function replaceNeed(need) {
+    const i = needs.findIndex(function(n) { return n.id === need.id; });
+    // Keep the match counts until the list is loaded again.
+    if (i >= 0) needs[i] = Object.assign({}, needs[i], need);
+    renderList();
+  }
+
+  function setActive(id, on, button) {
+    if (!on && !confirm("Nonaktifkan kebutuhan ini? Kamu tidak dapat notifikasi lagi untuknya.")) return;
+    button.disabled = true;
+    hepiApi("/api/kebutuhan/status", { body: { id: id, aktif: on } }).then(function(res) {
+      replaceNeed(res.need);
+      if (on) loadList().then(function() { flash(id); });
+    }).catch(function(err) { button.disabled = false; showMessage(errText(err)); });
+  }
+
+  function extend(id, button) {
+    button.disabled = true;
+    hepiApi("/api/kebutuhan/extend", { body: { id: id } }).then(function(res) {
+      replaceNeed(res.need);
+      flash(id);
+    }).catch(function(err) { button.disabled = false; showMessage(errText(err)); });
+  }
+
+  function removeNeed(id) {
+    const need = needs.find(function(n) { return n.id === id; });
+    if (!confirm("Hapus kebutuhan " + (need ? need.nama : "") + "?\n\nTidak bisa dikembalikan.")) return;
+    hepiApi("/api/kebutuhan/delete", { body: { id: id } }).then(function() {
+      needs = needs.filter(function(n) { return n.id !== id; });
+      renderList();
+    }).catch(function(err) { showMessage(errText(err)); });
+  }
+
+  // ---- form ----
+
+  // Prices are typed in juta, like the Harga filter on Cari Listing.
+  function formatJuta(input) {
+    const raw = input.value.replace(/[^\d,]/g, "");
+    const comma = raw.indexOf(",");
+    const whole = (comma >= 0 ? raw.slice(0, comma) : raw).replace(/^0+(?=\d)/, "");
+    const fraction = comma >= 0 ? raw.slice(comma + 1).replace(/,/g, "").slice(0, 3) : "";
+    if (!whole && comma < 0) { input.value = ""; return; }
+    input.value = (whole ? Number(whole).toLocaleString("id-ID") : "0") + (comma >= 0 ? "," + fraction : "");
+  }
+  function jutaToRupiah(value) {
+    const text = String(value || "").replace(/\./g, "").replace(",", ".").trim();
+    if (!text || text === ".") return "";
+    const n = Number(text);
+    return isFinite(n) ? String(Math.round(n * 1e6)) : "";
+  }
+  function rupiahToJuta(value) {
+    if (value == null || value === "") return "";
+    return (Number(value) / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 3 });
+  }
+  function priceHints() {
+    [["fMin", "fMinHint"], ["fMax", "fMaxHint"]].forEach(function(pair) {
+      const rupiah = jutaToRupiah($(pair[0]).value);
+      $(pair[1]).textContent = rupiah ? shortRp(Number(rupiah)) : "";
+    });
+    const a = Number(jutaToRupiah($("fMin").value)) || 0;
+    const b = Number(jutaToRupiah($("fMax").value)) || 0;
+    const pct = Math.round(tolerance * 100);
+    $("toleranceHint").textContent = (a || b)
+      ? "Yang dicek: " + (a ? shortRp(a * (1 - tolerance)) : "Rp 0") + " – " + (b ? shortRp(b * (1 + tolerance)) : "berapa saja") + " (harga ±" + pct + "%)."
+      : "Listing dengan harga sampai " + pct + "% di luar rentang ini tetap dianggap cocok.";
+  }
+
+  function optionsHtml(name, list, picked) {
+    const chosen = safeStr(picked).split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+    return list.map(function(v) {
+      return '<label class="kbOpt"><input type="checkbox" name="' + name + '" value="' + escapeHtml(v) + '"'
+        + (chosen.indexOf(v) >= 0 ? " checked" : "") + ">" + escapeHtml(v) + "</label>";
+    }).join("");
+  }
+  function pickedValues(name) {
+    return Array.from(document.querySelectorAll('input[name="' + name + '"]:checked')).map(function(i) { return i.value; }).join(", ");
+  }
+
+  function fillLeadSelect(selected) {
+    if (!leadsOn) { $("leadBox").style.display = "none"; return Promise.resolve(); }
+    $("leadBox").style.display = "";
+    const draw = function() {
+      const list = (leadList || []).slice();
+      if (selected && !list.some(function(l) { return l.id === selected; })) list.unshift({ id: selected, nama: "Lead #" + selected });
+      $("fLead").innerHTML = '<option value="">— Tanpa lead —</option>' + list.map(function(l) {
+        return '<option value="' + l.id + '">' + escapeHtml(l.nama) + "</option>";
+      }).join("");
+      $("fLead").value = selected ? String(selected) : "";
+    };
+    if (leadList) { draw(); return Promise.resolve(); }
+    draw();
+    return hepiApi("/api/leads", { body: {} }).then(function(res) {
+      leadList = (res.leads || []).filter(function(l) { return l.status !== "batal" || l.id === selected; })
+        .map(function(l) { return { id: l.id, nama: l.nama }; });
+      draw();
+    }).catch(function() { leadList = []; draw(); });
+  }
+
+  function fillForm(need) {
+    need = need || {};
+    editing = need.id ? need : null;
+    $("formTitle").textContent = need.id ? "Ubah Kebutuhan" : "Kebutuhan Baru";
+    $("fNama").value = need.nama || "";
+    $("fKategori").value = need.kategori || "";
+    $("fTipe").innerHTML = optionsHtml("tipe", options.tipe || [], need.tipe);
+    $("fArea").value = need.area || "";
+    $("fMin").value = rupiahToJuta(need.hargaMin);
+    $("fMax").value = rupiahToJuta(need.hargaMax);
+    $("fLt").value = need.ltMin || "";
+    $("fLb").value = need.lbMin || "";
+    $("fKt").value = need.ktMin || "";
+    $("fKm").value = need.kmMin || "";
+    $("fHadap").innerHTML = optionsHtml("hadap", options.hadap || [], need.hadap);
+    $("fFurnished").value = need.furnished || "";
+    $("fCatatan").value = need.catatan || "";
+    priceHints();
+    return fillLeadSelect(need.leadId || null);
+  }
+
+  // A lead's wishes as a new need: Beli -> Jual, Sewa -> Sewa, its type,
+  // area, budget and bedrooms.
+  function needFromLead(lead) {
+    return {
+      leadId: lead.id,
+      nama: lead.nama,
+      kategori: lead.kebutuhan === "beli" ? "Jual" : (lead.kebutuhan === "sewa" ? "Sewa" : ""),
+      tipe: (options.tipe || []).indexOf(lead.tipe) >= 0 ? lead.tipe : "",
+      area: lead.area || "",
+      hargaMin: lead.budgetMin,
+      hargaMax: lead.budgetMax,
+      ktMin: parseInt(lead.kamarTidur, 10) > 0 ? parseInt(lead.kamarTidur, 10) : null,
+      catatan: ""
+    };
+  }
+
+  function saveNeed() {
+    const body = {
+      nama: $("fNama").value.trim(),
+      leadId: leadsOn && $("fLead").value ? Number($("fLead").value) : null,
+      kategori: $("fKategori").value,
+      tipe: pickedValues("tipe"),
+      area: $("fArea").value.trim(),
+      hargaMin: jutaToRupiah($("fMin").value),
+      hargaMax: jutaToRupiah($("fMax").value),
+      ltMin: $("fLt").value.trim(),
+      lbMin: $("fLb").value.trim(),
+      ktMin: $("fKt").value.trim(),
+      kmMin: $("fKm").value.trim(),
+      hadap: pickedValues("hadap"),
+      furnished: $("fFurnished").value,
+      catatan: $("fCatatan").value.trim()
+    };
+    if (editing) body.id = editing.id;
+    if (!body.nama && !body.leadId) return showMessage("Isi nama buyer atau pilih lead.");
+    if (!body.kategori) return showMessage("Pilih Jual atau Sewa.");
+    if (!body.area && !body.tipe && !body.hargaMax) return showMessage("Isi minimal salah satu: area, tipe, atau harga maksimal.");
+    $("btnSave").disabled = true;
+    hepiApi("/api/kebutuhan/save", { body: body }).then(function(res) {
+      $("btnSave").disabled = false;
+      const id = res.need.id;
+      loadList().then(function() {
+        filter = "aktif";
+        location.replace("#k" + id);
+      });
+    }).catch(function(err) {
+      $("btnSave").disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  // ---- views ----
+
+  function show(view) {
+    $("listView").style.display = view === "list" ? "" : "none";
+    $("formView").style.display = view === "form" ? "" : "none";
+    if (view === "form") window.scrollTo(0, 0);
+  }
+
+  function route() {
+    const hash = location.hash;
+    let m;
+    if (hash === "#baru") {
+      fillForm(null);
+      show("form");
+      $("fNama").focus();
+    } else if ((m = /^#baru\/lead\/(\d+)$/.exec(hash))) {
+      hepiApi("/api/leads/get", { body: { id: Number(m[1]) } }).then(function(res) {
+        fillForm(needFromLead(res.lead));
+        show("form");
+      }).catch(function(err) { showMessage(errText(err)); location.replace("#baru"); });
+    } else if ((m = /^#ubah\/(\d+)$/.exec(hash))) {
+      const id = Number(m[1]);
+      hepiApi("/api/kebutuhan/get", { body: { id: id } }).then(function(res) {
+        fillForm(res.need);
+        show("form");
+      }).catch(function(err) { showMessage(errText(err)); location.replace("#"); });
+    } else {
+      editing = null;
+      show("list");
+      if ((m = /^#k(\d+)$/.exec(hash))) {
+        const id = Number(m[1]);
+        const need = needs.find(function(n) { return n.id === id; });
+        if (need && !FILTERS.find(function(f) { return f[0] === filter; })[2](need)) filter = "semua";
+        renderList();
+        flash(id);
+      } else {
+        renderList();
+      }
+    }
+  }
+
+  document.addEventListener("click", function(e) {
+    const t = e.target.closest ? e.target : null;
+    if (!t) return;
+    let el;
+    if ((el = t.closest("[data-filter]"))) { filter = el.getAttribute("data-filter"); return renderList(); }
+    if ((el = t.closest("[data-extend]"))) return extend(Number(el.getAttribute("data-extend")), el);
+    if ((el = t.closest("[data-active]"))) return setActive(Number(el.getAttribute("data-active")), el.getAttribute("data-on") === "1", el);
+    if ((el = t.closest("[data-delete]"))) return removeNeed(Number(el.getAttribute("data-delete")));
+  });
+  ["fMin", "fMax"].forEach(function(id) {
+    $(id).addEventListener("input", function() { formatJuta($(id)); priceHints(); });
+  });
+  ["fLt", "fLb", "fKt", "fKm"].forEach(function(id) {
+    $(id).addEventListener("input", function() { $(id).value = $(id).value.replace(/\D/g, ""); });
+  });
+  $("fLead").addEventListener("change", function() {
+    const lead = (leadList || []).find(function(l) { return String(l.id) === $("fLead").value; });
+    if (lead && !$("fNama").value.trim()) $("fNama").value = lead.nama;
+  });
+  window.addEventListener("hashchange", route);
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("list").innerHTML = '<div class="emptyState">Login dulu untuk buka Kebutuhan Buyer.</div>';
+      return;
+    }
+    loadList().then(route);
+  });
+</script>
+</body>
+</html>
