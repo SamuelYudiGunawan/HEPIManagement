@@ -11,6 +11,9 @@
   // Waiting Review Form / Review Revisi requests, for editors.
   var queueCounts = null;
   var queueCountsStarted = false;
+  // Menu badges of Pengingat and Pengumuman, plus the "Penting"
+  // announcement still to be shown as a pop-up.
+  var menuInfo = null;
   var lastRefreshAt = 0;
 
   function currentReturnTo() {
@@ -54,6 +57,18 @@
     return session.canInputClosing === true || isAdminStatus();
   }
 
+  // A feature this account has (FEATURE_... on the server).
+  function hasFeature(name) {
+    return !!(session.features && session.features[name] === true);
+  }
+
+  // What a listing marked "sold" is called: a Sewa listing is rented out
+  // (FEATURE_TERSEWA), anything else is SOLD.
+  function soldWord(item) {
+    var sewa = String((item && item.kategori) || "").trim().toLowerCase() === "sewa";
+    return sewa && hasFeature("tersewa") ? "TERSEWA" : "SOLD";
+  }
+
   function isListingEditor() {
     var status = String(session.status || "").toLowerCase().trim();
     return session.listingEditor === true || status === "admin" || status === "adminkantor";
@@ -92,15 +107,19 @@
 
     var admin = isListingEditor();
     var current = window.location.pathname.replace(/\/$/, "") || "/";
-    // Leads, Kebutuhan Buyer, Jadwal, Pemilik, Log Harian and Saran follow
-    // their own feature switches.
+    // Leads, Kebutuhan Buyer, Jadwal, Pemilik, Log Harian and the other
+    // newer pages follow their own feature switches.
     var features = session.features || {};
     var links = [
       ["/", "Cari Listing", false],
+      ["/pengingat", "Pengingat", false, features.pengingat === true],
+      ["/pengumuman", "Pengumuman", false, features.pengumuman === true],
+      ["/peta", "Peta", false, features.peta === true],
       ["/leads", "Leads", false, features.leads === true],
       ["/kebutuhan", "Kebutuhan Buyer", false, features.buyer === true],
       ["/jadwal", "Jadwal Survey", false, features.survey === true],
       ["/pemilik", "Pemilik", false, features.pemilik === true],
+      ["/kalkulator", "Kalkulator KPR", false, features.kalkulator === true],
       ["/activity", "Aktivitas", false, !(features.adminLog === true && session.status === "adminkantor")],
       ["/log-harian", "Log Harian", false, features.adminLog === true],
       ["/scores", "Skor", false],
@@ -114,12 +133,18 @@
       ["/revisi-listing", "Revisi", false],
       ["/revisi-review", "Review Revisi", true],
       ["/import-monitor", "Monitor Import", true],
+      ["/dashboard", "Dashboard", false, features.dashboard === true],
       ["/kelola-agen", "Kelola Agen", false, session.canManageAgents === true],
       ["/saran", "Saran", false, features.saran === true]
     ];
 
     var counts = queueCounts || {};
-    var countFor = { "/form-listing-review": counts.forms, "/revisi-review": counts.revisions };
+    var info = menuInfo || {};
+    var countFor = {
+      "/form-listing-review": counts.forms, "/revisi-review": counts.revisions,
+      "/pengingat": info.pengingat, "/pengumuman": info.pengumuman
+    };
+    var countTitle = { "/pengingat": "pengingat", "/pengumuman": "belum dibaca" };
 
     nav.innerHTML = links
       .filter(function (link) { return (!link[2] || admin) && (link[3] !== false); })
@@ -127,7 +152,7 @@
         var active = current === link[0] ? " active" : "";
         var count = Number(countFor[link[0]]) || 0;
         var badge = count > 0
-          ? ' <span class="navCount" title="' + count + ' menunggu review">' + (count > 99 ? "99+" : count) + '</span>'
+          ? ' <span class="navCount" title="' + count + ' ' + (countTitle[link[0]] || "menunggu review") + '">' + (count > 99 ? "99+" : count) + '</span>'
           : "";
         return '<a class="appNavLink' + active + '" href="' + link[0] + '" target="_top">' + link[1] + badge + '</a>';
       })
@@ -150,15 +175,28 @@
     }).catch(function () {});
   }
 
+  // One small request for both badges and the pop-up. Pages that change
+  // what is waiting (Pengingat, Pengumuman) call it again.
+  function loadMenuInfo() {
+    var features = session.features || {};
+    if (!session.loggedIn || typeof window.hepiApi !== "function") return;
+    if (features.pengingat !== true && features.pengumuman !== true) return;
+    window.hepiApi("/api/me/badges").then(function (info) {
+      menuInfo = info || null;
+      renderNavbarLinks();
+    }).catch(function () {});
+  }
+
   // Coming back to the app (switching tabs, reopening the home-screen app)
-  // refreshes the notification badge and the review counts, at most once
-  // a minute.
+  // refreshes the notification badge, the review counts and the menu
+  // badges, at most once a minute.
   function refreshOnReturn() {
     if (document.visibilityState !== "visible" || !session.loggedIn) return;
     if (Date.now() - lastRefreshAt < 60000) return;
     lastRefreshAt = Date.now();
     loadNotifications();
     loadQueueCounts();
+    loadMenuInfo();
   }
   document.addEventListener("visibilitychange", refreshOnReturn);
 
@@ -210,6 +248,7 @@
       queueCountsStarted = true;
       lastRefreshAt = Date.now();
       loadQueueCounts();
+      loadMenuInfo();
     }
     var nav = document.querySelector(".appNav");
     if (!nav) return;
@@ -410,7 +449,11 @@
     isAdmin: isAdminStatus,
     canInputClosing: canInputClosing,
     isListingEditor: isListingEditor,
+    hasFeature: hasFeature,
+    soldWord: soldWord,
     getQueueCounts: function () { return queueCounts || {}; },
+    getMenuInfo: function () { return menuInfo || {}; },
+    refreshMenuInfo: loadMenuInfo,
     isAttendanceVisible: function () { return attendanceNavVisible; },
     getNama: function () { return session.nama || session.agentCode || ""; },
     getAgentCode: function () { return session.agentCode || ""; },

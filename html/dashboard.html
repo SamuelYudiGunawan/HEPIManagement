@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .db { font-size: 15px; color: #263238; max-width: 1100px; }
+    #content { display: flex; flex-direction: column; gap: 12px; }
+    /* styles-v2.css makes every button wide and tall, with !important. */
+    #db button { width: auto !important; min-height: 0 !important; padding: 8px 12px !important; font-size: 0.93em !important; line-height: 1.25 !important; border-radius: 10px !important; box-shadow: none !important; transform: none !important; }
+    .dbMonth { display: flex; align-items: center; gap: 10px; }
+    .dbMonth > div { flex: 1; min-width: 0; text-align: center; }
+    .dbMonth b { display: block; font-size: 1.27em; font-weight: 900; color: #1565c0; }
+    .dbMonth small { display: block; font-size: 0.87em; color: #607d8b; }
+    #db .dbStep { flex: 0 0 auto; width: 46px !important; height: 44px; padding: 0 !important; font-size: 1.6em !important; line-height: 1 !important; background: #fff; color: #1565c0; border: 1px solid #cfdbe8; }
+    #db .dbStep:disabled { opacity: 0.35; }
+    .dbNote { padding: 10px 14px; border-radius: 12px; background: #fff3e0; color: #8a4b00; font-size: 0.93em; line-height: 1.4; }
+    .dbHint { margin: 0 2px; font-size: 0.87em; line-height: 1.4; color: #607d8b; }
+    .dbCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #db .dbCard { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100% !important; padding: 11px 13px !important; text-align: left; font-size: 1em !important; font-weight: 400; background: #fff; color: #263238; border: 2px solid #fff; border-radius: 14px !important; box-shadow: 0 4px 16px rgba(0,0,0,.06) !important; }
+    #db .dbCard.on { border-color: #1565c0; }
+    .dbCard span { display: block; font-size: 0.9em; font-weight: 700; color: #546e7a; }
+    .dbCard strong { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 2px 0 3px; font-size: 1.8em; font-weight: 900; line-height: 1.1; }
+    .dbCard strong i { font-style: normal; font-size: 0.55em; font-weight: 700; color: #78909c; }
+    .dbCard em { font-style: normal; font-size: 0.5em; font-weight: 800; color: #607d8b; white-space: nowrap; }
+    .dbCard em.up { color: #2e7d32; }
+    .dbCard em.down { color: #c62828; }
+    .dbCard small { display: block; font-size: 0.83em; line-height: 1.35; color: #607d8b; }
+    .dbHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .dbHead b { font-size: 1.13em; font-weight: 800; color: #1565c0; }
+    #db .dbCsv { flex: 0 0 auto; background: #fff; color: #1565c0; border: 1px solid #90caf9; }
+    .dbChips { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 10px; padding: 2px; scrollbar-width: none; }
+    .dbChips::-webkit-scrollbar { display: none; }
+    #db .dbChips button { flex: 0 0 auto; padding: 7px 12px !important; border-radius: 999px !important; background: #fff; color: #37474f; border: 1px solid #cfdbe8; }
+    #db .dbChips button.on { background: #1565c0; color: #fff; border-color: #1565c0; }
+    #chart svg { display: block; width: 100%; }
+    #chart g { cursor: pointer; }
+    #chart text { fill: #546e7a; font-weight: 700; text-anchor: middle; }
+    #chart text.on { fill: #1565c0; font-weight: 900; }
+    .dbBar { fill: #bbd5f2; }
+    .dbBar.on { fill: #1565c0; }
+    .dbLine { stroke: #dbe3ec; }
+    .dbLate { margin-bottom: 10px; padding: 9px 12px; border-radius: 10px; background: #ffebee; color: #b71c1c; font-size: 0.93em; line-height: 1.4; }
+    .dbScroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
+    .dbTable { width: 100%; border-collapse: collapse; font-size: 0.93em; }
+    .dbTable th, .dbTable td { padding: 8px 7px; text-align: center; vertical-align: top; border-bottom: 1px solid #e4eaf1; white-space: nowrap; }
+    .dbTable thead th { padding: 2px 1px; background: #e3f0ff; color: #1565c0; vertical-align: middle; }
+    #db .dbTable thead button { padding: 7px 6px !important; background: transparent; color: #1565c0; font-size: 1em !important; font-weight: 800; }
+    .dbTable thead span { display: inline-block; padding: 7px 6px; font-weight: 800; }
+    /* The name stays in view while the other columns scroll. */
+    .dbTable th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; background: #fff; min-width: 7.5em; max-width: 9.5em; white-space: normal; overflow-wrap: anywhere; font-weight: 800; color: #263238; }
+    .dbTable thead th:first-child { background: #e3f0ff; color: #1565c0; }
+    .dbTable small { display: block; margin-top: 2px; font-size: 0.86em; font-weight: 400; color: #78909c; }
+    .dbTable td.wide { text-align: left; white-space: normal; min-width: 12em; }
+    .dbTable .telat { color: #c62828; font-weight: 800; }
+    .dbTable tbody th.telat { box-shadow: inset 4px 0 0 #e53935; padding-left: 11px; }
+    .dbTable tfoot th, .dbTable tfoot td { font-weight: 800; border-bottom: 0; background: #f4f8fc; }
+    .dbReview { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .dbReview a { display: block; padding: 11px 13px; border: 1px solid #dbe3ec; border-radius: 12px; color: #263238; text-decoration: none; }
+    .dbReview b { display: block; margin-bottom: 4px; color: #1565c0; }
+    .dbReview p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; font-size: 0.93em; line-height: 1.35; }
+    .dbReview p span { color: #546e7a; }
+    .dbReview p strong { text-align: right; }
+    .dbReview p small { display: block; font-weight: 400; color: #78909c; }
+    .dbSources { display: grid; gap: 6px; margin: 4px 0 12px; }
+    .dbSources div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 2.2em; gap: 8px; align-items: center; font-size: 0.93em; }
+    .dbSources i { display: block; height: 10px; border-radius: 9px; background: #e4eaf1; overflow: hidden; }
+    .dbSources i u { display: block; height: 100%; border-radius: 9px; background: #1565c0; }
+    .dbSources strong { text-align: right; }
+    .dbEmpty { padding: 14px 4px; text-align: center; color: #607d8b; }
+    @media (min-width: 700px) {
+      .dbCards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .dbReview { grid-template-columns: 1fr 1fr; }
+      .dbChips { flex-wrap: wrap; }
+      .dbSwipe { display: none; }
+    }
+    html[data-text-size="large"] .db { font-size: 19px; }
+    html[data-text-size="xlarge"] .db { font-size: 22px; }
+    @media (max-width: 480px) {
+      html[data-text-size="xlarge"] .dbCards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk lihat dashboard</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login(window.location.pathname + window.location.search)" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/dashboard" target="_top">Dashboard</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap db" id="db">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+    <div id="content" style="display:none;">
+      <div class="dbMonth">
+        <button type="button" class="dbStep" id="btnPrev" aria-label="Bulan sebelumnya">‹</button>
+        <div aria-live="polite"><b id="monthLabel"></b><small id="monthNote"></small></div>
+        <button type="button" class="dbStep" id="btnNext" aria-label="Bulan berikutnya">›</button>
+      </div>
+      <div id="logNote" class="dbNote" style="display:none;"></div>
+      <div id="cards" class="dbCards"></div>
+      <p id="cardNote" class="dbHint"></p>
+
+      <section class="filterBox" id="boxTrend">
+        <div class="dbHead"><b id="trendTitle"></b><button type="button" class="dbCsv" data-csv="tren">Unduh CSV</button></div>
+        <div id="metrics" class="dbChips"></div>
+        <div id="chart"></div>
+        <p id="chartNote" class="dbHint"></p>
+      </section>
+
+      <section class="filterBox">
+        <div class="dbHead"><b id="agentTitle"></b><button type="button" class="dbCsv" data-csv="agen">Unduh CSV</button></div>
+        <div id="late" class="dbLate" style="display:none;"></div>
+        <div class="dbScroll"><table id="agents" class="dbTable"></table></div>
+        <p class="dbHint dbSwipe" style="margin-top:8px;">Geser tabel ke samping untuk kolom lain. Ketuk judul kolom untuk mengurutkan.</p>
+      </section>
+
+      <section class="filterBox">
+        <div class="dbHead"><b>Review</b></div>
+        <div id="review" class="dbReview"></div>
+      </section>
+
+      <section class="filterBox" id="boxLeads">
+        <div class="dbHead"><b>Leads</b><button type="button" class="dbCsv" data-csv="leads">Unduh CSV</button></div>
+        <div id="leadScope" class="dbChips"></div>
+        <div id="leads"></div>
+      </section>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  // An agent who has not filled in Aktivitas for longer than this is red.
+  const LATE_DAYS = 3;
+
+  let D = null;          // the answer of /api/dashboard
+  let at = 0;            // the month on screen (index in D.months)
+  let first = 1;         // the oldest month to show; month 0 is only there to compare with
+  let metric = "baru";   // what the trend shows
+  let sortBy = "skor";
+  let sortDown = true;
+  let leadScope = "bulan";
+
+  function num(n) { return n == null ? "–" : Number(n).toLocaleString("id-ID"); }
+  function short(key) { return BULAN[Number(key.slice(5, 7)) - 1]; }
+  function isRunning(i) { return i === D.months.length - 1; }
+  function sum(list, pick) { return list.reduce(function(total, item) { return total + pick(item); }, 0); }
+
+  // ---------- the measures (cards and trend) ----------
+
+  function leadsIn(key, column) {
+    return D.leads ? sum(D.leads.rows.filter(function(r) { return r[1] === key; }), function(r) { return r[column]; }) : null;
+  }
+
+  // of: the number of a month. same: the same days of last month, for things
+  // that add up during the month. A stock (stok) is a count at one moment.
+  const METRICS = {
+    aktif: { label: "Listing aktif", stok: true, of: function(m) { return m.listing.aktif; } },
+    baru: { label: "Listing baru", of: function(m) { return m.listing.baru; }, same: function() { return D.same.listing.baru; } },
+    sold: { label: "SOLD", of: function(m) { return m.listing.sold; }, same: function() { return D.same.listing.sold; } },
+    tersewa: { label: "Tersewa", of: function(m) { return m.listing.tersewa; }, same: function() { return D.same.listing.tersewa; } },
+    hot: { label: "HOT aktif", stok: true, of: function(m) { return m.listing.hot; } },
+    closing: { label: "Closing", of: function(m) { return m.totals.closing; }, same: function() { return D.same.totals.closing; } },
+    leads: { label: "Leads masuk", of: function(m) { return leadsIn(m.key, 4); }, same: function() { return leadsIn(D.sameDay.slice(0, 7), 5); } },
+    lulus: { label: "Lulus target", of: function(m) { return m.lulus; }, same: function() { return D.same.lulus; } },
+    survey: { label: "Survey", of: function(m) { return m.totals.survey; } },
+    konten: { label: "Konten", of: function(m) { return m.totals.konten; } },
+    posting: { label: "Posting", of: function(m) { return m.totals.posting; } }
+  };
+  const CARDS = ["aktif", "baru", "sold", "tersewa", "hot", "closing", "leads", "lulus"];
+  const CHIPS = ["baru", "sold", "tersewa", "aktif", "hot", "closing", "leads", "lulus", "survey", "konten", "posting"];
+
+  function available(key) { return key !== "leads" || !!D.leads; }
+
+  // The current month is compared with the same days of last month: half a
+  // month against a whole one would always look like a drop.
+  function sameDays() {
+    const day = Number(D.sameDay.slice(8, 10));
+    const last = new Date(Date.UTC(Number(D.sameDay.slice(0, 4)), Number(D.sameDay.slice(5, 7)), 0)).getUTCDate();
+    return day >= last ? "" : (day === 1 ? "1 " : "1–" + day + " ") + short(D.sameDay);
+  }
+
+  function cardHtml(key) {
+    const m = METRICS[key], month = D.months[at], prev = D.months[at - 1];
+    const now = m.of(month), whole = m.of(prev);
+    const part = isRunning(at) && m.same && sameDays();
+    const before = part ? m.same() : whole;
+    const diff = now == null || before == null ? null : now - before;
+    const tone = m.stok ? "" : diff > 0 ? "up" : diff < 0 ? "down" : "";
+    const arrow = diff == null ? "" : '<em class="' + tone + '">' + (diff > 0 ? "▲ " + num(diff) : diff < 0 ? "▼ " + num(-diff) : "sama") + "</em>";
+    const compare = whole == null ? (now == null ? "Belum terbaca" : "")
+      : m.stok ? "Akhir " + short(prev.key) + ": " + num(whole)
+      : (part ? part + ": " + num(before) + " · " : "") + short(prev.key) + ": " + num(whole);
+    let split = "";
+    if (key === "aktif" && now != null) split = [now - month.listing.aktifSewa, month.listing.aktifSewa];
+    if (key === "baru") split = [now - month.listing.baruSewa, month.listing.baruSewa];
+    return '<button type="button" class="dbCard' + (metric === key ? " on" : "") + '" data-metric="' + key + '" aria-pressed="' + (metric === key) + '">'
+      + "<span>" + m.label + "</span>"
+      + "<strong>" + num(now) + (key === "lulus" ? "<i>dari " + month.agents.length + "</i>" : "") + arrow + "</strong>"
+      + (compare ? "<small>" + compare + "</small>" : "")
+      + (split ? "<small>Jual " + num(split[0]) + " · Sewa " + num(split[1]) + "</small>" : "")
+      + "</button>";
+  }
+
+  function renderSummary() {
+    const month = D.months[at];
+    $("monthLabel").textContent = month.label;
+    $("monthNote").textContent = isRunning(at) ? "Masih berjalan, sampai tanggal " + Number(D.today.slice(8, 10)) : "";
+    $("btnPrev").disabled = at <= first;
+    $("btnNext").disabled = isRunning(at);
+    $("cards").innerHTML = CARDS.filter(available).map(cardHtml).join("");
+    const same = isRunning(at) && sameDays();
+    $("cardNote").textContent = "▲▼ dibandingkan dengan " + (same ? "tanggal yang sama bulan lalu (" + same + ")" : "bulan sebelumnya")
+      + ". Listing aktif dan HOT dibandingkan dengan akhir bulan sebelumnya. Ketuk kartu untuk melihat trennya.";
+    const missing = [!D.logs.sold && "LOG SOLD", !D.logs.hot && "LOG HOT"].filter(Boolean);
+    $("logNote").style.display = missing.length ? "" : "none";
+    $("logNote").textContent = missing.length
+      ? "Sheet " + missing.join(" dan ") + " belum bisa dibaca, jadi " + (D.logs.sold ? "angka HOT bulan lalu" : "angka SOLD, Tersewa, dan listing aktif bulan lalu")
+        + " belum tampil. Angka lainnya tetap benar. Coba buka lagi sebentar." : "";
+  }
+
+  // ---------- trend ----------
+
+  // "1.120" does not fit above a narrow bar.
+  function barLabel(n) {
+    if (n == null) return "–";
+    return n >= 1000 ? (Math.round(n / 100) / 10).toLocaleString("id-ID") + "rb" : num(n);
+  }
+
+  function renderTrend() {
+    const m = METRICS[metric];
+    $("metrics").innerHTML = CHIPS.filter(available).map(function(key) {
+      return '<button type="button" data-metric="' + key + '" aria-pressed="' + (metric === key) + '"' + (metric === key ? ' class="on"' : "") + ">" + METRICS[key].label + "</button>";
+    }).join("");
+    const width = Math.max(260, $("chart").clientWidth);
+    const letter = parseFloat(getComputedStyle($("chart")).fontSize) * 0.74;
+    // 12 months, or 6 when large text would not fit under that many bars.
+    const total = D.months.length - first;
+    const count = width / total < letter * 2.25 ? Math.min(6, total) : total;
+    const from = Math.max(first, Math.min(at, D.months.length - count));
+    const list = D.months.slice(from, from + count);
+    const values = list.map(m.of);
+    const top = letter * 2, bottom = letter * 3.4, body = width > 600 ? 150 : 120, step = width / list.length;
+    const bar = Math.min(52, step * 0.68);
+    const most = Math.max.apply(null, values.map(function(v) { return v || 0; }).concat([1]));
+    const height = top + body + bottom, base = top + body;
+    $("trendTitle").textContent = "Tren " + m.label + ", " + list.length + " bulan";
+    $("chart").innerHTML = '<svg viewBox="0 0 ' + width + " " + height + '" height="' + height + '" font-size="' + letter + '" role="img" aria-label="'
+      + escapeHtml(m.label + ": " + list.map(function(x, i) { return x.label + " " + num(values[i]); }).join(", ")) + '">'
+      + list.map(function(x, i) {
+        const mid = step * i + step / 2, on = from + i === at, h = values[i] ? Math.max(3, values[i] / most * body) : 0;
+        const year = i === 0 || x.key.slice(5) === "01" ? x.key.slice(0, 4) : "";
+        return '<g data-month="' + (from + i) + '"><rect x="' + step * i + '" y="0" width="' + step + '" height="' + height + '" fill="none" pointer-events="all"/>'
+          + '<rect class="dbBar' + (on ? " on" : "") + '" x="' + (mid - bar / 2) + '" y="' + (base - h) + '" width="' + bar + '" height="' + h + '" rx="4"/>'
+          + "<text" + (on ? ' class="on"' : "") + ' x="' + mid + '" y="' + (base - h - letter * 0.5) + '">' + barLabel(values[i]) + "</text>"
+          + "<text" + (on ? ' class="on"' : "") + ' x="' + mid + '" y="' + (base + letter * 1.5) + '">' + short(x.key) + (isRunning(from + i) ? "*" : "") + "</text>"
+          + (year ? '<text x="' + mid + '" y="' + (base + letter * 2.9) + '">' + year + "</text>" : "") + "</g>";
+      }).join("")
+      + '<line class="dbLine" x1="0" y1="' + base + '" x2="' + width + '" y2="' + base + '"/></svg>';
+    $("chartNote").textContent = "* bulan ini masih berjalan. Ketuk batang untuk membuka bulannya.";
+  }
+
+  // ---------- per agent ----------
+
+  function daysSince(day) { return Math.round((Date.parse(D.today) - Date.parse(day)) / 86400000); }
+
+  // Days since the agent last filled in Aktivitas: Infinity for never, null
+  // for someone who is no longer active.
+  function idleDays(kode) {
+    const day = D.lastFilled[kode];
+    return day == null ? null : day ? daysSince(day) : Infinity;
+  }
+  function isLate(days) { return days != null && days > LATE_DAYS; }
+  function idleText(days) {
+    if (days == null) return "nonaktif";
+    return days === Infinity ? "belum pernah" : days <= 0 ? "hari ini" : days === 1 ? "kemarin" : days + " hari lalu";
+  }
+
+  function needText(need) {
+    return need ? "kurang " + [need.listing && need.listing + " listing", need.posting && num(need.posting) + " posting"].filter(Boolean).join(", ") : "";
+  }
+
+  const COLUMNS = [["nama", "Agen"], ["skor", "Skor"], ["listing", "Listing"], ["konten", "Konten"], ["posting", "Posting"], ["survey", "Survey"],
+    ["closing", "Closing"], ["absen", "Meeting"], ["hari", "Terakhir isi"], ["lulus", "Target"]];
+
+  function sortedAgents() {
+    const value = function(a) { return sortBy === "hari" ? (idleDays(a.kode) == null ? -1 : idleDays(a.kode)) : sortBy === "lulus" ? Number(a.lulus) : a[sortBy]; };
+    return D.months[at].agents.slice().sort(function(a, b) {
+      const x = value(a), y = value(b);
+      const order = sortBy === "nama" ? String(x).localeCompare(String(y), "id") : x === y ? 0 : x < y ? -1 : 1;
+      return (sortDown ? -order : order) || b.skor - a.skor || String(a.nama).localeCompare(String(b.nama), "id");
+    });
+  }
+
+  function renderAgents() {
+    const month = D.months[at], prev = D.months[at - 1];
+    const before = {};
+    prev.agents.forEach(function(a) { before[a.kode] = a.skor; });
+    $("agentTitle").textContent = "Per agen, " + month.label;
+    const late = Object.keys(D.lastFilled).filter(function(kode) { return isLate(idleDays(kode)); });
+    $("late").style.display = late.length ? "" : "none";
+    $("late").innerHTML = "<b>" + late.length + " agen belum isi aktivitas lebih dari " + LATE_DAYS + " hari:</b> "
+      + escapeHtml(late.map(function(kode) { return D.names[kode] || kode; }).sort(function(a, b) { return a.localeCompare(b, "id"); }).join(", "));
+    const total = month.totals;
+    $("agents").innerHTML = "<thead><tr>" + COLUMNS.map(function(c) {
+      const on = sortBy === c[0];
+      return '<th scope="col"' + (on ? ' aria-sort="' + (sortDown ? "descending" : "ascending") + '"' : "") + '><button type="button" data-sort="' + c[0] + '">'
+        + c[1] + (on ? (sortDown ? " ▾" : " ▴") : "") + "</button></th>";
+    }).join("") + "</tr></thead><tbody>"
+      + sortedAgents().map(function(a) {
+        const days = idleDays(a.kode), red = isLate(days) ? ' class="telat"' : "";
+        return "<tr><th scope=\"row\"" + red + ">" + escapeHtml(a.nama) + "<small>" + escapeHtml(a.kode) + "</small></th>"
+          + "<td><b>" + num(a.skor) + "</b><small>" + short(prev.key) + " " + num(before[a.kode] || 0) + "</small></td>"
+          + ["listing", "konten", "posting", "survey", "closing"].map(function(key) { return "<td>" + num(a[key]) + "</td>"; }).join("")
+          + "<td>" + a.absen + "/" + month.meetings + "</td>"
+          + "<td" + red + ">" + idleText(days) + "</td>"
+          + '<td>' + (a.lulus ? '<b class="statusPass">Lulus</b>'
+            : (isRunning(at) ? "<b>Belum</b>" : '<b class="statusFail">Tidak lulus</b>') + "<small>" + needText(a.kurang) + "</small>") + "</td></tr>";
+      }).join("")
+      + "</tbody><tfoot><tr><th scope=\"row\">Semua agen</th><td>" + num(total.skor) + "</td>"
+      + ["listing", "konten", "posting", "survey", "closing", "absen"].map(function(key) { return "<td>" + num(total[key]) + "</td>"; }).join("")
+      + "<td></td><td>" + month.lulus + " lulus</td></tr></tfoot>";
+  }
+
+  // ---------- review ----------
+
+  function duration(minutes) {
+    if (minutes == null) return "–";
+    if (minutes < 60) return Math.max(1, minutes) + " menit";
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return hours + " jam";
+    return Math.floor(hours / 24) + " hari" + (hours % 24 ? " " + hours % 24 + " jam" : "");
+  }
+
+  function renderReview() {
+    const month = D.months[at], prev = D.months[at - 1];
+    const line = function(label, value, note) { return "<p><span>" + label + "</span><strong>" + value + (note ? "<small>" + note + "</small>" : "") + "</strong></p>"; };
+    $("review").innerHTML = [["form", "Form Listing", "/form-listing-review"], ["revisi", "Revisi", "/revisi-review"]].map(function(kind) {
+      const r = D.review[kind[0]], now = r.months[at], before = r.months[at - 1];
+      return '<a href="' + kind[2] + '" target="_top"><b>' + kind[1] + "</b>"
+        + line("Menunggu kantor (sekarang)", num(r.waiting), r.waiting ? "terlama " + duration(r.oldestMinutes) : "")
+        + line("Menunggu perbaikan agen", num(r.atAgent))
+        + line("Selesai " + short(month.key), num(now.selesai), short(prev.key) + " " + num(before.selesai))
+        + line("Rata-rata sampai selesai", duration(now.minutes), short(prev.key) + " " + duration(before.minutes)) + "</a>";
+    }).join("");
+  }
+
+  // ---------- leads: numbers only, no names ----------
+
+  function leadAgents() {
+    const key = D.months[at].key, by = {};
+    const wanted = function(month) { return leadScope === "semua" || month === key; };
+    const get = function(kode) { return by[kode] || (by[kode] = { kode: kode, nama: D.names[kode] || kode, masuk: 0, jadi: 0, status: {}, sumber: {} }); };
+    D.leads.rows.forEach(function(r) {
+      if (!wanted(r[1])) return;
+      const a = get(r[0]);
+      a.masuk += r[4];
+      a.status[r[2]] = (a.status[r[2]] || 0) + r[4];
+      a.sumber[r[3]] = (a.sumber[r[3]] || 0) + r[4];
+    });
+    D.leads.closings.forEach(function(r) { if (wanted(r[1])) get(r[0]).jadi += r[2]; });
+    return Object.keys(by).map(function(kode) { return by[kode]; })
+      .sort(function(a, b) { return b.masuk - a.masuk || b.jadi - a.jadi || a.nama.localeCompare(b.nama, "id"); });
+  }
+
+  // The named sources first, then the ones that say little.
+  function mostFirst(counts) {
+    const vague = function(name) { return name === "Lainnya" ? 1 : name === "Belum diisi" ? 2 : 0; };
+    return Object.keys(counts).sort(function(a, b) { return vague(a) - vague(b) || counts[b] - counts[a] || a.localeCompare(b, "id"); });
+  }
+  function addCounts(list, pick) {
+    const out = {};
+    list.forEach(function(a) { Object.keys(pick(a)).forEach(function(key) { out[key] = (out[key] || 0) + pick(a)[key]; }); });
+    return out;
+  }
+
+  function renderLeads() {
+    $("boxLeads").style.display = D.leads ? "" : "none";
+    if (!D.leads) return;
+    const month = D.months[at];
+    $("leadScope").innerHTML = [["bulan", month.label], ["semua", "Semua waktu"]].map(function(s) {
+      return '<button type="button" data-scope="' + s[0] + '" aria-pressed="' + (leadScope === s[0]) + '"' + (leadScope === s[0] ? ' class="on"' : "") + ">" + s[1] + "</button>";
+    }).join("");
+    const list = leadAgents(), monthly = leadScope === "bulan";
+    if (!list.length) {
+      $("leads").innerHTML = '<div class="dbEmpty">Belum ada leads ' + escapeHtml(monthly ? month.label : "") + ".</div>";
+      return;
+    }
+    const sources = addCounts(list, function(a) { return a.sumber; }), statuses = addCounts(list, function(a) { return a.status; });
+    const names = mostFirst(sources), most = Math.max.apply(null, names.map(function(name) { return sources[name]; }).concat([1]));
+    const cells = function(a) { return D.leads.statuses.map(function(s) { return "<td>" + num(a[s.key] || 0) + "</td>"; }).join(""); };
+    $("leads").innerHTML = (names.length ? '<div class="dbSources">' + names.map(function(name) {
+      return "<div><span>" + escapeHtml(name) + '</span><i><u style="width:' + (sources[name] / most * 100) + '%"></u></i><strong>' + num(sources[name]) + "</strong></div>";
+    }).join("") + "</div>" : "")
+      + '<div class="dbScroll"><table class="dbTable"><thead><tr><th scope="col"><span>Agen</span></th><th scope="col"><span>' + (monthly ? "Masuk" : "Jumlah") + "</span></th>"
+      + (monthly ? '<th scope="col"><span>Jadi closing</span></th>' : "")
+      + D.leads.statuses.map(function(s) { return '<th scope="col"><span>' + escapeHtml(s.label) + "</span></th>"; }).join("") + '<th scope="col"><span>Sumber</span></th></tr></thead><tbody>'
+      + list.map(function(a) {
+        return '<tr><th scope="row">' + escapeHtml(a.nama) + "<small>" + escapeHtml(a.kode) + "</small></th><td><b>" + num(a.masuk) + "</b></td>" + (monthly ? "<td>" + num(a.jadi) + "</td>" : "")
+          + cells(a.status) + '<td class="wide">' + escapeHtml(mostFirst(a.sumber).map(function(name) { return name + " " + a.sumber[name]; }).join(", ")) + "</td></tr>";
+      }).join("")
+      + '</tbody><tfoot><tr><th scope="row">Semua agen</th><td>' + num(sum(list, function(a) { return a.masuk; })) + "</td>" + (monthly ? "<td>" + num(sum(list, function(a) { return a.jadi; })) + "</td>" : "")
+      + cells(statuses) + "<td></td></tr></tfoot></table></div>"
+      + '<p class="dbHint" style="margin-top:8px;">' + (monthly ? "Masuk = leads yang dicatat bulan itu, dengan statusnya sekarang. Jadi closing = leads yang closing bulan itu, walau dicatat sebelumnya. " : "")
+      + "Nama dan nomor HP lead tidak ditampilkan di sini.</p>";
+  }
+
+  // ---------- CSV (opens in Google Sheets and Excel) ----------
+
+  function saveCsv(name, rows) {
+    const cell = function(v) {
+      let s = safeStr(v);
+      // A name that starts with "=" must stay text, not become a formula.
+      if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    // The BOM tells Excel that the file is UTF-8.
+    const text = "\uFEFF" + rows.map(function(r) { return r.map(cell).join(","); }).join("\r\n") + "\r\n";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    link.download = name + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function() { URL.revokeObjectURL(link.href); }, 60000);
+  }
+
+  const CSV = {
+    tren: function() {
+      const keys = CARDS.concat(["survey", "konten", "posting"]).filter(available);
+      const months = D.months.slice(first);
+      return ["dashboard-tren-" + D.today, [["Bulan"].concat(keys.map(function(key) { return METRICS[key].label; }))]
+        .concat(months.map(function(m) { return [m.key].concat(keys.map(function(key) { return METRICS[key].of(m); })); }))];
+    },
+    agen: function() {
+      const month = D.months[at];
+      return ["dashboard-agen-" + month.key, [["Bulan", "Kode", "Agen", "Skor", "Listing", "Konten", "Posting", "Survey", "Closing", "Hadir meeting", "Jumlah meeting", "Terakhir isi aktivitas", "Target", "Kurang listing", "Kurang posting"]]
+        .concat(sortedAgents().map(function(a) {
+          return [month.key, a.kode, a.nama, a.skor, a.listing, a.konten, a.posting, a.survey, a.closing, a.absen, month.meetings,
+            D.lastFilled[a.kode] == null ? "nonaktif" : D.lastFilled[a.kode] || "belum pernah",
+            a.lulus ? "Lulus" : isRunning(at) ? "Belum" : "Tidak lulus", a.kurang ? a.kurang.listing : 0, a.kurang ? a.kurang.posting : 0];
+        }))];
+    },
+    leads: function() {
+      const list = leadAgents(), monthly = leadScope === "bulan", period = monthly ? D.months[at].key : "semua";
+      const sources = mostFirst(addCounts(list, function(a) { return a.sumber; }));
+      return ["dashboard-leads-" + period, [["Periode", "Kode", "Agen", monthly ? "Masuk" : "Jumlah"].concat(monthly ? ["Jadi closing"] : [],
+        D.leads.statuses.map(function(s) { return "Status " + s.label; }), sources.map(function(name) { return "Sumber " + name; }))]
+        .concat(list.map(function(a) {
+          return [period, a.kode, a.nama, a.masuk].concat(monthly ? [a.jadi] : [],
+            D.leads.statuses.map(function(s) { return a.status[s.key] || 0; }), sources.map(function(name) { return a.sumber[name] || 0; }));
+        }))];
+    }
+  };
+
+  // ---------- page ----------
+
+  function render() {
+    renderSummary();
+    renderTrend();
+    renderAgents();
+    renderReview();
+    renderLeads();
+  }
+
+  function showMonth(i) {
+    at = Math.max(first, Math.min(D.months.length - 1, i));
+    render();
+  }
+
+  // Months before the office used the app would only be empty bars; at least
+  // 6 months stay.
+  function oldestMonth() {
+    const used = function(m) { return Object.keys(METRICS).some(function(key) { return METRICS[key].of(m) > 0; }); };
+    let i = 1;
+    while (i < D.months.length - 6 && !used(D.months[i])) i++;
+    return i;
+  }
+
+  $("btnPrev").addEventListener("click", function() { showMonth(at - 1); });
+  $("btnNext").addEventListener("click", function() { showMonth(at + 1); });
+  $("content").addEventListener("click", function(e) {
+    const target = e.target.closest("[data-metric], [data-month], [data-sort], [data-scope], [data-csv]");
+    if (!target) return;
+    const d = target.dataset;
+    if (d.metric) {
+      metric = d.metric;
+      renderSummary();
+      renderTrend();
+      if (target.classList.contains("dbCard")) $("boxTrend").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      // The chips are drawn again: keep the chosen one in view.
+      else $("metrics").querySelector(".on").scrollIntoView({ block: "nearest", inline: "center" });
+    } else if (d.month) showMonth(Number(d.month));
+    else if (d.sort) {
+      sortDown = sortBy === d.sort ? !sortDown : d.sort !== "nama";
+      sortBy = d.sort;
+      renderAgents();
+    } else if (d.scope) {
+      leadScope = d.scope;
+      renderLeads();
+    } else saveCsv.apply(null, CSV[d.csv]());
+  });
+
+  let lastWidth = 0;
+  window.addEventListener("resize", function() {
+    if (!D || $("chart").clientWidth === lastWidth) return;
+    lastWidth = $("chart").clientWidth;
+    renderTrend();
+  });
+  // Another text size changes the room each bar needs.
+  new MutationObserver(function() { if (D) renderTrend(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-text-size"] });
+
+  function load() {
+    hepiApi("/api/dashboard").then(function(data) {
+      D = data;
+      first = oldestMonth();
+      at = D.months.length - 1;
+      $("pageStatus").style.display = "none";
+      $("content").style.display = "";
+      render();
+    }).catch(function(err) {
+      $("pageStatus").textContent = (err && err.message) || "Dashboard gagal dimuat. Coba lagi.";
+    });
+  }
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("pageStatus").style.display = "none";
+      $("loginModal").style.display = "block";
+      return;
+    }
+    load();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Pengumuman</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script src="/js/preview-modal.js"></script>
+  <script src="/js/image-compress.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .pg { font-size: 15px; color: #263238; }
+    .pgCard { border: 1px solid #dbe3ef; border-radius: 14px; background: #fff; overflow: hidden; }
+    .pgCard + .pgCard { margin-top: 10px; }
+    .pgCard.unread { border-color: #90caf9; background: #f5faff; }
+    .pgCard.over { opacity: .7; }
+    .pgCard summary { list-style: none; display: block; padding: 13px 14px; cursor: pointer; }
+    .pgCard summary::-webkit-details-marker { display: none; }
+    .pgCard summary:focus-visible { outline: 3px solid #90caf9; outline-offset: -3px; border-radius: 14px; }
+    .pgTags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .pgTags:empty { display: none; }
+    .pgTag { padding: 2px 9px; border-radius: 999px; font-size: 0.8em; font-weight: 800; background: #eceff1; color: #455a64; }
+    .pgTag.pgRed { background: #fdecee; color: #b71c1c; }
+    .pgTag.pgNew { background: #1565c0; color: #fff; }
+    .pgTitle { font-size: 1.12em; font-weight: 800; color: #0d47a1; line-height: 1.35; overflow-wrap: anywhere; }
+    .pgMeta { margin-top: 3px; font-size: 0.87em; color: #607d8b; }
+    .pgPeek { margin-top: 6px; color: #546e7a; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+    details[open] .pgPeek { display: none; }
+    .pgBody { padding: 0 14px 14px; }
+    .pgText { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+    .pgText a { color: #1565c0; }
+    .pgPhotos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    /* queueIconBtn keeps the site's big-button padding off the thumbnails. */
+    .pgThumb { position: relative; width: 84px; height: 84px; padding: 0 !important; border: 1px solid #dbe3ef !important; border-radius: 10px !important; overflow: hidden; background: #f4f6f9 !important; box-shadow: none !important; min-height: 0 !important; cursor: zoom-in; }
+    .pgThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pgTools { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 13px; }
+    /* The id outranks the site-wide button sizes for large text. */
+    #pgPage .pgTools button, #pgPage .pgForm .pgSmall { width: auto; background: #fff; color: #0d47a1; border: 1px solid #b6cbe3; box-shadow: none; transform: none; font-size: 14px !important; padding: 8px 13px !important; border-radius: 10px !important; }
+    #pgPage .pgTools .pgDel { color: #c62828; border-color: #ef9a9a; margin-left: auto; }
+    .pgReaders { margin: 0 14px 14px; padding: 11px 13px; border-radius: 12px; background: #f3f6f9; line-height: 1.5; }
+    .pgReaders b { display: block; color: #37474f; }
+    .pgReaders b + div { margin-bottom: 10px; }
+    .pgReaders .pgNot { color: #b71c1c; }
+    .pgForm label.pgLabel, .pgForm .pgLabel { display: block; margin: 14px 0 6px; font-weight: 800; color: #37474f; }
+    .pgForm .pgLabel small { font-weight: 500; color: #607d8b; }
+    .pgForm textarea { width: 100%; min-height: 160px !important; box-sizing: border-box; }
+    .pgForm input[type="text"], .pgForm input[type="date"] { width: 100%; box-sizing: border-box; }
+    .pgCount { text-align: right; font-size: 0.85em; color: #78909c; margin-top: 3px; }
+    .pgOpts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pgOpt { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 14px 4px 11px; border: 1px solid #cfd8dc; border-radius: 999px; font-weight: 700; color: #37474f; background: #fff; cursor: pointer; box-sizing: border-box; }
+    .pgOpt:has(input:checked) { border-color: #1565c0; background: #e8f1fc; color: #0d47a1; }
+    .pgCheck { display: flex; align-items: flex-start; gap: 11px; padding: 10px 0; cursor: pointer; border-bottom: 1px solid #edf1f5; }
+    .pgCheck b { display: block; color: #37474f; }
+    .pgCheck small { display: block; font-size: 0.87em; color: #607d8b; line-height: 1.35; }
+    .pgForm input[type="checkbox"] { width: 21px !important; height: 21px !important; min-height: 21px !important; min-width: 21px; margin: 1px 0 0; padding: 0 !important; accent-color: #1565c0; }
+    .pgDateRow { display: flex; gap: 8px; align-items: center; }
+    .pgDateRow input { flex: 1; min-width: 0; }
+    .pgX { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; border-radius: 50%; background: rgba(38, 50, 56, .82); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+    .pgActs { display: flex; gap: 8px; margin-top: 18px; }
+    .pgActs button { flex: 1; }
+    .pgActs .pgCancel { background: #eceff1; color: #37474f; box-shadow: none; }
+    .pgErr { margin-top: 12px; padding: 9px 12px; border-radius: 10px; background: #fdecee; color: #b71c1c; font-weight: 700; }
+    html[data-text-size="large"] .pg { font-size: 19px; }
+    html[data-text-size="xlarge"] .pg { font-size: 22px; }
+    html[data-text-size="large"] #pgPage .pgTools button, html[data-text-size="large"] #pgPage .pgForm .pgSmall { font-size: 18px !important; }
+    html[data-text-size="xlarge"] #pgPage .pgTools button, html[data-text-size="xlarge"] #pgPage .pgForm .pgSmall { font-size: 20px !important; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk lihat pengumuman</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login(window.location.pathname + window.location.search)" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div id="previewModal" class="previewModal" onclick="if (event.target === this) closePreview();">
+    <div class="previewBox">
+      <button type="button" class="previewClose" onclick="closePreview()">Tutup ✕</button>
+      <div id="previewToolbar" class="previewToolbar">
+        <button type="button" onclick="previewZoomOut()">−</button>
+        <span id="previewZoomPct">100%</span>
+        <button type="button" onclick="previewZoomIn()">+</button>
+        <button type="button" onclick="previewZoomReset()">Reset</button>
+      </div>
+      <div id="previewBody" class="previewBody"></div>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/pengumuman" target="_top">Pengumuman</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap pg" id="pgPage">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+
+    <!-- HPSAM / HPELS only. -->
+    <button type="button" id="btnWrite" style="display:none;" onclick="openForm(null)">+ Tulis pengumuman</button>
+
+    <div id="formView" class="filterBox pgForm" style="display:none;">
+      <div class="filterTitle" id="formTitle">Tulis pengumuman</div>
+      <label class="pgLabel" for="judul" style="margin-top:4px;">Judul</label>
+      <input type="text" id="judul" maxlength="120" autocomplete="off">
+      <label class="pgLabel" for="isi">Isi</label>
+      <textarea id="isi" maxlength="3000"></textarea>
+      <div class="pgCount"><span id="isiCount">0</span>/<span id="isiMax">3000</span></div>
+
+      <div class="pgLabel">Foto <small>(opsional, maks <span id="fotoMax">5</span>)</small></div>
+      <input id="fotoInput" type="file" accept="image/*" multiple aria-label="Pilih foto">
+      <div id="fotoList" class="pgPhotos"></div>
+
+      <div class="pgLabel">Untuk siapa</div>
+      <div class="pgOpts" id="targets">
+        <label class="pgOpt"><input type="checkbox" value="agent"> Agen</label>
+        <label class="pgOpt"><input type="checkbox" value="admin"> Admin</label>
+        <label class="pgOpt"><input type="checkbox" value="adminkantor"> Admin kantor</label>
+      </div>
+
+      <div class="pgLabel" style="margin-bottom:0;">Pilihan</div>
+      <label class="pgCheck"><input type="checkbox" id="penting"><span><b>Penting</b><small>Muncul sekali sebagai pop-up saat aplikasi dibuka</small></span></label>
+      <label class="pgCheck"><input type="checkbox" id="sematkan"><span><b>Sematkan</b><small>Selalu di paling atas</small></span></label>
+
+      <label class="pgLabel" for="sampai">Berlaku sampai <small>(opsional, setelah itu hilang dari daftar)</small></label>
+      <div class="pgDateRow">
+        <input type="date" id="sampai">
+        <button type="button" class="pgSmall" onclick="$('sampai').value = ''">Kosongkan</button>
+      </div>
+
+      <div id="formError" class="pgErr" role="alert" style="display:none;"></div>
+      <div class="pgActs">
+        <button type="button" class="pgCancel" onclick="closeForm()">Batal</button>
+        <button type="button" id="btnSave" onclick="saveForm()">Terbitkan</button>
+      </div>
+    </div>
+
+    <div id="listView" style="display:none;"></div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+
+  const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const TARGET_NAMES = { agent: "Agen", admin: "Admin", adminkantor: "Admin kantor" };
+
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  // WIB is UTC+7 without daylight saving.
+  function wib(iso) { return new Date(Date.parse(iso) + 7 * 3600 * 1000); }
+  function dayText(d) { return d.getUTCDate() + " " + BULAN[d.getUTCMonth()].slice(0, 3) + " " + d.getUTCFullYear(); }
+  function formatWhen(iso, short) {
+    const d = wib(iso);
+    if (isNaN(d.getTime())) return "";
+    const time = two(d.getUTCHours()) + ":" + two(d.getUTCMinutes());
+    return short ? d.getUTCDate() + " " + BULAN[d.getUTCMonth()].slice(0, 3) + " " + time : HARI[d.getUTCDay()] + ", " + dayText(d) + " · " + time;
+  }
+
+  let data = null;
+  const byId = {};
+
+  // ---------- list ----------
+
+  function thumbUrl(id) { return "https://lh3.googleusercontent.com/d/" + encodeURIComponent(id) + "=w240"; }
+
+  function textHtml(text) {
+    return window.hepiAnnounce ? hepiAnnounce.linked(text) : escapeHtml(text);
+  }
+
+  function photosHtml(p) {
+    if (!p.fotoIds.length) return "";
+    return '<div class="pgPhotos">' + p.fotoIds.map(function(id, i) {
+      return '<button type="button" class="queueIconBtn pgThumb" data-photo="' + p.id + '" data-index="' + i + '" title="Lihat foto"><img loading="lazy" alt="Foto ' + (i + 1) + '" src="' + escapeHtml(thumbUrl(id)) + '"></button>';
+    }).join("") + '</div>';
+  }
+
+  function cardHtml(p) {
+    const tags = (p.unread ? '<span class="pgTag pgNew">Baru</span>' : "")
+      + (p.penting ? '<span class="pgTag pgRed">Penting</span>' : "")
+      + (p.sematkan ? '<span class="pgTag">Disematkan</span>' : "")
+      + (p.over ? '<span class="pgTag">Sudah lewat</span>' : "");
+    const meta = [p.nama, formatWhen(p.createdAt)];
+    if (p.sampai) meta.push("berlaku sampai " + dayText(new Date(p.sampai + "T00:00:00Z")));
+    const tools = data.canWrite
+      ? '<div class="pgTools"><button type="button" data-readers="' + p.id + '" aria-expanded="false">Dibaca ' + p.read + "/" + p.total + '</button>'
+        + '<button type="button" data-edit="' + p.id + '">Ubah</button><button type="button" class="pgDel" data-del="' + p.id + '">Hapus</button></div>'
+        + '<div class="pgReaders" id="readers-' + p.id + '" style="display:none;"></div>'
+      : "";
+    return '<div class="pgCard' + (p.unread ? " unread" : "") + (p.over ? " over" : "") + '" id="p' + p.id + '">'
+      + '<details data-id="' + p.id + '"><summary>'
+      + '<div class="pgTags">' + tags + '</div>'
+      + '<div class="pgTitle">' + escapeHtml(p.judul) + '</div>'
+      + '<div class="pgMeta">' + escapeHtml(meta.join(" · ")) + (data.canWrite ? "<br>Untuk: " + escapeHtml(p.targets.map(function(t) { return TARGET_NAMES[t] || t; }).join(", ")) : "") + '</div>'
+      + '<div class="pgPeek">' + escapeHtml(p.isi) + '</div>'
+      + '</summary><div class="pgBody"><div class="pgText">' + textHtml(p.isi) + '</div>' + photosHtml(p) + '</div></details>'
+      + tools + '</div>';
+  }
+
+  function render() {
+    $("pageStatus").style.display = "none";
+    $("btnWrite").style.display = data.canWrite && $("formView").style.display === "none" ? "" : "none";
+    data.items.forEach(function(p) { byId[p.id] = p; });
+    $("listView").style.display = "";
+    $("listView").innerHTML = data.items.length
+      ? data.items.map(cardHtml).join("")
+      : '<div class="emptyState">Belum ada pengumuman.</div>';
+  }
+
+  function openCard(id, scroll) {
+    const el = document.querySelector('#p' + id + ' details');
+    if (!el) return false;
+    el.open = true;
+    if (scroll) document.getElementById("p" + id).scrollIntoView({ block: "start" });
+    return true;
+  }
+
+  // Opening one is reading it.
+  function markRead(ids) {
+    ids.forEach(function(id) {
+      byId[id].unread = false;
+      const card = document.getElementById("p" + id);
+      if (!card) return;
+      card.classList.remove("unread");
+      const tag = card.querySelector(".pgNew");
+      if (tag) tag.remove();
+    });
+    hepiApi("/api/pengumuman/read", { body: { ids: ids } })
+      .then(function() { if (hepiAuth.refreshMenuInfo) hepiAuth.refreshMenuInfo(); })
+      .catch(function() {});
+  }
+
+  document.addEventListener("toggle", function(e) {
+    const el = e.target;
+    if (!el.open || !el.dataset || !el.dataset.id) return;
+    const p = byId[el.dataset.id];
+    if (p && p.unread) markRead([p.id]);
+  }, true);
+
+  function openFromHash() {
+    const m = /^#p(\d+)$/.exec(location.hash);
+    if (!m) return false;
+    if (!openCard(m[1], true)) showMessage("Pengumuman itu sudah tidak ada atau masa berlakunya habis.");
+    return true;
+  }
+  window.addEventListener("hashchange", openFromHash);
+
+  function loadPage(first) {
+    return hepiApi("/api/pengumuman", { body: {} }).then(function(res) {
+      data = res;
+      $("judul").maxLength = res.maxJudul;
+      $("isi").maxLength = res.maxIsi;
+      $("isiMax").textContent = res.maxIsi;
+      $("fotoMax").textContent = res.maxPhotos;
+      render();
+      if (!first) return;
+      // Unread Penting ones open by themselves (elsewhere they are a pop-up).
+      const opened = openFromHash();
+      data.items.filter(function(p) { return p.unread && p.penting; }).forEach(function(p, i) { openCard(p.id, !opened && !i); });
+    }).catch(function(err) {
+      $("pageStatus").style.display = "";
+      $("pageStatus").textContent = err && err.message ? err.message : String(err);
+    });
+  }
+
+  // ---------- writing (HPSAM / HPELS) ----------
+
+  let editing = null;      // the announcement being changed, or null for a new one
+  let photos = [];         // { id } already in Drive, or { file, name, url } new
+  let saving = false;
+  let requestId = "";
+
+  function drawPhotos() {
+    $("fotoList").innerHTML = photos.map(function(it, i) {
+      return '<button type="button" class="queueIconBtn pgThumb" data-form-photo="' + i + '" title="Lihat foto"><img alt="Foto ' + (i + 1) + '" src="' + escapeHtml(it.url || thumbUrl(it.id)) + '">'
+        + '<span class="pgX" data-form-remove="' + i + '" title="Hapus foto">✕</span></button>';
+    }).join("");
+  }
+
+  function formError(text) {
+    $("formError").textContent = text || "";
+    $("formError").style.display = text ? "" : "none";
+  }
+
+  function openForm(p) {
+    editing = p;
+    requestId = hepiRequestId();
+    $("formTitle").textContent = p ? "Ubah pengumuman" : "Tulis pengumuman";
+    $("btnSave").textContent = p ? "Simpan perubahan" : "Terbitkan";
+    $("judul").value = p ? p.judul : "";
+    $("isi").value = p ? p.isi : "";
+    $("isiCount").textContent = $("isi").value.length;
+    $("penting").checked = !!(p && p.penting);
+    $("sematkan").checked = !!(p && p.sematkan);
+    $("sampai").value = p ? p.sampai : "";
+    document.querySelectorAll("#targets input").forEach(function(el) { el.checked = p ? p.targets.indexOf(el.value) >= 0 : true; });
+    photos = p ? p.fotoIds.map(function(id) { return { id: id }; }) : [];
+    $("fotoInput").value = "";
+    drawPhotos();
+    formError("");
+    $("formView").style.display = "";
+    $("btnWrite").style.display = "none";
+    $("formView").scrollIntoView({ block: "start" });
+    if (!p) $("judul").focus({ preventScroll: true });
+  }
+
+  function closeForm() {
+    photos.forEach(function(it) { if (it.url) URL.revokeObjectURL(it.url); });
+    photos = [];
+    editing = null;
+    $("formView").style.display = "none";
+    $("btnWrite").style.display = "";
+  }
+
+  $("isi").addEventListener("input", function() { $("isiCount").textContent = this.value.length; });
+
+  // Photos are shrunk when picked (like Tambah Listing) and added to the
+  // ones already there.
+  $("fotoInput").addEventListener("change", function() {
+    const input = this;
+    const files = Array.prototype.slice.call(input.files || []);
+    if (!files.length) return;
+    if (photos.length + files.length > data.maxPhotos) {
+      input.value = "";
+      showMessage("Maksimal " + data.maxPhotos + " foto.");
+      return;
+    }
+    $("btnSave").disabled = true;
+    Promise.all(files.map(function(file) {
+      return window.hepiShrinkPhoto ? hepiShrinkPhoto(file, { maxDim: 1920, quality: 0.85 }) : Promise.resolve(file);
+    })).then(function(shrunk) {
+      shrunk.forEach(function(f, i) { photos.push({ file: f, name: f.name || ("foto" + (i + 1) + ".jpg"), url: URL.createObjectURL(f) }); });
+      drawPhotos();
+    }).catch(function(err) {
+      showMessage(err && err.message ? err.message : String(err));
+    }).then(function() {
+      input.value = "";
+      $("btnSave").disabled = false;
+    });
+  });
+
+  function saveForm() {
+    if (saving) return;
+    const targets = Array.prototype.slice.call(document.querySelectorAll("#targets input:checked")).map(function(el) { return el.value; });
+    if (!$("judul").value.trim()) return formError("Isi judulnya dulu.");
+    if (!$("isi").value.trim()) return formError("Tulis isi pengumumannya dulu.");
+    if (!targets.length) return formError("Pilih dulu pengumuman ini untuk siapa.");
+    formError("");
+    const fd = new FormData();
+    fd.append("requestId", requestId);
+    if (editing) fd.append("id", editing.id);
+    fd.append("judul", $("judul").value);
+    fd.append("isi", $("isi").value);
+    fd.append("penting", $("penting").checked ? "1" : "");
+    fd.append("sematkan", $("sematkan").checked ? "1" : "");
+    fd.append("sampai", $("sampai").value);
+    fd.append("targets", targets.join(","));
+    fd.append("keep", JSON.stringify(photos.filter(function(it) { return it.id; }).map(function(it) { return it.id; })));
+    photos.filter(function(it) { return it.file; }).forEach(function(it, i) { fd.append("foto" + (i + 1), it.file, it.name); });
+    saving = true;
+    const label = $("btnSave").textContent;
+    $("btnSave").disabled = true;
+    $("btnSave").textContent = "Menyimpan...";
+    hepiApi("/api/pengumuman/save", { formData: fd }).then(function(res) {
+      const isNew = !editing;
+      closeForm();
+      return loadPage(false).then(function() {
+        showMessage(isNew ? "Pengumuman terbit. Dikirim ke " + (res.sentTo || 0) + " orang." : "Perubahan disimpan.");
+      });
+    }).catch(function(err) {
+      $("btnSave").textContent = label;
+      formError(err && err.message ? err.message : String(err));
+    }).then(function() {
+      saving = false;
+      $("btnSave").disabled = false;
+    });
+  }
+
+  function removeOne(p) {
+    if (!confirm("Hapus pengumuman \"" + p.judul + "\"? Semua orang tidak bisa melihatnya lagi.")) return;
+    hepiApi("/api/pengumuman/delete", { body: { id: p.id } }).then(function() {
+      if (editing && editing.id === p.id) closeForm();
+      return loadPage(false);
+    }).catch(function(err) { showMessage(err && err.message ? err.message : String(err)); });
+  }
+
+  function toggleReaders(id, button) {
+    const box = $("readers-" + id);
+    const open = box.style.display === "none";
+    box.style.display = open ? "" : "none";
+    button.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    box.textContent = "Memuat...";
+    hepiApi("/api/pengumuman/readers", { body: { id: id } }).then(function(res) {
+      const names = function(list, withTime) {
+        return list.length ? list.map(function(r) { return escapeHtml(r.nama) + (withTime ? " <small>(" + escapeHtml(formatWhen(r.at, true)) + ")</small>" : ""); }).join(", ") : "-";
+      };
+      box.innerHTML = '<b class="pgNot">Belum baca (' + res.unread.length + ')</b><div>' + names(res.unread) + '</div>'
+        + '<b>Sudah baca (' + res.read.length + ')</b><div style="margin-bottom:0;">' + names(res.read, true) + '</div>';
+      button.textContent = "Dibaca " + res.read.length + "/" + (res.read.length + res.unread.length);
+    }).catch(function(err) { box.textContent = err && err.message ? err.message : String(err); });
+  }
+
+  document.addEventListener("click", function(e) {
+    const t = e.target;
+    if (!t.closest) return;
+    let el;
+    if ((el = t.closest("[data-form-remove]"))) {
+      const it = photos.splice(Number(el.getAttribute("data-form-remove")), 1)[0];
+      if (it && it.url) URL.revokeObjectURL(it.url);
+      drawPhotos();
+      return;
+    }
+    if ((el = t.closest("[data-form-photo]"))) {
+      previewShowGallery(photos.map(function(it) { return it.url ? { src: it.url } : { fileId: it.id }; }), Number(el.getAttribute("data-form-photo")));
+      return;
+    }
+    if ((el = t.closest("[data-photo]"))) {
+      previewShowGallery(byId[el.getAttribute("data-photo")].fotoIds.map(function(id) { return { fileId: id }; }), Number(el.getAttribute("data-index")));
+      return;
+    }
+    if ((el = t.closest("[data-readers]"))) { toggleReaders(Number(el.getAttribute("data-readers")), el); return; }
+    if ((el = t.closest("[data-edit]"))) { openForm(byId[el.getAttribute("data-edit")]); return; }
+    if ((el = t.closest("[data-del]"))) removeOne(byId[el.getAttribute("data-del")]);
+  });
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("pageStatus").textContent = "Login dulu untuk lihat pengumuman.";
+      return;
+    }
+    loadPage(true);
+  });
+</script>
+</body>
+</html>

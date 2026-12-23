@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Pengingat</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .pr { font-size: 15px; color: #263238; }
+    .prTarget { display: block; text-decoration: none; color: inherit; }
+    .prHeadRow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .prHeadRow b { font-size: 1.05em; font-weight: 800; color: #1565c0; }
+    .prHeadRow span { font-size: 0.87em; color: #607d8b; }
+    .prBars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .prBar span { display: block; font-size: 0.87em; color: #546e7a; }
+    .prBar b { display: block; font-size: 1.15em; font-weight: 900; color: #263238; }
+    .prBar b small { font-size: 0.75em; font-weight: 700; color: #78909c; }
+    .prBar i { display: block; height: 7px; margin-top: 5px; border-radius: 9px; background: #e4eaf1; overflow: hidden; }
+    .prBar i u { display: block; height: 100%; border-radius: 9px; background: #1565c0; }
+    .prBar.ok i u { background: #2e7d32; }
+    .prBar.ok b { color: #2e7d32; }
+    .prNote { margin-top: 10px; font-size: 0.9em; color: #546e7a; line-height: 1.4; }
+    .prNote.ok { color: #1b5e20; font-weight: 800; }
+    .prGroup { font-weight: 800; color: #455a64; margin: 2px 4px -4px; }
+    .prGroup.telat { color: #c62828; }
+    .prList { background: #fff; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.06); overflow: hidden; }
+    .prItem { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: inherit; text-decoration: none; border-bottom: 1px solid #edf1f5; }
+    .prItem:last-child { border-bottom: 0; }
+    .prItem:active { background: #f3f6f9; }
+    .prItem svg { flex: 0 0 auto; width: 24px; height: 24px; fill: none; stroke: #1565c0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .prItem.telat svg { stroke: #c62828; }
+    .prItem > span { flex: 1; min-width: 0; }
+    .prItem b { display: block; font-weight: 800; color: #263238; line-height: 1.3; overflow-wrap: anywhere; }
+    .prItem small { display: block; margin-top: 2px; font-size: 0.89em; color: #607d8b; line-height: 1.35; overflow-wrap: anywhere; }
+    .prItem.telat small { color: #b71c1c; }
+    .prItem em { flex: 0 0 auto; font-style: normal; font-size: 1.4em; color: #b0bec5; }
+    .pr .prMore { background: #fff; color: #1565c0; box-shadow: none; border-radius: 0 !important; transform: none; }
+    .prDone { padding: 26px 16px; text-align: center; }
+    .prDone b { display: block; font-size: 1.15em; color: #1b5e20; }
+    html[data-text-size="large"] .pr { font-size: 19px; }
+    html[data-text-size="xlarge"] .pr { font-size: 22px; }
+    html[data-text-size="xlarge"] .prBars { gap: 8px; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk lihat pengingat</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login(window.location.pathname + window.location.search)" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/pengingat" target="_top">Pengingat</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap pr">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+    <a id="target" class="filterBox prTarget" href="/history" target="_top" style="display:none;"></a>
+    <div id="partial" class="emptyState" style="display:none;">Sebagian pengingat gagal dimuat. Coba buka lagi sebentar.</div>
+    <div id="groups" style="display:none; flex-direction:column; gap:10px;"></div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+
+  const GROUPS = [["telat", "Terlambat"], ["hari-ini", "Hari ini"], ["minggu-ini", "Minggu ini"], ["nanti", "Nanti"]];
+  // Same line style as the menu icons.
+  const ICONS = {
+    pengumuman: '<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.5v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19 9.5a3.5 3.5 0 0 1 0 5"/>',
+    absen: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    lead: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.6 2.9-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14.8c1.7.9 2.7 2.6 3 5.2"/>',
+    survey: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+    cocok: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7.8 10.6l2 2 3.4-3.6"/>',
+    kebutuhan: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    form: '<path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h4"/>',
+    revisi: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+    aktivitas: '<path d="M4.5 20V12M10 20V6M15.5 20v-9M21 20H3"/>',
+    log: '<path d="M5 4.5h12a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M9 9h6M9 13h6"/>',
+    review: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l2.8 2.8L16 9.5"/>',
+    sewa: '<circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.2L20 3.5"/><path d="M16 7.5l3 3"/>'
+  };
+  const MORE_NAMES = { lead: "follow-up", survey: "survey", cocok: "kebutuhan", kebutuhan: "kebutuhan", pengumuman: "pengumuman", form: "form", revisi: "revisi", sewa: "sewa" };
+  // A long row of the same kind (dozens of late follow-ups) must not push
+  // everything else off the screen.
+  const SHOW_MAX = 5;
+  const opened = {};
+
+  let data = null;
+  let loadedAt = 0;
+
+  function icon(kind) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[kind] || ICONS.kebutuhan) + "</svg>";
+  }
+
+  function itemHtml(it) {
+    return '<a class="prItem ' + it.group + '" href="' + escapeHtml(it.url) + '" target="_top">' + icon(it.kind)
+      + "<span><b>" + escapeHtml(it.title) + "</b>" + (it.text ? "<small>" + escapeHtml(it.text) + "</small>" : "") + "</span><em>›</em></a>";
+  }
+
+  function groupHtml(key, label, items) {
+    if (!items.length) return "";
+    const kinds = {};
+    let html = "";
+    items.forEach(function(it) {
+      const k = key + ":" + it.kind;
+      kinds[k] = (kinds[k] || 0) + 1;
+    });
+    const seen = {};
+    items.forEach(function(it) {
+      const k = key + ":" + it.kind;
+      seen[k] = (seen[k] || 0) + 1;
+      if (kinds[k] > SHOW_MAX + 1 && !opened[k] && seen[k] > SHOW_MAX) {
+        if (seen[k] === SHOW_MAX + 1) {
+          html += '<button type="button" class="prMore" data-more="' + escapeHtml(k) + '">Lihat ' + (kinds[k] - SHOW_MAX) + " " + escapeHtml(MORE_NAMES[it.kind] || "item") + " lainnya</button>";
+        }
+        return;
+      }
+      html += itemHtml(it);
+    });
+    return '<div class="prGroup ' + key + '">' + label + " (" + items.length + ')</div><div class="prList">' + html + "</div>";
+  }
+
+  function barHtml(label, now, goal) {
+    const pct = goal ? Math.min(100, Math.max(0, Math.round(now / goal * 100))) : 0;
+    return '<div class="prBar' + (now >= goal ? " ok" : "") + '"><span>' + label + "</span><b>" + now + " <small>/ " + goal + "</small></b><i><u style=\"width:" + pct + '%"></u></i></div>';
+  }
+
+  // Passed with listing and posting, or with one closing (activity.js).
+  function targetHtml(t) {
+    const need = [];
+    if (t.needListing) need.push(t.needListing + " listing");
+    if (t.needPosting) need.push(t.needPosting + " posting");
+    const note = t.passed
+      ? '<div class="prNote ok">Target bulan ini sudah tercapai!</div>'
+      : '<div class="prNote">Kurang ' + need.join(" dan ") + ", atau " + t.needClosing + " closing.</div>";
+    return '<div class="prHeadRow"><b>Target ' + escapeHtml(t.bulan) + '</b><span>Riwayat ›</span></div><div class="prBars">'
+      + barHtml("Listing", t.listing, t.targetListing) + barHtml("Posting", t.posting, t.targetPosting) + barHtml("Closing", t.closing, t.targetClosing)
+      + "</div>" + note;
+  }
+
+  function render() {
+    $("pageStatus").style.display = "none";
+    $("target").style.display = data.target ? "" : "none";
+    if (data.target) $("target").innerHTML = targetHtml(data.target);
+    $("partial").style.display = data.partial ? "" : "none";
+    const html = GROUPS.map(function(g) {
+      return groupHtml(g[0], g[1], data.items.filter(function(it) { return it.group === g[0]; }));
+    }).join("");
+    $("groups").style.display = "flex";
+    $("groups").innerHTML = html || (data.partial ? "" : '<div class="prList prDone"><b>Semua beres!</b>Tidak ada yang menunggu.</div>');
+  }
+
+  document.addEventListener("click", function(e) {
+    const el = e.target.closest ? e.target.closest("[data-more]") : null;
+    if (!el) return;
+    opened[el.getAttribute("data-more")] = true;
+    render();
+  });
+
+  function loadPage() {
+    loadedAt = Date.now();
+    return hepiApi("/api/pengingat").then(function(res) {
+      data = res;
+      render();
+      // The number in the menu now matches this page.
+      if (hepiAuth.refreshMenuInfo) hepiAuth.refreshMenuInfo();
+    }).catch(function(err) {
+      if (data) return;
+      $("pageStatus").textContent = err && err.message ? err.message : String(err);
+    });
+  }
+
+  // Back from finishing something: it should be gone from the list.
+  function reloadOnReturn() {
+    if (document.visibilityState === "visible" && data && Date.now() - loadedAt > 5000) loadPage();
+  }
+  document.addEventListener("visibilitychange", reloadOnReturn);
+  window.addEventListener("pageshow", function(e) { if (e.persisted) loadPage(); });
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("pageStatus").textContent = "Login dulu untuk lihat pengingat.";
+      return;
+    }
+    loadPage();
+  });
+</script>
+</body>
+</html>

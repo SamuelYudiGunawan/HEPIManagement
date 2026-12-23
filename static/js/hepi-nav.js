@@ -45,7 +45,12 @@
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     message: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
-    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    todo: '<path d="M4 6.2l1.6 1.6L8.4 5M4 12.7l1.6 1.6 2.8-2.8M4 19.2l1.6 1.6 2.8-2.8"/><path d="M12 6.5h8M12 13h8M12 19.5h8"/>',
+    megaphone: '<path d="M4 10v4a1 1 0 0 0 1 1h3l9 4V5L8 9H5a1 1 0 0 0-1 1z"/><path d="M8 15v3.5a1.5 1.5 0 0 0 3 0v-2.2"/><path d="M20 10v4"/>',
+    map: '<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+    calculator: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
+    trend: '<path d="M4 4v16h16"/><path d="M7.5 14.5l3.5-4 3 2.5 5-6"/>'
   };
 
   // Every menu item. An item shows only when the server lists one of its
@@ -53,6 +58,7 @@
   // be listed here before they exist.
   var ITEMS = [
     { id: "cari", pages: ["/"], label: "Cari Listing", short: "Cari", group: "listing", icon: "search" },
+    { id: "peta", pages: ["/peta"], label: "Peta", short: "Peta", group: "listing", icon: "map" },
     { id: "tambah", pages: ["/form-listing"], label: "Tambah Listing", short: "Tambah", group: "listing", icon: "plus" },
     { id: "revisi", pages: ["/revisi-listing"], label: "Revisi", short: "Revisi", group: "listing", icon: "edit" },
     { id: "review", pages: ["/form-listing-review", "/revisi-review"], label: "Review", short: "Review", group: "listing", icon: "review", badge: "review" },
@@ -62,6 +68,9 @@
     { id: "kebutuhan", pages: ["/kebutuhan"], label: "Kebutuhan Buyer", short: "Kebutuhan", group: "klien", icon: "target" },
     { id: "jadwal", pages: ["/jadwal"], label: "Jadwal Survey", short: "Jadwal", group: "klien", icon: "calendar" },
     { id: "pemilik", pages: ["/pemilik"], label: "Pemilik", short: "Pemilik", group: "klien", icon: "home" },
+    { id: "kalkulator", pages: ["/kalkulator"], label: "Kalkulator KPR", short: "KPR", group: "klien", icon: "calculator" },
+    { id: "pengingat", pages: ["/pengingat"], label: "Pengingat", short: "Pengingat", group: "harian", icon: "todo", badge: "pengingat" },
+    { id: "pengumuman", pages: ["/pengumuman"], label: "Pengumuman", short: "Info", group: "harian", icon: "megaphone", badge: "pengumuman" },
     { id: "aktivitas", pages: ["/activity"], label: "Aktivitas", short: "Aktivitas", group: "harian", icon: "chart" },
     { id: "logharian", pages: ["/log-harian"], label: "Log Harian", short: "Log", group: "harian", icon: "clipboard" },
     // Super codes only: the adminkantor form, read-only.
@@ -71,7 +80,9 @@
     // Shown only while the Wednesday meeting check-in is open.
     { id: "absen", pages: ["/absen"], label: "Absen", short: "Absen", group: "harian", icon: "pin", meetingOnly: true },
     { id: "closing", pages: ["/closing"], label: "Closing", short: "Closing", group: "harian", icon: "check" },
-    { id: "kelola", pages: ["/kelola-agen"], label: "Kelola Agen", short: "Agen", group: "pengaturan", icon: "userplus" },
+    // Super codes only.
+    { id: "dashboard", pages: ["/dashboard"], label: "Dashboard", short: "Dashboard", group: "manajemen", icon: "trend" },
+    { id: "kelola", pages: ["/kelola-agen"], label: "Kelola Agen", short: "Agen", group: "manajemen", icon: "userplus" },
     { id: "saran", pages: ["/saran"], label: "Kirim Saran", short: "Saran", group: "lainnya", icon: "message" }
   ];
 
@@ -79,7 +90,7 @@
     ["listing", "Listing"],
     ["klien", "Klien"],
     ["harian", "Kerja harian"],
-    ["pengaturan", "Pengaturan"],
+    ["manajemen", "Manajemen"],
     ["lainnya", "Lainnya"]
   ];
 
@@ -89,11 +100,14 @@
   };
 
   var DEFAULT_BAR = {
-    agent: ["cari", "tambah", "leads", "aktivitas"],
-    admin: ["cari", "tambah", "leads", "aktivitas"],
-    "super": ["cari", "tambah", "leads", "aktivitas"],
+    agent: ["cari", "pengingat", "leads", "aktivitas"],
+    admin: ["cari", "pengingat", "leads", "aktivitas"],
+    "super": ["cari", "pengingat", "leads", "aktivitas"],
     adminkantor: ["cari", "review", "input", "logharian"]
   };
+  // Takes a default item's own place while that item is switched off, so
+  // rolling Pengingat back also brings the old bar back.
+  var BAR_STAND_IN = { pengingat: "tambah" };
   // Fills the bar while a default item does not exist yet.
   var FALLBACK_BAR = ["cari", "tambah", "aktivitas", "review", "input", "skor", "history", "revisi"];
 
@@ -187,15 +201,39 @@
     return (window.hepiAuth && window.hepiAuth.getQueueCounts && window.hepiAuth.getQueueCounts()) || {};
   }
 
-  function badgeCount(item) {
-    if (item.badge !== "review") return 0;
-    var c = counts();
-    return (Number(c.forms) || 0) + (Number(c.revisions) || 0);
+  // Pengingat items and unread announcements (/api/me/badges).
+  function menuInfo() {
+    return (window.hepiAuth && window.hepiAuth.getMenuInfo && window.hepiAuth.getMenuInfo()) || {};
   }
 
-  function badgeHtml(count) {
+  function badgeCount(item) {
+    if (item.badge === "review") {
+      var c = counts();
+      return (Number(c.forms) || 0) + (Number(c.revisions) || 0);
+    }
+    if (item.badge === "pengingat") return Number(menuInfo().pengingat) || 0;
+    if (item.badge === "pengumuman") return Number(menuInfo().pengumuman) || 0;
+    return 0;
+  }
+
+  var BADGE_TITLES = { review: "menunggu review", pengingat: "pengingat", pengumuman: "belum dibaca" };
+
+  function badgeHtml(count, kind) {
     if (!count) return "";
-    return '<span class="hnBadge" title="' + count + ' menunggu review">' + (count > 99 ? "99+" : count) + "</span>";
+    return '<span class="hnBadge" title="' + count + " " + (BADGE_TITLES[kind] || "menunggu") + '">' + (count > 99 ? "99+" : count) + "</span>";
+  }
+
+  // What is waiting behind the Menu tab. An unread announcement is already
+  // one of the Pengingat items, so it is not counted a second time.
+  function hiddenBadgeCount() {
+    var onBar = barIds();
+    var pengingat = itemById("pengingat");
+    var hasPengingat = !!pengingat && itemVisible(pengingat);
+    return visibleItems().reduce(function (sum, item) {
+      if (onBar.indexOf(item.id) >= 0) return sum;
+      if (item.badge === "pengumuman" && hasPengingat) return sum;
+      return sum + badgeCount(item);
+    }, 0);
   }
 
   // ---------- bottom bar choice (per phone, per agent) ----------
@@ -216,7 +254,10 @@
   }
 
   function defaultBar() {
-    var wanted = DEFAULT_BAR[nav.role] || DEFAULT_BAR.agent;
+    var wanted = (DEFAULT_BAR[nav.role] || DEFAULT_BAR.agent).map(function (id) {
+      var item = itemById(id);
+      return BAR_STAND_IN[id] && !(item && itemVisible(item)) ? BAR_STAND_IN[id] : id;
+    });
     var ids = [];
     wanted.concat(FALLBACK_BAR).forEach(function (id) {
       var item = itemById(id);
@@ -485,15 +526,12 @@
       var item = itemById(id);
       var on = !sheetOpen && here && here.id === id;
       return '<a class="hnTab' + (on ? " on" : "") + '" href="' + esc(itemHref(item)) + '" target="_top"' + (on ? ' aria-current="page"' : "") + ">"
-        + '<span class="hnTabIcon">' + icon(item.icon) + badgeHtml(badgeCount(item)) + "</span>"
+        + '<span class="hnTabIcon">' + icon(item.icon) + badgeHtml(badgeCount(item), item.badge) + "</span>"
         + '<span class="hnTabLabel">' + esc(item.short) + "</span></a>";
     }).join("");
     // The Menu tab carries the badge of anything waiting that is not on the bar.
-    var hiddenWaiting = visibleItems().filter(function (item) {
-      return barIds().indexOf(item.id) < 0;
-    }).reduce(function (sum, item) { return sum + badgeCount(item); }, 0);
     html += '<button type="button" class="hnTab hnMenuTab' + (sheetOpen ? " on" : "") + '" aria-expanded="' + sheetOpen + '" aria-controls="hnSheet">'
-      + '<span class="hnTabIcon">' + icon("grid") + badgeHtml(hiddenWaiting) + "</span>"
+      + '<span class="hnTabIcon">' + icon("grid") + badgeHtml(hiddenBadgeCount()) + "</span>"
       + '<span class="hnTabLabel">Menu</span></button>';
     bar.innerHTML = html;
     updateBarHeight();
@@ -533,7 +571,7 @@
             + '<span class="hnTileIcon">' + icon(item.icon) + mark + "</span><span>" + label + "</span></button>";
         } else {
           html += '<a class="' + cls + '" href="' + esc(itemHref(item)) + '" target="_top">'
-            + '<span class="hnTileIcon">' + icon(item.icon) + badgeHtml(badgeCount(item)) + "</span><span>" + label + "</span></a>";
+            + '<span class="hnTileIcon">' + icon(item.icon) + badgeHtml(badgeCount(item), item.badge) + "</span><span>" + label + "</span></a>";
         }
       });
       html += "</div>";
@@ -563,7 +601,7 @@
       inGroup.forEach(function (item) {
         var on = here && here.id === item.id;
         html += '<a class="hnSideLink' + (on ? " on" : "") + '" href="' + esc(itemHref(item)) + '" target="_top"' + (on ? ' aria-current="page"' : "") + ">"
-          + icon(item.icon) + "<span>" + esc(item.label) + "</span>" + badgeHtml(badgeCount(item)) + "</a>";
+          + icon(item.icon) + "<span>" + esc(item.label) + "</span>" + badgeHtml(badgeCount(item), item.badge) + "</a>";
       });
     });
     html += '<div class="hnSideFoot"><div class="hnSideGroup">Ukuran teks</div>' + textSizeHtml()
@@ -611,7 +649,7 @@
     var c = counts();
     box.innerHTML = [["/form-listing-review", "Review Form", c.forms], ["/revisi-review", "Review Revisi", c.revisions]].map(function (tab) {
       var on = path === tab[0];
-      return '<a href="' + tab[0] + '" target="_top" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="page"' : "") + ">" + tab[1] + badgeHtml(Number(tab[2]) || 0) + "</a>";
+      return '<a href="' + tab[0] + '" target="_top" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="page"' : "") + ">" + tab[1] + badgeHtml(Number(tab[2]) || 0, "review") + "</a>";
     }).join("");
   }
 
@@ -862,7 +900,7 @@
     "  .hnSideLink.on { background: #e3eefb; color: #1565c0; }",
     "  .hnSideLink svg { flex: 0 0 auto; width: 22px; height: 22px; color: #1565c0; }",
     "  .hnSideLink span { flex: 1 1 auto; min-width: 0; }",
-    "  .hnSideLink .hnBadge { position: static; }",
+    "  .hnSideLink .hnBadge { position: static; flex: 0 0 auto; min-width: 20px; }",
     "  .hnSideFoot { margin-top: auto; padding-top: 12px; border-top: 1px solid #edf1f5; }",
     "}",
 

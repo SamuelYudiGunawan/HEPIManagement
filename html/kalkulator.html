@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Kalkulator KPR</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .kp { font-size: 15px; color: #263238; }
+    .kpBack { width: auto; align-self: flex-start; padding: 7px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; box-shadow: none; }
+    .kpListing { display: block; border: 1px solid #dbe3ef; border-radius: 12px; padding: 9px 12px; margin-bottom: 12px; background: #f5f8fc; color: #263238; text-decoration: none; }
+    .kpListing b { display: block; color: #0d47a1; overflow-wrap: anywhere; }
+    .kpListing span { font-size: 0.88em; color: #546e7a; }
+    .kpNote { margin-bottom: 12px; padding: 9px 12px; border-radius: 10px; background: #fff8e1; border: 1px solid #ffe082; color: #6d4c00; font-size: 0.93em; line-height: 1.4; }
+    .kpLabel { font-weight: 700; color: #37474f; font-size: 0.95em; }
+    .kpHint { font-size: 0.85em; color: #607d8b; min-height: 1.2em; margin-top: 4px; }
+    .kpTabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; padding: 4px; border-radius: 14px; background: #e4eaf1; }
+    .kpTabs button { background: transparent; color: #37474f; box-shadow: none; font-weight: 800; transform: none; }
+    .kpTabs button:hover { background: rgba(255,255,255,.5); transform: none; }
+    .kpTabs button.on { background: #fff; color: #1565c0; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .kpGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .kpGrid .kpFull { grid-column: 1 / -1; }
+    .kpField { min-width: 0; }
+    .kpField .kpIn { margin-top: 5px; }
+    /* The unit sits inside the box, so "5" is never read as Rp 5. */
+    .kpIn { position: relative; display: block; min-width: 0; }
+    .kpIn input { padding-right: 46px !important; text-align: right; }
+    .kpIn i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 700; color: #78909c; pointer-events: none; }
+    .kpBig { border-radius: 14px; padding: 12px 14px; background: #e8f1fc; margin-bottom: 8px; }
+    .kpBig span { display: block; font-weight: 700; color: #37474f; font-size: 0.93em; }
+    .kpBig b { display: block; font-size: 1.65em; font-weight: 900; color: #0d47a1; margin-top: 2px; overflow-wrap: anywhere; }
+    .kpBig.kpFloat { background: #fff4e5; }
+    .kpBig.kpFloat b { color: #a04a00; }
+    .kpLine { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid #edf1f5; }
+    .kpLine > span { min-width: 0; color: #455a64; }
+    .kpLine > b { text-align: right; white-space: nowrap; color: #263238; }
+    .kpLine small, .kpRow small { display: block; font-size: 0.84em; color: #607d8b; font-weight: 500; line-height: 1.35; }
+    .kpRow { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(104px, auto); align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #edf1f5; }
+    .kpRow > label, .kpRow > span:first-child { color: #455a64; min-width: 0; }
+    .kpRow > b { text-align: right; white-space: nowrap; color: #263238; }
+    .kpSub { margin: 14px 0 2px; font-weight: 800; color: #37474f; }
+    .kpCheck { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-weight: 700; color: #37474f; min-height: 40px; cursor: pointer; }
+    .kpCheck input { width: 22px !important; height: 22px !important; min-height: 22px !important; min-width: 22px; padding: 0 !important; accent-color: #1565c0; }
+    .kpTotal { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 10px; padding: 11px 12px; border-radius: 12px; background: #e8f1fc; }
+    .kpTotal span { font-weight: 700; color: #37474f; min-width: 0; }
+    .kpTotal small { display: block; font-size: 0.84em; font-weight: 500; color: #546e7a; }
+    .kpTotal b { font-size: 1.2em; font-weight: 900; color: #0d47a1; text-align: right; white-space: nowrap; }
+    .kpTotal.kpPlain { background: #f3f6f9; }
+    .kpTotal.kpPlain b { color: #263238; font-size: 1.05em; }
+    .kpShare { display: flex; align-items: center; justify-content: center; margin-top: 14px; min-height: 46px; padding: 6px 14px; border-radius: 12px; background: #11803f; color: #fff; font-weight: 800; text-decoration: none; box-sizing: border-box; }
+    .kpShare.off { opacity: .45; pointer-events: none; }
+    .kpFoot { font-size: 0.87em; color: #607d8b; line-height: 1.45; margin-top: 12px; }
+    .kpReset { background: transparent; color: #1565c0; box-shadow: none; padding: 8px; }
+    .kpReset:hover { background: #e3f0ff; transform: none; }
+    .kpPanel { display: flex; flex-direction: column; gap: 16px; }
+    .kpPanel[hidden] { display: none; }
+    html[data-text-size="large"] .kp { font-size: 19px; }
+    html[data-text-size="xlarge"] .kp { font-size: 22px; }
+    /* Bigger text: the label gets its own line above the box and the amount. */
+    html[data-text-size="large"] .kpRow, html[data-text-size="xlarge"] .kpRow { grid-template-columns: 128px minmax(0, 1fr); }
+    html[data-text-size="large"] .kpRow > :first-child, html[data-text-size="xlarge"] .kpRow > :first-child { grid-column: 1 / -1; }
+    html[data-text-size="large"] .kpRow.kpFixed, html[data-text-size="xlarge"] .kpRow.kpFixed { grid-template-columns: 1fr; }
+    html[data-text-size="large"] .kpIn input, html[data-text-size="xlarge"] .kpIn input { padding-right: 58px !important; }
+    html[data-text-size="xlarge"] .kpLine, html[data-text-size="xlarge"] .kpTotal { flex-wrap: wrap; }
+    .kpRow.kpFixed { grid-template-columns: minmax(0, 1fr) minmax(104px, auto); }
+    @media (min-width: 1024px) {
+      .kpGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpGrid .kpFull { grid-column: auto; }
+      .kpRow { grid-template-columns: minmax(0, 1fr) 130px minmax(150px, auto); }
+      html[data-text-size="large"] .kpRow, html[data-text-size="xlarge"] .kpRow { grid-template-columns: minmax(0, 1fr) 140px minmax(190px, auto); }
+      html[data-text-size="large"] .kpRow > :first-child, html[data-text-size="xlarge"] .kpRow > :first-child { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk pakai kalkulator KPR</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login(window.location.pathname + window.location.search)" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/kalkulator" target="_top">Kalkulator KPR</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap kp">
+    <button type="button" id="btnBack" class="kpBack" style="display:none;" onclick="goBack()">‹ Kembali</button>
+
+    <div class="filterBox">
+      <a id="listingBox" class="kpListing" target="_top" style="display:none;"></a>
+      <div id="listingNote" class="kpNote" style="display:none;"></div>
+      <div class="kpField">
+        <label class="kpLabel" for="harga">Harga properti (dalam juta)</label>
+        <span class="kpIn"><input id="harga" type="text" inputmode="decimal" autocomplete="off" placeholder="contoh: 1.500"><i>jt</i></span>
+        <div id="hargaHint" class="kpHint"></div>
+      </div>
+      <div class="kpTabs" role="tablist" aria-label="Jenis hitungan">
+        <button type="button" role="tab" id="tabKpr" data-tab="kpr" aria-controls="panelKpr">Cicilan KPR</button>
+        <button type="button" role="tab" id="tabBiaya" data-tab="biaya" aria-controls="panelBiaya">Biaya Transaksi</button>
+      </div>
+    </div>
+
+    <div id="panelKpr" class="kpPanel" role="tabpanel" aria-labelledby="tabKpr">
+      <div class="filterBox">
+        <div class="kpGrid">
+          <div class="kpField">
+            <label class="kpLabel" for="dp">DP</label>
+            <span class="kpIn"><input id="dp" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+            <div id="dpHint" class="kpHint"></div>
+          </div>
+          <div class="kpField">
+            <label class="kpLabel" for="tenor">Tenor</label>
+            <span class="kpIn"><input id="tenor" type="text" inputmode="decimal" autocomplete="off"><i>th</i></span>
+            <div id="tenorHint" class="kpHint"></div>
+          </div>
+          <div class="kpField">
+            <label class="kpLabel" for="fix">Bunga fix</label>
+            <span class="kpIn"><input id="fix" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+          </div>
+          <div class="kpField">
+            <label class="kpLabel" for="lamaFix">Lama fix</label>
+            <span class="kpIn"><input id="lamaFix" type="text" inputmode="decimal" autocomplete="off"><i>th</i></span>
+          </div>
+          <div class="kpField kpFull">
+            <label class="kpLabel" for="floating">Bunga floating (setelah masa fix)</label>
+            <span class="kpIn"><input id="floating" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="filterBox">
+        <div id="kprError" class="kpNote" style="display:none;"></div>
+        <div id="kprResult">
+          <div id="boxFix" class="kpBig"><span id="fixLabel"></span><b id="outFix"></b></div>
+          <div id="boxFloat" class="kpBig kpFloat"><span id="floatLabel"></span><b id="outFloat"></b></div>
+          <div class="kpLine"><span>Pokok pinjaman</span><b id="outPokok"></b></div>
+          <div class="kpLine"><span>Total bayar ke bank<small id="totalNote"></small></span><b id="outTotal"></b></div>
+          <div class="kpLine"><span>Penghasilan minimum<small id="gajiNote"></small></span><b id="outGaji"></b></div>
+        </div>
+        <a id="shareKpr" class="kpShare" target="_blank" rel="noopener">Share WA</a>
+        <div class="kpFoot">Simulasi, bukan penawaran bank. Bunga floating bisa naik atau turun, dan tiap bank punya syarat sendiri.</div>
+      </div>
+    </div>
+
+    <div id="panelBiaya" class="kpPanel" role="tabpanel" aria-labelledby="tabBiaya" hidden>
+      <div class="filterBox">
+        <div class="filterTitle">Pembeli</div>
+        <div class="kpRow">
+          <label for="npoptkp">NPOPTKP<small>bagian harga yang bebas pajak</small></label>
+          <span class="kpIn"><input id="npoptkp" type="text" inputmode="decimal" autocomplete="off"><i>jt</i></span>
+          <b id="outNpoptkp"></b>
+        </div>
+        <div class="kpRow kpFixed">
+          <span>BPHTB 5%<small>5% × (harga − NPOPTKP)</small></span>
+          <b id="outBphtb"></b>
+        </div>
+        <div class="kpRow">
+          <label for="ppat">Notaris / PPAT</label>
+          <span class="kpIn"><input id="ppat" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+          <b id="outPpat"></b>
+        </div>
+        <div class="kpRow">
+          <label for="balikNama">Balik nama</label>
+          <span class="kpIn"><input id="balikNama" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+          <b id="outBalikNama"></b>
+        </div>
+        <label class="kpCheck"><input type="checkbox" id="pakaiKpr"> Beli pakai KPR</label>
+        <div id="kprCosts">
+          <div class="kpHint" id="pinjamanHint" style="margin:0 0 4px;"></div>
+          <div class="kpRow">
+            <label for="provisi">Provisi bank</label>
+            <span class="kpIn"><input id="provisi" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+            <b id="outProvisi"></b>
+          </div>
+          <div class="kpRow">
+            <label for="asuransi">Asuransi<small>jiwa dan kebakaran</small></label>
+            <span class="kpIn"><input id="asuransi" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+            <b id="outAsuransi"></b>
+          </div>
+          <div class="kpRow">
+            <label for="appraisal">Appraisal</label>
+            <span class="kpIn"><input id="appraisal" type="text" inputmode="decimal" autocomplete="off"><i>jt</i></span>
+            <b id="outAppraisal"></b>
+          </div>
+          <div class="kpRow">
+            <label for="administrasi">Administrasi</label>
+            <span class="kpIn"><input id="administrasi" type="text" inputmode="decimal" autocomplete="off"><i>jt</i></span>
+            <b id="outAdministrasi"></b>
+          </div>
+        </div>
+        <div class="kpTotal kpPlain"><span>Total biaya pembeli</span><b id="outTotalBeli"></b></div>
+        <div class="kpTotal"><span>Uang yang disiapkan<small id="siapNote"></small></span><b id="outSiap"></b></div>
+        <a id="shareBeli" class="kpShare" target="_blank" rel="noopener">Share WA biaya pembeli</a>
+      </div>
+
+      <div class="filterBox">
+        <div class="filterTitle">Penjual</div>
+        <div class="kpRow kpFixed">
+          <span>PPh 2,5%<small>pajak penjual dari harga jual</small></span>
+          <b id="outPph"></b>
+        </div>
+        <div class="kpRow">
+          <label for="notarisJual">Notaris</label>
+          <span class="kpIn"><input id="notarisJual" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+          <b id="outNotarisJual"></b>
+        </div>
+        <div class="kpRow">
+          <label for="komisi">Komisi agen</label>
+          <span class="kpIn"><input id="komisi" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span>
+          <b id="outKomisi"></b>
+        </div>
+        <div class="kpTotal kpPlain"><span>Total biaya penjual</span><b id="outTotalJual"></b></div>
+        <div class="kpTotal"><span>Diterima penjual<small>harga jual dikurangi biaya</small></span><b id="outTerima"></b></div>
+        <a id="shareJual" class="kpShare" target="_blank" rel="noopener">Share WA biaya penjual</a>
+        <div class="kpFoot">Notaris, balik nama, asuransi, appraisal dan administrasi hanya perkiraan. Angka pasti dari notaris dan bank. NPOPTKP bisa beda di tiap kota.</div>
+      </div>
+    </div>
+
+    <button type="button" class="kpReset" onclick="resetDefaults()">Kembalikan angka default</button>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+
+  // Only numbers typed on this phone: nothing here is sent to the server.
+  const STORE_KEY = "hepi_kalkulator";
+  const BPHTB = 5, PPH = 2.5;
+  // harga, npoptkp, appraisal and administrasi are in juta, like every
+  // price typed on this site; the rest are percent or years. The notary,
+  // insurance and bank fee figures are estimates the agent can change.
+  const DEFAULTS = {
+    harga: "", dp: 20, tenor: 15, fix: 5, lamaFix: 3, floating: 11,
+    npoptkp: 80, ppat: 1, balikNama: 0.5,
+    pakaiKpr: true, provisi: 1, asuransi: 1.5, appraisal: 1, administrasi: 0.5,
+    notarisJual: 0.5, komisi: 3
+  };
+  const NUMBER_IDS = Object.keys(DEFAULTS).filter(function(k) { return k !== "pakaiKpr"; });
+  const PERCENT_IDS = ["dp", "fix", "floating", "ppat", "balikNama", "provisi", "asuransi", "notarisJual", "komisi"];
+  const MAX_TENOR = 40;
+
+  const LISTING_ID = (safeStr(new URLSearchParams(location.search).get("id")).match(/^[A-Za-z0-9_-]+/) || [""])[0];
+  let listingTitle = "";
+  let tab = "kpr";
+
+  // ---- numbers as typed ----
+
+  // "1.500" is 1500 (juta) and "2,5" is 2.5.
+  function formatHarga(input) {
+    const raw = input.value.replace(/[^\d,]/g, "");
+    const comma = raw.indexOf(",");
+    const whole = (comma >= 0 ? raw.slice(0, comma) : raw).replace(/^0+(?=\d)/, "").slice(0, 7);
+    const fraction = comma >= 0 ? raw.slice(comma + 1).replace(/,/g, "").slice(0, 3) : "";
+    put(input, !whole && comma < 0 ? "" : (whole ? Number(whole).toLocaleString("id-ID") : "0") + (comma >= 0 ? "," + fraction : ""));
+  }
+  // Small figures (percent, years, juta below 1.000): a dot is a decimal
+  // here too, because some phone keyboards only offer a dot.
+  function formatSmall(input) {
+    const raw = input.value.replace(/\./g, ",").replace(/[^\d,]/g, "");
+    const comma = raw.indexOf(",");
+    const whole = (comma >= 0 ? raw.slice(0, comma) : raw).replace(/^0+(?=\d)/, "").slice(0, 3);
+    const fraction = comma >= 0 ? raw.slice(comma + 1).replace(/,/g, "").slice(0, 2) : "";
+    put(input, (whole || (comma >= 0 ? "0" : "")) + (comma >= 0 ? "," + fraction : ""));
+  }
+  // Writing the same text back would move the cursor to the end.
+  function put(input, text) { if (input.value !== text) input.value = text; }
+
+  function readNumber(id) {
+    const text = $(id).value.replace(/\./g, "").replace(",", ".");
+    const n = Number(text);
+    return text && isFinite(n) ? n : 0;
+  }
+  function showNumber(id, value) {
+    $(id).value = value === "" || value == null ? "" : Number(value).toLocaleString("id-ID", { maximumFractionDigits: 3 });
+  }
+  function rp(n) { return "Rp " + Math.round(n).toLocaleString("id-ID"); }
+  function shortRp(n) {
+    if (n >= 1e9) return "Rp " + (n / 1e9).toLocaleString("id-ID", { maximumFractionDigits: 3 }) + " M";
+    if (n >= 1e6) return "Rp " + (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " jt";
+    return rp(n);
+  }
+  function pct(n) { return Number(n).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + "%"; }
+
+  function readAll() {
+    const v = { pakaiKpr: $("pakaiKpr").checked };
+    NUMBER_IDS.forEach(function(id) { v[id] = readNumber(id); });
+    PERCENT_IDS.forEach(function(id) { v[id] = Math.min(100, v[id]); });
+    return v;
+  }
+
+  // ---- the sums ----
+
+  // Monthly instalment that pays off "pokok" in n months.
+  function annuity(pokok, rate, n) {
+    if (n <= 0) return 0;
+    if (rate <= 0) return pokok / n;
+    return pokok * rate / (1 - Math.pow(1 + rate, -n));
+  }
+
+  // Fixed years first; the rest of the loan is then recalculated at the
+  // floating rate over the months that are left, as banks do.
+  function hitungKpr(v) {
+    const harga = v.harga * 1e6;
+    const dp = harga * v.dp / 100;
+    const pokok = harga - dp;
+    const n = Math.round(v.tenor * 12);
+    const nFix = Math.min(n, Math.round(v.lamaFix * 12));
+    const nFloat = n - nFix;
+    const rFix = v.fix / 1200, rFloat = v.floating / 1200;
+    let sisa = pokok, cicilanFix = 0;
+    if (nFix > 0) {
+      cicilanFix = annuity(pokok, rFix, n);
+      const grow = Math.pow(1 + rFix, nFix);
+      sisa = rFix > 0 ? pokok * grow - cicilanFix * (grow - 1) / rFix : pokok - cicilanFix * nFix;
+    }
+    const cicilanFloat = nFloat > 0 ? annuity(sisa, rFloat, nFloat) : 0;
+    const total = cicilanFix * nFix + cicilanFloat * nFloat;
+    return { harga: harga, dp: dp, pokok: pokok, n: n, nFix: nFix, nFloat: nFloat, cicilanFix: cicilanFix,
+      cicilanFloat: cicilanFloat, total: total, bunga: total - pokok, pertama: nFix > 0 ? cicilanFix : cicilanFloat };
+  }
+
+  function hitungBiaya(v) {
+    const harga = v.harga * 1e6;
+    const pinjaman = harga * (1 - v.dp / 100);
+    const b = {
+      harga: harga, pinjaman: pinjaman, dp: harga - pinjaman,
+      bphtb: Math.max(0, harga - v.npoptkp * 1e6) * BPHTB / 100,
+      ppat: harga * v.ppat / 100,
+      balikNama: harga * v.balikNama / 100,
+      provisi: pinjaman * v.provisi / 100,
+      asuransi: pinjaman * v.asuransi / 100,
+      appraisal: v.appraisal * 1e6,
+      administrasi: v.administrasi * 1e6,
+      pph: harga * PPH / 100,
+      notarisJual: harga * v.notarisJual / 100,
+      komisi: harga * v.komisi / 100
+    };
+    b.biayaKpr = v.pakaiKpr ? b.provisi + b.asuransi + b.appraisal + b.administrasi : 0;
+    b.totalBeli = b.bphtb + b.ppat + b.balikNama + b.biayaKpr;
+    b.siap = b.totalBeli + (v.pakaiKpr ? b.dp : harga);
+    b.totalJual = b.pph + b.notarisJual + b.komisi;
+    b.terima = harga - b.totalJual;
+    return b;
+  }
+
+  // "tahun 1–3", or months when the fixed period is not whole years.
+  function periode(from, to) {
+    if (from % 12 === 0 && to % 12 === 0) {
+      const a = from / 12 + 1, b = to / 12;
+      return a === b ? "tahun " + a : "tahun " + a + "–" + b;
+    }
+    return "bulan " + (from + 1) + "–" + to;
+  }
+  function lamaText(months) {
+    const y = Math.floor(months / 12), m = months % 12;
+    return [y ? y + " tahun" : "", m ? m + " bulan" : ""].filter(Boolean).join(" ");
+  }
+
+  function kprProblem(v) {
+    if (!v.harga) return "Isi harga properti dulu.";
+    if (v.dp >= 100) return "DP 100% berarti beli tunai, tidak perlu KPR.";
+    if (!Math.round(v.tenor * 12)) return "Isi tenor KPR, misalnya 15 tahun.";
+    if (v.tenor > MAX_TENOR) return "Tenor paling lama " + MAX_TENOR + " tahun.";
+    return "";
+  }
+
+  // ---- drawing ----
+
+  function draw() {
+    const v = readAll();
+    $("hargaHint").textContent = v.harga ? rp(v.harga * 1e6) : "1.500 = Rp 1,5 M";
+    drawKpr(v);
+    drawBiaya(v);
+  }
+
+  function drawKpr(v) {
+    const problem = kprProblem(v);
+    $("kprError").textContent = problem;
+    $("kprError").style.display = problem ? "" : "none";
+    $("kprResult").style.display = problem ? "none" : "";
+    $("dpHint").textContent = v.harga ? shortRp(v.harga * 1e6 * v.dp / 100) : "";
+    $("tenorHint").textContent = v.tenor && v.tenor <= MAX_TENOR ? Math.round(v.tenor * 12) + " bulan" : "";
+    if (problem) { setShare("shareKpr", ""); return; }
+    const k = hitungKpr(v);
+    $("boxFix").style.display = k.nFix ? "" : "none";
+    $("fixLabel").textContent = "Cicilan per bulan, " + periode(0, k.nFix) + " (fix " + pct(v.fix) + ")";
+    $("outFix").textContent = rp(k.cicilanFix);
+    $("boxFloat").style.display = k.nFloat ? "" : "none";
+    $("floatLabel").textContent = "Perkiraan cicilan, " + periode(k.nFix, k.n) + " (floating " + pct(v.floating) + ")";
+    $("outFloat").textContent = rp(k.cicilanFloat);
+    $("outPokok").textContent = rp(k.pokok);
+    $("outTotal").textContent = rp(k.total);
+    $("totalNote").textContent = "selama " + lamaText(k.n) + ", termasuk bunga " + shortRp(k.bunga);
+    $("outGaji").textContent = rp(k.pertama * 3);
+    $("gajiNote").textContent = "per bulan, supaya cicilan maks 1/3 penghasilan"
+      + (k.nFix && k.nFloat && k.cicilanFloat > k.cicilanFix ? ". Saat floating sekitar " + shortRp(k.cicilanFloat * 3) : "");
+    setShare("shareKpr", kprText(v, k));
+  }
+
+  function drawBiaya(v) {
+    const b = hitungBiaya(v);
+    const ok = v.harga > 0;
+    const amount = function(id, value) { $(id).textContent = ok ? rp(value) : "-"; };
+    $("outNpoptkp").textContent = rp(v.npoptkp * 1e6);
+    amount("outBphtb", b.bphtb);
+    amount("outPpat", b.ppat);
+    amount("outBalikNama", b.balikNama);
+    $("kprCosts").style.display = v.pakaiKpr ? "" : "none";
+    $("pinjamanHint").textContent = ok ? "Pinjaman " + rp(b.pinjaman) + " (DP " + pct(v.dp) + ", dari tab Cicilan KPR)" : "";
+    amount("outProvisi", b.provisi);
+    amount("outAsuransi", b.asuransi);
+    amount("outAppraisal", b.appraisal);
+    amount("outAdministrasi", b.administrasi);
+    amount("outTotalBeli", b.totalBeli);
+    amount("outSiap", b.siap);
+    $("siapNote").textContent = v.pakaiKpr ? "DP ditambah biaya" : "harga ditambah biaya";
+    amount("outPph", b.pph);
+    amount("outNotarisJual", b.notarisJual);
+    amount("outKomisi", b.komisi);
+    amount("outTotalJual", b.totalJual);
+    amount("outTerima", b.terima);
+    setShare("shareBeli", ok ? beliText(v, b) : "");
+    setShare("shareJual", ok ? jualText(v, b) : "");
+  }
+
+  // ---- Share WA: text only ----
+
+  function setShare(id, text) {
+    const a = $(id);
+    a.classList.toggle("off", !text);
+    if (text) { a.href = "https://wa.me/?text=" + encodeURIComponent(text); a.removeAttribute("aria-disabled"); }
+    else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }
+  }
+  function headLines(title, v) {
+    return ["*" + title + "*"].concat(listingTitle ? [listingTitle] : [], ["Harga: " + rp(v.harga * 1e6)]);
+  }
+  function kprText(v, k) {
+    const lines = headLines("Simulasi KPR", v).concat([
+      "DP " + pct(v.dp) + ": " + rp(k.dp),
+      "Pinjaman: " + rp(k.pokok),
+      "Tenor: " + lamaText(k.n),
+      "",
+      "*Cicilan per bulan*"
+    ]);
+    if (k.nFix) lines.push(capital(periode(0, k.nFix)) + " (bunga fix " + pct(v.fix) + "): " + rp(k.cicilanFix));
+    if (k.nFloat) lines.push(capital(periode(k.nFix, k.n)) + " (perkiraan floating " + pct(v.floating) + "): " + rp(k.cicilanFloat));
+    lines.push("", "Total bayar ke bank: " + rp(k.total), "Penghasilan minimum: " + rp(k.pertama * 3) + " per bulan");
+    lines.push("", "_Ini simulasi, bukan penawaran bank._");
+    return lines.join("\n");
+  }
+  function beliText(v, b) {
+    const lines = headLines("Perkiraan biaya pembeli", v).concat([
+      "",
+      "BPHTB " + pct(BPHTB) + ": " + rp(b.bphtb),
+      "Notaris / PPAT: " + rp(b.ppat),
+      "Balik nama: " + rp(b.balikNama)
+    ]);
+    if (v.pakaiKpr) {
+      lines.push("Biaya KPR (provisi, asuransi, appraisal, administrasi): " + rp(b.biayaKpr));
+    }
+    lines.push("*Total biaya: " + rp(b.totalBeli) + "*", "");
+    if (v.pakaiKpr) lines.push("DP " + pct(v.dp) + ": " + rp(b.dp));
+    lines.push("*Uang yang disiapkan: " + rp(b.siap) + "*");
+    lines.push("", v.pakaiKpr
+      ? "_Ini simulasi, bukan penawaran bank. Angka pasti dari notaris dan bank._"
+      : "_Ini simulasi. Angka pasti dari notaris._");
+    return lines.join("\n");
+  }
+  function jualText(v, b) {
+    return headLines("Perkiraan biaya penjual", v).concat([
+      "",
+      "PPh " + pct(PPH) + ": " + rp(b.pph),
+      "Notaris: " + rp(b.notarisJual),
+      "Komisi agen " + pct(v.komisi) + ": " + rp(b.komisi),
+      "*Total biaya: " + rp(b.totalJual) + "*",
+      "",
+      "*Diterima penjual: " + rp(b.terima) + "*",
+      "",
+      "_Ini simulasi. Angka pasti dari notaris._"
+    ]).join("\n");
+  }
+  function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  // ---- last numbers used, kept on this phone ----
+
+  function save() {
+    const out = { tab: tab, pakaiKpr: $("pakaiKpr").checked };
+    NUMBER_IDS.forEach(function(id) { out[id] = $(id).value === "" ? "" : readNumber(id); });
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(out)); } catch (e) {}
+  }
+  function restore() {
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+    const v = Object.assign({}, DEFAULTS, stored && typeof stored === "object" ? stored : {});
+    NUMBER_IDS.forEach(function(id) { showNumber(id, v[id]); });
+    $("pakaiKpr").checked = v.pakaiKpr !== false;
+    setTab(v.tab === "biaya" ? "biaya" : "kpr");
+  }
+  function resetDefaults() {
+    NUMBER_IDS.forEach(function(id) { if (id !== "harga") showNumber(id, DEFAULTS[id]); });
+    $("pakaiKpr").checked = true;
+    draw();
+    save();
+  }
+
+  function setTab(name) {
+    tab = name;
+    [["kpr", "tabKpr", "panelKpr"], ["biaya", "tabBiaya", "panelBiaya"]].forEach(function(t) {
+      const on = t[0] === name;
+      $(t[1]).classList.toggle("on", on);
+      $(t[1]).setAttribute("aria-selected", String(on));
+      $(t[2]).hidden = !on;
+    });
+  }
+
+  // ---- a listing's KPR button (/kalkulator?id=...) ----
+
+  function goBack() {
+    // From a card or detail page: back to that same spot. Opened from a
+    // link instead: the listing itself.
+    const sameSite = document.referrer && document.referrer.indexOf(location.origin + "/") === 0;
+    if (sameSite && history.length > 1) history.back();
+    else location.href = "/?id=" + encodeURIComponent(LISTING_ID);
+  }
+
+  function loadListing() {
+    $("btnBack").style.display = "";
+    hepiApi("/api/listings/" + encodeURIComponent(LISTING_ID)).then(function(item) {
+      if (!item || !item.fileId) return;
+      const title = [item.tipe, item.area].map(function(s) { return safeStr(s).trim(); }).filter(function(s) { return s && s !== "-"; }).join(" ");
+      if (safeStr(item.kategori).trim().toLowerCase() === "sewa") {
+        $("listingNote").textContent = "Listing ini disewakan, jadi harganya tidak dipakai. Isi harga sendiri, ya.";
+        $("listingNote").style.display = "";
+        return;
+      }
+      listingTitle = title;
+      const box = $("listingBox");
+      box.href = "/?id=" + encodeURIComponent(item.fileId);
+      box.textContent = "";
+      const b = document.createElement("b");
+      b.textContent = title || "Listing";
+      const s = document.createElement("span");
+      s.textContent = [item.kategori, item.harga ? shortRp(Number(item.harga)) : "", item.agen].map(function(t) { return safeStr(t).trim(); }).filter(Boolean).join(" · ");
+      box.appendChild(b);
+      box.appendChild(s);
+      box.style.display = "";
+      if (Number(item.harga) > 0) showNumber("harga", Number(item.harga) / 1e6);
+      draw();
+      save();
+    }).catch(function(err) {
+      $("listingNote").textContent = err && err.status === 404
+        ? "Listing tidak ditemukan. Isi harga sendiri, ya."
+        : "Harga listing gagal dimuat. Isi harga sendiri, ya.";
+      $("listingNote").style.display = "";
+    });
+  }
+
+  // ---- start ----
+
+  NUMBER_IDS.forEach(function(id) {
+    $(id).addEventListener("input", function() {
+      if (id === "harga") formatHarga(this); else formatSmall(this);
+      draw();
+      save();
+    });
+  });
+  $("pakaiKpr").addEventListener("change", function() { draw(); save(); });
+  document.querySelectorAll("[data-tab]").forEach(function(btn) {
+    btn.addEventListener("click", function() { setTab(btn.getAttribute("data-tab")); save(); });
+  });
+  restore();
+  draw();
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      return;
+    }
+    if (LISTING_ID) loadListing();
+  });
+</script>
+</body>
+</html>

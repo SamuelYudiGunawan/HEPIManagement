@@ -44,7 +44,12 @@ const access = require("./lib/access");
 const extraDb = require("./lib/extraDb");
 const adminLog = require("./lib/adminLog");
 const owners = require("./lib/owners");
+const rentals = require("./lib/rentals");
+const areaGeo = require("./lib/areaGeo");
+const pengumuman = require("./lib/pengumuman");
+const pengingat = require("./lib/pengingat");
 const leads = require("./lib/leads");
+const dashboard = require("./lib/dashboard");
 const agentPrefs = require("./lib/agentPrefs");
 const surveys = require("./lib/surveys");
 const calendar = require("./lib/calendar");
@@ -72,7 +77,12 @@ const PAGE_FILES = {
   "/leads": "leads.html",
   "/jadwal": "jadwal.html",
   "/saran": "saran.html",
-  "/kebutuhan": "kebutuhan.html"
+  "/kebutuhan": "kebutuhan.html",
+  "/kalkulator": "kalkulator.html",
+  "/pengumuman": "pengumuman.html",
+  "/pengingat": "pengingat.html",
+  "/peta": "peta.html",
+  "/dashboard": "dashboard.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -110,7 +120,10 @@ function sendHtml(reply, filename) {
     .replace('src="/js/preview-modal.js"', 'src="' + assetUrl("js/preview-modal.js") + '"')
     .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"')
     .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"')
-    .replace('src="/js/push-client.js"', 'src="' + assetUrl("js/push-client.js") + '"');
+    .replace('src="/js/push-client.js"', 'src="' + assetUrl("js/push-client.js") + '"')
+    .replace('src="/js/listing-filter.js"', 'src="' + assetUrl("js/listing-filter.js") + '"')
+    .replace('href="/vendor/leaflet/leaflet.css"', 'href="' + assetUrl("vendor/leaflet/leaflet.css") + '"')
+    .replace('src="/vendor/leaflet/leaflet.js"', 'src="' + assetUrl("vendor/leaflet/leaflet.js") + '"');
   // The role menu (bottom bar on phones, sidebar on computers). It stays
   // idle unless /api/me says this account uses the new menu.
   // Dark mode is set in <head>, before the page is drawn, so it never
@@ -118,7 +131,9 @@ function sendHtml(reply, filename) {
   const themeScript = '<script src="' + assetUrl("js/hepi-theme.js") + '"></script>';
   const headEnd = html.indexOf("</head>");
   if (headEnd >= 0) html = html.slice(0, headEnd) + themeScript + "\n" + html.slice(headEnd);
-  const navScript = '<script src="' + assetUrl("js/hepi-nav.js") + '"></script>';
+  // hepi-announce.js: the pop-up for an unread Penting announcement.
+  const navScript = ["js/hepi-nav.js", "js/hepi-announce.js"]
+    .map((file) => '<script src="' + assetUrl(file) + '"></script>').join("\n");
   const bodyEnd = html.lastIndexOf("</body>");
   html = bodyEnd >= 0 ? html.slice(0, bodyEnd) + navScript + "\n" + html.slice(bodyEnd) : html + navScript;
   // Pages keep linking /manifest.webmanifest: Chrome ties an installed app to
@@ -146,7 +161,9 @@ function sendHtml(reply, filename) {
 
 const ASSET_CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8"
+  ".js": "application/javascript; charset=utf-8",
+  // Images that leaflet.css points to.
+  ".png": "image/png"
 };
 
 function registerAssetRoute(app) {
@@ -715,6 +732,14 @@ async function build() {
     };
   });
 
+  // Menu badges and the Penting pop-up, for every page: Pengingat and unread
+  // Pengumuman.
+  app.get("/api/me/badges", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return pengingat.badges(agentCode, req.log);
+  });
+
   app.post("/api/me/kontak", {
     config: { rateLimit: { max: 30, timeWindow: "10 minutes", groupId: "me-kontak" } }
   }, async (req) => {
@@ -797,7 +822,34 @@ async function build() {
     const body = req.body || {};
     const { agentCode } = requireSession(req);
     const status = await listings.markAsSold(body.fileId, agentCode, body.status);
+    // A Sewa listing made active again from here (the TERSEWA form off, or an
+    // old page still open) has no lease left to remind about either.
+    if (status === "UNSOLD") {
+      await rentals.forgetListing(String(body.fileId || "").trim()).catch((err) => {
+        req.log.warn({ err }, "Lease of an active listing could not be removed");
+      });
+    }
     return { status };
+  });
+
+  // TERSEWA: the SOLD flag of a Sewa listing, plus who rented it out and the
+  // lease dates for its reminders.
+  app.post("/api/tersewa/get", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return rentals.get(agentCode, req.body || {});
+  });
+
+  app.post("/api/tersewa", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return rentals.save(agentCode, req.body || {});
+  });
+
+  app.post("/api/tersewa/cancel", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return rentals.cancel(agentCode, req.body || {});
   });
 
   app.post("/api/hot", async (req) => {
@@ -1118,6 +1170,78 @@ async function build() {
     return supportDb.runOnce("saran", fields.requestId, agentCode, () => saran.submit(agentCode, fields, files));
   });
 
+  // ---- Pengumuman Kantor (FEATURE_PENGUMUMAN): super codes write ----
+
+  app.post("/api/pengumuman", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return pengumuman.list(agentCode);
+  });
+
+  app.post("/api/pengumuman/readers", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return pengumuman.readers(agentCode, req.body || {});
+  });
+
+  // Sent from this page and from the pop-up on any other page.
+  app.post("/api/pengumuman/read", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    const result = await pengumuman.markRead(agentCode, req.body || {});
+    pengingat.forgetBadges(agentCode);
+    return result;
+  });
+
+  app.post("/api/pengumuman/save", {
+    config: { rateLimit: { max: 20, timeWindow: "15 minutes", groupId: "pengumuman-save" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    const { fields, files } = await readMultipart(req);
+    const result = await supportDb.runOnce("pengumuman", fields.requestId, agentCode, () => pengumuman.save(agentCode, fields, files));
+    pengingat.forgetBadges();
+    return result;
+  });
+
+  app.post("/api/pengumuman/delete", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    const result = await pengumuman.remove(agentCode, req.body || {});
+    pengingat.forgetBadges();
+    return result;
+  });
+
+  // ---- Peta (FEATURE_PETA): the listings themselves come from /api/listings ----
+
+  app.get("/api/peta/areas", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return areaGeo.areas(agentCode);
+  });
+
+  app.post("/api/peta/point", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return areaGeo.savePoint(agentCode, req.body || {});
+  });
+
+  // ---- Dashboard (FEATURE_DASHBOARD): HPSAM and HPELS only ----
+
+  app.get("/api/dashboard", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return dashboard.page(agentCode, req.log);
+  });
+
+  // ---- Pengingat (FEATURE_PENGINGAT): the agent's own open items ----
+
+  app.get("/api/pengingat", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return pengingat.page(agentCode, req.log);
+  });
+
   // ---- Kebutuhan Buyer (FEATURE_BUYER): each agent's own needs only ----
 
   const buyerRoute = (url, fn, limit) => app.post(url, limit
@@ -1392,6 +1516,9 @@ async function build() {
     await leads.forgetListing(String(body.fileId || "").trim()).catch((err) => {
       req.log.warn({ err }, "Lead links to a deleted listing could not be removed");
     });
+    await rentals.forgetListing(String(body.fileId || "").trim()).catch((err) => {
+      req.log.warn({ err }, "Lease of a deleted listing could not be removed");
+    });
     return result;
   });
 
@@ -1444,14 +1571,16 @@ async function build() {
       reminderResult = { ok: false, error: "Daily activity reminder failed" };
     }
     // Log Harian (16:45 / Saturday 14:45), the 08:00 Leads follow-up
-    // reminder (each once a day per person), Jadwal Survey reminders and
-    // Google Calendar changes that are still waiting.
+    // reminder (each once a day per person), Jadwal Survey reminders,
+    // Google Calendar changes that are still waiting and leases (TERSEWA)
+    // about to end.
     const workReminders = {};
     for (const [name, job] of [
       ["logHarian", adminLog.handleReminderCron],
       ["leads", leads.handleReminderCron],
       ["survey", surveys.handleReminderCron],
-      ["surveyCalendar", calendar.handleRetryCron]
+      ["surveyCalendar", calendar.handleRetryCron],
+      ["tersewa", rentals.handleReminderCron]
     ]) {
       try {
         workReminders[name] = await job(new Date());
@@ -1494,6 +1623,14 @@ async function build() {
       req.log.error({ err }, "Kebutuhan Buyer matching failed");
       buyerMatchResult = { ok: false, error: "Kebutuhan Buyer matching failed" };
     }
+    // Peta: points for area texts that are new since the last run.
+    let areaPoints;
+    try {
+      areaPoints = await areaGeo.handleCron();
+    } catch (err) {
+      req.log.error({ err }, "Area geocoding failed");
+      areaPoints = { ok: false, error: "Area geocoding failed" };
+    }
     // Data Properti sheet as a backup copy of MySQL (LISTING_STORAGE=mysql).
     let listingSheetBackup;
     try {
@@ -1508,6 +1645,7 @@ async function build() {
       databaseCleanup: cleanupResult,
       formListingDriveSync: driveSyncResult,
       buyerMatches: buyerMatchResult,
+      areaPoints,
       listingSheetBackup
     });
   });

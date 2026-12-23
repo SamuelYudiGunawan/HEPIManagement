@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Peta Listing</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script src="/js/listing-filter.js"></script>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    /* #pt (an id) so these sizes win over the site's large phone buttons. */
+    #pt { font-size: 15px; color: #263238; }
+    #pt button { width: auto; margin: 0; transform: none; box-shadow: none; font-size: 0.95em !important; font-weight: 700; padding: 8px 13px !important; border-radius: 11px !important; background: #fff; color: #37474f; border: 1px solid #cfd8dc; white-space: nowrap; }
+    #pt button:hover { transform: none; }
+    #pt button:disabled { opacity: .5; }
+    #pt button.on { background: #1565c0; border-color: #1565c0; color: #fff; }
+    #pt button.ptMain { background: #1565c0; border-color: #1565c0; color: #fff; }
+    #pt button.ptLink { background: transparent; border-color: transparent; color: #1565c0; padding: 6px 8px !important; }
+    #pt input, #pt select { width: 100%; min-width: 0; font-size: 1em !important; min-height: 40px !important; padding: 6px 10px !important; border-radius: 10px; border-width: 1px; box-sizing: border-box; animation: none !important; }
+
+    .ptTop { padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+    .ptSearch { display: flex; gap: 8px; }
+    .ptSearch input { flex: 1; background: #fff; }
+    #btnFilter b { display: inline-block; min-width: 20px; margin-left: 5px; border-radius: 99px; background: #1565c0; color: #fff; font-size: 0.86em; line-height: 20px; text-align: center; }
+    #btnFilter b:empty { display: none; }
+    .ptChips { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+    .ptChips::-webkit-scrollbar { display: none; }
+    #pt .ptChips button { flex: 0 0 auto; border-radius: 99px !important; }
+
+    .ptStage { position: relative; display: flex; }
+    #map { flex: 1; min-width: 0; height: 60vh; min-height: 260px; z-index: 0; background: #e8edf2; font: inherit; }
+    /* The street map has no dark version, so its colors are turned around. */
+    html[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.85) saturate(.6); }
+    #map .leaflet-control-attribution { font-size: 11px; }
+    #map.moving { cursor: crosshair; }
+    .ptBub { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: #1565c0; color: #fff; font-weight: 800; font-size: 14px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); box-sizing: border-box; }
+    .ptBub.many { outline: 3px solid rgba(21, 101, 192, .35); }
+    .leaflet-marker-icon:focus-visible .ptBub { outline: 3px solid #ffb300; }
+    #map.moving .ptBub { opacity: .45; }
+    .ptPin { display: block; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #c62828; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); box-sizing: border-box; }
+
+    .ptInfo { position: absolute; top: 10px; right: 10px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 7px; max-width: calc(100% - 70px); }
+    #count { padding: 7px 12px; border-radius: 11px; background: #fff; color: #263238; font-weight: 700; font-size: 0.93em; box-shadow: 0 1px 5px rgba(0, 0, 0, .25); text-align: right; }
+    #count small { display: block; font-weight: 500; font-size: 0.9em; color: #607d8b; }
+    #pt #btnNoPoint { box-shadow: 0 1px 5px rgba(0, 0, 0, .25); border-color: transparent; color: #8a4b00; background: #fff4e0; }
+    .ptMove { position: absolute; left: 10px; right: 10px; bottom: 26px; z-index: 2; padding: 12px 14px; border-radius: 14px; background: #fff; box-shadow: 0 3px 14px rgba(0, 0, 0, .35); }
+    .ptMove p { margin: 0 0 10px; line-height: 1.4; }
+    .ptMove div { display: flex; gap: 8px; }
+    .ptMove div button { flex: 1; }
+
+    /* The list and the filter: a sheet over the map on phones, a column next
+       to it on computers. */
+    .ptPane { position: fixed; left: 0; right: 0; bottom: var(--hnBarH, 0px); z-index: 940; max-height: 56vh; display: flex; flex-direction: column; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -4px 22px rgba(0, 0, 0, .25); }
+    #paneFilter { max-height: 74vh; }
+    .ptPane[hidden] { display: none; }
+    .ptPaneHead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px 16px; border-bottom: 1px solid #e3e9ef; }
+    .ptPaneHead b { flex: 1; min-width: 0; font-size: 1.1em; font-weight: 800; color: #0d47a1; line-height: 1.3; overflow-wrap: anywhere; }
+    .ptPaneHead b small { display: block; font-size: 0.82em; font-weight: 500; color: #607d8b; }
+    #pt .ptClose { width: 42px; min-height: 42px; padding: 0 !important; border-color: transparent; background: transparent; font-size: 1.25em !important; color: #546e7a; }
+    .ptPaneBody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 14px 16px; overscroll-behavior: contain; }
+    .ptPaneFoot { padding: 10px 14px; border-top: 1px solid #e3e9ef; }
+    #pt .ptPaneFoot button { width: 100%; min-height: 44px; }
+
+    .ptLabel { margin: 14px 0 6px; font-weight: 800; color: #37474f; }
+    .ptLabel:first-child { margin-top: 0; }
+    .ptOpts { display: flex; flex-wrap: wrap; gap: 7px; }
+    .ptPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .ptTwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+    .ptTwo .ptLabel:first-child { margin-top: 14px; }
+
+    .ptNote { margin-bottom: 10px; padding: 9px 12px; border-radius: 10px; background: #f3f6f9; color: #546e7a; font-size: 0.92em; line-height: 1.4; }
+    .ptArea { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 8px; }
+    .ptArea:first-child { margin-top: 0; }
+    .ptArea b { min-width: 0; font-weight: 800; color: #37474f; overflow-wrap: anywhere; }
+    .ptArea b small { font-weight: 600; color: #78909c; }
+    #pt .ptArea button, #pt #listMove button { flex: 0 0 auto; font-size: 0.87em !important; padding: 6px 10px !important; color: #1565c0; border-color: #90caf9; }
+    .ptCard { display: flex; gap: 11px; padding: 9px; border: 1px solid #e0e6ed; border-radius: 13px; color: inherit; text-decoration: none; background: #fff; }
+    .ptCard + .ptCard { margin-top: 8px; }
+    .ptCard.sold { opacity: .62; }
+    .ptCard img, .ptCard .ptNoImg { flex: 0 0 auto; width: 92px; height: 76px; border-radius: 9px; object-fit: cover; background: #edf1f5; }
+    .ptCard .ptNoImg { display: flex; align-items: center; justify-content: center; font-size: 0.78em; color: #78909c; }
+    .ptCard > span:last-child { flex: 1; min-width: 0; }
+    .ptCard b { display: block; font-size: 1.1em; font-weight: 900; color: #0d47a1; }
+    .ptCard i { display: block; font-style: normal; font-weight: 700; color: #37474f; }
+    .ptCard small { display: block; font-size: 0.87em; color: #607d8b; line-height: 1.4; overflow-wrap: anywhere; }
+    .ptTag { display: inline-block; margin: 0 5px 2px 0; padding: 1px 8px; border-radius: 99px; font-size: 0.76em; font-weight: 800; background: #e8f1fc; color: #0d47a1; }
+    .ptTag.sewa { background: #e6f4ea; color: #1b5e20; }
+    .ptTag.hot { background: #fff0e0; color: #b84300; }
+    .ptTag.gone { background: #fdecee; color: #b71c1c; }
+    #pt .ptMore { width: 100%; margin-top: 10px; color: #1565c0; }
+
+    html[data-text-size="large"] #pt { font-size: 19px; }
+    html[data-text-size="xlarge"] #pt { font-size: 22px; }
+    html[data-text-size="large"] .ptTwo, html[data-text-size="xlarge"] .ptTwo { grid-template-columns: 1fr; }
+    /* On phones the open list leaves only a strip of the map: keep it free. */
+    @media (max-width: 1023px) { #pt.ptListOpen .ptInfo { display: none; } }
+    /* The map fills the screen; no empty strip under it. */
+    html.hnOn body.petaPage { padding-bottom: var(--hnBarH, 0px) !important; }
+
+    @media (min-width: 1024px) {
+      .ptTop { flex-direction: row; align-items: center; padding: 12px 16px; }
+      .ptSearch { flex: 0 1 460px; }
+      .ptChips { margin: 0; padding: 0; }
+      #paneFilter { max-height: none; }
+      .ptPane { position: relative; bottom: auto; left: auto; right: auto; width: 370px; flex: 0 0 370px; max-height: none; border-radius: 0; border-left: 1px solid #dbe3ef; box-shadow: none; z-index: 1; }
+      .ptPaneBody { position: absolute; top: 62px; bottom: 0; left: 0; right: 0; }
+      .ptPane.foot .ptPaneBody { bottom: 66px; }
+      .ptPaneHead { min-height: 62px; box-sizing: border-box; }
+      .ptPaneFoot { position: absolute; left: 0; right: 0; bottom: 0; height: 66px; box-sizing: border-box; background: #fff; }
+      .ptMove { left: 50%; right: auto; width: 420px; margin-left: -210px; }
+      html[data-text-size="large"] .ptPane, html[data-text-size="xlarge"] .ptPane { width: 440px; flex-basis: 440px; }
+    }
+  </style>
+</head>
+<body class="petaPage">
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk lihat peta listing</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login(window.location.pathname + window.location.search)" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/peta" target="_top">Peta</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div id="pt">
+    <div class="ptTop">
+      <div class="ptSearch">
+        <input id="keyword" type="search" placeholder="Area / Agen / Tipe (pisah dengan koma)" autocomplete="off" aria-label="Kata kunci">
+        <button type="button" id="btnFilter" aria-expanded="false">Filter<b></b></button>
+      </div>
+      <div class="ptChips">
+        <button type="button" data-kategori="Jual" aria-pressed="false">Jual</button>
+        <button type="button" data-kategori="Sewa" aria-pressed="false">Sewa</button>
+        <button type="button" data-toggle="hot" aria-pressed="false">🔥 HOT</button>
+        <button type="button" data-toggle="mine" id="chipMine" aria-pressed="false">Listing saya</button>
+        <button type="button" data-toggle="hideSold" id="chipSold" aria-pressed="false">Sembunyikan SOLD</button>
+      </div>
+    </div>
+
+    <div class="ptStage" id="stage">
+      <div id="map" aria-label="Peta listing"></div>
+      <div class="ptInfo" id="info">
+        <div id="count" role="status">Memuat...</div>
+        <button type="button" id="btnNoPoint" style="display:none;"></button>
+      </div>
+      <!-- HPSAM / HPELS: placing the point of one area by hand. -->
+      <div class="ptMove" id="moveBar" style="display:none;">
+        <p id="moveText"></p>
+        <div><button type="button" id="moveCancel">Batal</button><button type="button" id="moveSave" class="ptMain" disabled>Simpan titik</button></div>
+      </div>
+
+      <section class="ptPane" id="paneList" aria-label="Daftar listing" hidden>
+        <div class="ptPaneHead"><b id="listTitle"></b><span id="listMove"></span><button type="button" class="ptClose" data-close aria-label="Tutup">✕</button></div>
+        <div class="ptPaneBody" id="listBody"></div>
+      </section>
+
+      <section class="ptPane foot" id="paneFilter" aria-label="Filter" hidden>
+        <div class="ptPaneHead"><b>Filter</b><button type="button" class="ptLink" id="btnReset">Reset</button><button type="button" class="ptClose" data-close aria-label="Tutup">✕</button></div>
+        <div class="ptPaneBody">
+          <div class="ptLabel">Tipe</div>
+          <div class="ptOpts">
+          <button type="button" data-multi="tipe" data-val="Rumah" aria-pressed="false">Rumah</button>
+          <button type="button" data-multi="tipe" data-val="Tanah" aria-pressed="false">Tanah</button>
+          <button type="button" data-multi="tipe" data-val="Ruko" aria-pressed="false">Ruko</button>
+          <button type="button" data-multi="tipe" data-val="Apartemen" aria-pressed="false">Apartemen</button>
+          <button type="button" data-multi="tipe" data-val="Gudang" aria-pressed="false">Gudang</button>
+          <button type="button" data-multi="tipe" data-val="Kost" aria-pressed="false">Kost</button>
+          <button type="button" data-multi="tipe" data-val="Ruang Usaha" aria-pressed="false">Ruang Usaha</button>
+          <button type="button" data-multi="tipe" data-val="Kantor" aria-pressed="false">Kantor</button>
+          <button type="button" data-multi="tipe" data-val="Pabrik" aria-pressed="false">Pabrik</button>
+          </div>
+          <div class="ptLabel">Harga (juta)</div>
+          <div class="ptPair"><input id="hargaMin" type="text" inputmode="numeric" placeholder="Min" aria-label="Harga minimal (juta)"><input id="hargaMax" type="text" inputmode="numeric" placeholder="Maks" aria-label="Harga maksimal (juta)"></div>
+          <div class="ptTwo">
+          <div>
+            <div class="ptLabel">LT (m²)</div>
+            <div class="ptPair"><input id="ltMin" type="number" inputmode="numeric" placeholder="Min" aria-label="LT (m²) minimal"><input id="ltMax" type="number" inputmode="numeric" placeholder="Maks" aria-label="LT (m²) maksimal"></div>
+          </div>
+          <div>
+            <div class="ptLabel">LB (m²)</div>
+            <div class="ptPair"><input id="lbMin" type="number" inputmode="numeric" placeholder="Min" aria-label="LB (m²) minimal"><input id="lbMax" type="number" inputmode="numeric" placeholder="Maks" aria-label="LB (m²) maksimal"></div>
+          </div>
+          <div>
+            <div class="ptLabel">KT</div>
+            <div class="ptPair"><input id="ktMin" type="number" inputmode="numeric" placeholder="Min" aria-label="KT minimal"><input id="ktMax" type="number" inputmode="numeric" placeholder="Maks" aria-label="KT maksimal"></div>
+          </div>
+          <div>
+            <div class="ptLabel">KM</div>
+            <div class="ptPair"><input id="kmMin" type="number" inputmode="numeric" placeholder="Min" aria-label="KM minimal"><input id="kmMax" type="number" inputmode="numeric" placeholder="Maks" aria-label="KM maksimal"></div>
+          </div>
+          </div>
+          <div class="ptLabel">Hadap</div>
+          <div class="ptOpts">
+          <button type="button" data-multi="hadap" data-val="Utara" aria-pressed="false">Utara</button>
+          <button type="button" data-multi="hadap" data-val="Selatan" aria-pressed="false">Selatan</button>
+          <button type="button" data-multi="hadap" data-val="Timur" aria-pressed="false">Timur</button>
+          <button type="button" data-multi="hadap" data-val="Barat" aria-pressed="false">Barat</button>
+          <button type="button" data-multi="hadap" data-val="Tenggara" aria-pressed="false">Tenggara</button>
+          <button type="button" data-multi="hadap" data-val="Timur Laut" aria-pressed="false">Timur Laut</button>
+          <button type="button" data-multi="hadap" data-val="Barat Laut" aria-pressed="false">Barat Laut</button>
+          <button type="button" data-multi="hadap" data-val="Barat Daya" aria-pressed="false">Barat Daya</button>
+          </div>
+          <div class="ptLabel">Furnished</div>
+          <select id="furnished" aria-label="Furnished"><option value="">Semua</option><option value="Ya">Ya</option><option value="Semi">Semi</option><option value="Tidak">Tidak</option></select>
+          <div class="ptLabel">Periode listing, mulai</div>
+          <div class="ptPair"><select id="periodeStartBulan" aria-label="Bulan mulai"><option value="">Bulan</option><option value="januari">Januari</option><option value="februari">Februari</option><option value="maret">Maret</option><option value="april">April</option><option value="mei">Mei</option><option value="juni">Juni</option><option value="juli">Juli</option><option value="agustus">Agustus</option><option value="september">September</option><option value="oktober">Oktober</option><option value="november">November</option><option value="desember">Desember</option></select><input id="periodeStartTahun" type="number" inputmode="numeric" min="2000" max="2100" placeholder="Tahun" aria-label="Tahun mulai"></div>
+          <div class="ptLabel">Sampai (opsional)</div>
+          <div class="ptPair"><select id="periodeEndBulan" aria-label="Bulan akhir"><option value="">Bulan</option><option value="januari">Januari</option><option value="februari">Februari</option><option value="maret">Maret</option><option value="april">April</option><option value="mei">Mei</option><option value="juni">Juni</option><option value="juli">Juli</option><option value="agustus">Agustus</option><option value="september">September</option><option value="oktober">Oktober</option><option value="november">November</option><option value="desember">Desember</option></select><input id="periodeEndTahun" type="number" inputmode="numeric" min="2000" max="2100" placeholder="Tahun" aria-label="Tahun akhir"></div>
+        </div>
+        <div class="ptPaneFoot"><button type="button" class="ptMain" id="btnShow">Lihat hasil</button></div>
+      </section>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+
+  // The fields have the same ids and values as on Cari Listing, so its
+  // filters can be handed over as they are ("Lihat di Peta").
+  const FIELDS = [
+    "keyword", "hargaMin", "hargaMax", "ltMin", "ltMax", "lbMin", "lbMax", "ktMin", "ktMax", "kmMin", "kmMax",
+    "furnished", "periodeStartBulan", "periodeStartTahun", "periodeEndBulan", "periodeEndTahun"
+  ];
+  const HANDOVER_KEY = "hepi_petaFilter"; // written by Cari Listing, used once
+  const STATE_KEY = "hepi_petaState";     // for Back from a listing
+  const OFFICE = [-6.985, 110.415];
+  const JOIN_PX = 46;    // bubbles closer than this become one
+  const SPLIT_ZOOM = 17; // still together here: show them as one list
+  const PAGE = 30;
+  const F = hepiListingFilter;
+
+  let map = null, bubbles = null, pin = null;
+  let ALL = [];
+  let points = {};        // area key -> [lat, lon]
+  let canEdit = false;
+  let waiting = 0;        // areas the server has not looked up yet
+  let shownPoints = [];   // [{ key, name, lat, lon, items }] that pass the filters
+  let noPoint = [];       // the same without a point
+  let state = { f: {}, hot: false, mine: false, hideSold: true };
+  let openKeys = null;    // areas in the open list, or "nopoint"
+  let listShown = PAGE;
+  let moving = null;      // { key, name, latlng }
+
+  function norm(v) { return String(v == null ? "" : v).toLowerCase().trim(); }
+
+  // The same as keyOf in lib/areaGeo.js.
+  function areaKey(area) {
+    return String(area == null ? "" : area).toLowerCase().replace(/\s+/g, " ").trim().slice(0, 191);
+  }
+
+  function readJson(store, key) {
+    try { return JSON.parse(store.getItem(key) || "null"); } catch (e) { return null; }
+  }
+
+  // ---------- filters ----------
+
+  function showState() {
+    FIELDS.forEach(function(id) { $(id).value = state.f[id] || ""; });
+    document.querySelectorAll("[data-multi]").forEach(function(el) {
+      press(el, multi(el.dataset.multi).indexOf(el.dataset.val) >= 0);
+    });
+    document.querySelectorAll("[data-kategori]").forEach(function(el) { press(el, state.f.kategori === el.dataset.kategori); });
+    document.querySelectorAll("[data-toggle]").forEach(function(el) { press(el, state[el.dataset.toggle]); });
+    // Only what is set inside the Filter panel.
+    let n = 0;
+    if (state.f.tipe) n++;
+    if (state.f.hadap) n++;
+    if (state.f.furnished) n++;
+    if (state.f.periodeStartBulan || state.f.periodeStartTahun || state.f.periodeEndBulan || state.f.periodeEndTahun) n++;
+    ["harga", "lt", "lb", "kt", "km"].forEach(function(id) { if (state.f[id + "Min"] || state.f[id + "Max"]) n++; });
+    document.querySelector("#btnFilter b").textContent = n || "";
+  }
+
+  function press(el, on) {
+    el.classList.toggle("on", !!on);
+    el.setAttribute("aria-pressed", String(!!on));
+  }
+
+  function multi(id) {
+    return String(state.f[id] || "").split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function applyFilters() {
+    const passes = F.create(state.f, ALL);
+    const me = norm(hepiAuth.getAgentCode());
+    const byArea = new Map();
+    let total = 0, hidden = 0;
+    ALL.forEach(function(x) {
+      if (!passes(x)) return;
+      if (state.hot && !F.isHot(x)) return;
+      if (state.mine && norm(x.kodeAgen) !== me) return;
+      if (state.hideSold && F.isSold(x)) { hidden++; return; }
+      const key = areaKey(x.area);
+      if (!byArea.has(key)) byArea.set(key, { key: key, name: String(x.area || "").trim() || "Area kosong", items: [] });
+      byArea.get(key).items.push(x);
+      total++;
+    });
+    shownPoints = [];
+    noPoint = [];
+    byArea.forEach(function(a) {
+      const p = points[a.key];
+      if (p) { a.lat = p[0]; a.lon = p[1]; shownPoints.push(a); } else noPoint.push(a);
+    });
+    // Busiest first: a joined bubble sits on its busiest area.
+    const most = function(a, b) { return b.items.length - a.items.length; };
+    shownPoints.sort(most);
+    noPoint.sort(most);
+
+    const without = noPoint.reduce(function(n, a) { return n + a.items.length; }, 0);
+    $("count").innerHTML = (total ? total + " listing · " + byArea.size + " area" : "Tidak ada listing yang cocok")
+      + (hidden ? "<small>" + hidden + " " + soldWord() + " disembunyikan</small>" : "");
+    $("btnNoPoint").style.display = without ? "" : "none";
+    $("btnNoPoint").textContent = "Tanpa lokasi (" + without + ")";
+    $("btnShow").textContent = total ? "Lihat " + total + " listing" : "Tidak ada yang cocok";
+    drawBubbles();
+    if (openKeys) drawList();
+    saveState();
+  }
+
+  function soldWord() { return hepiAuth.hasFeature("tersewa") ? "SOLD/Tersewa" : "SOLD"; }
+
+  let applyTimer = 0;
+  function applySoon() {
+    clearTimeout(applyTimer);
+    applyTimer = setTimeout(applyFilters, 220);
+  }
+
+  document.addEventListener("input", function(e) {
+    const id = e.target && e.target.id;
+    if (FIELDS.indexOf(id) < 0) return;
+    if (id === "hargaMin" || id === "hargaMax") {
+      const digits = e.target.value.replace(/\D/g, "");
+      e.target.value = digits ? Number(digits).toLocaleString("id-ID") : "";
+    }
+    state.f[id] = e.target.value;
+    const n = document.activeElement;
+    showState();
+    if (n && n.focus) n.focus({ preventScroll: true });
+    applySoon();
+  });
+
+  // ---------- map ----------
+
+  // The map takes what is left between the header and the bottom bar.
+  function sizeMap() {
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hnBarH")) || 0;
+    const top = $("stage").getBoundingClientRect().top + window.scrollY;
+    $("map").style.height = Math.max(260, Math.floor(window.innerHeight - top - bar)) + "px";
+    if (map) map.invalidateSize();
+  }
+
+  function startMap() {
+    map = L.map("map", { minZoom: 5, maxZoom: 19 });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+    }).addTo(map);
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+    bubbles = L.layerGroup().addTo(map);
+    map.setView(state.c || OFFICE, state.z || 12);
+    map.on("zoomend", drawBubbles);
+    map.on("moveend", saveState);
+    map.on("click", function(e) { if (moving) placePin(e.latlng); });
+  }
+
+  // Near areas as one bubble, busiest area first. Simple on purpose: a few
+  // hundred areas at most.
+  function joined() {
+    const zoom = map.getZoom();
+    const out = [];
+    shownPoints.forEach(function(p) {
+      const at = map.project([p.lat, p.lon], zoom);
+      const home = out.find(function(c) { return Math.abs(c.at.x - at.x) < JOIN_PX && Math.abs(c.at.y - at.y) < JOIN_PX; });
+      if (home) { home.areas.push(p); home.n += p.items.length; }
+      else out.push({ at: at, areas: [p], n: p.items.length });
+    });
+    return out;
+  }
+
+  function drawBubbles() {
+    if (!map) return;
+    bubbles.clearLayers();
+    joined().forEach(function(c) {
+      const first = c.areas[0];
+      const size = c.n < 10 ? 34 : c.n < 50 ? 42 : c.n < 200 ? 50 : 58;
+      const label = (c.areas.length > 1 ? first.name + " dan " + (c.areas.length - 1) + " area lain" : first.name) + ": " + c.n + " listing";
+      L.marker([first.lat, first.lon], {
+        title: label,
+        icon: L.divIcon({ className: "", iconSize: [size, size], html: '<span class="ptBub' + (c.areas.length > 1 ? " many" : "") + '">' + c.n + "</span>" })
+      }).on("click", function(e) {
+        if (moving) { placePin(e.latlng); return; }
+        openBubble(c);
+      }).addTo(bubbles);
+    });
+  }
+
+  // A joined bubble opens up by zooming in; areas that stay on top of each
+  // other are shown as one list.
+  function openBubble(c) {
+    const first = map.project([c.areas[0].lat, c.areas[0].lon], SPLIT_ZOOM);
+    const apart = c.areas.some(function(p) {
+      const at = map.project([p.lat, p.lon], SPLIT_ZOOM);
+      return Math.abs(at.x - first.x) >= JOIN_PX || Math.abs(at.y - first.y) >= JOIN_PX;
+    });
+    if (c.areas.length === 1 || !apart || map.getZoom() >= SPLIT_ZOOM) {
+      openList(c.areas.map(function(p) { return p.key; }));
+      return;
+    }
+    const bounds = L.latLngBounds(c.areas.map(function(p) { return [p.lat, p.lon]; }));
+    const zoom = Math.max(map.getZoom() + 1, map.getBoundsZoom(bounds, false, [60, 60]));
+    map.setView(bounds.getCenter(), Math.min(SPLIT_ZOOM, zoom));
+  }
+
+  // All bubbles in view. A few listings far away (Solo, Bali) must not
+  // shrink Semarang to one dot, so the outermost areas are left out.
+  function fitAll() {
+    if (!map || !shownPoints.length) return;
+    let some = shownPoints;
+    if (some.length > 12) {
+      const cut = Math.ceil(some.length * 0.05);
+      const edge = function(name) {
+        const v = some.map(function(p) { return p[name]; }).sort(function(a, b) { return a - b; });
+        return [v[cut], v[v.length - 1 - cut]];
+      };
+      const lat = edge("lat"), lon = edge("lon");
+      some = some.filter(function(p) { return p.lat >= lat[0] && p.lat <= lat[1] && p.lon >= lon[0] && p.lon <= lon[1]; });
+    }
+    map.fitBounds(L.latLngBounds((some.length ? some : shownPoints).map(function(p) { return [p.lat, p.lon]; })), { padding: [40, 40], maxZoom: 14 });
+  }
+
+  // ---------- list ----------
+
+  function hasValue(v) {
+    const s = String(v == null ? "" : v).trim();
+    return s !== "" && s !== "-" && s !== "0";
+  }
+
+  // "Rp 1,5 M", "Rp 575 jt", as on the cards of Cari Listing.
+  function shortPrice(num) {
+    const n = Number(num) || 0;
+    const trim = function(v, d) { return v.toFixed(d).replace(/\.?0+$/, "").replace(".", ","); };
+    if (n >= 1e9) return "Rp " + trim(n / 1e9, 3) + " M";
+    if (n >= 1e6) return "Rp " + trim(n / 1e6, 2) + " jt";
+    return n ? "Rp " + n.toLocaleString("id-ID") : "Harga belum diisi";
+  }
+
+  function cardHtml(x) {
+    const sold = F.isSold(x);
+    const specs = [["LT", x.luasTanah], ["LB", x.luasBangunan], ["KT", x.kamarTidur], ["KM", x.kamarMandi]]
+      .filter(function(s) { return hasValue(s[1]); }).map(function(s) { return s[0] + " " + s[1]; });
+    return '<a class="ptCard' + (sold ? " sold" : "") + '" href="/?id=' + encodeURIComponent(x.fileId) + '" target="_top">'
+      + (x.thumbnail
+        ? '<img loading="lazy" alt="" onerror="this.removeAttribute(\'src\')" src="https://lh3.googleusercontent.com/d/' + escapeHtml(encodeURIComponent(x.thumbnail)) + '=w240">'
+        : '<span class="ptNoImg">Tanpa foto</span>')
+      + "<span>"
+      + (sold ? '<span class="ptTag gone">' + escapeHtml(hepiAuth.soldWord(x)) + "</span>" : "")
+      + (F.isHot(x) ? '<span class="ptTag hot">HOT</span>' : "")
+      + '<span class="ptTag' + (norm(x.kategori) === "sewa" ? " sewa" : "") + '">' + escapeHtml(x.kategori || "-") + "</span>"
+      + "<b>" + escapeHtml(shortPrice(x.harga)) + "</b>"
+      + "<i>" + escapeHtml(x.tipe || "-") + "</i>"
+      + (specs.length ? "<small>" + escapeHtml(specs.join(" · ")) + "</small>" : "")
+      + "<small>" + escapeHtml([x.agen, x.bulanTahun].filter(hasValue).join(" · ")) + "</small></span></a>";
+  }
+
+  // Newest first, SOLD at the bottom: the order of Cari Listing.
+  function inOrder(items) {
+    const when = function(x) { return Math.max(Number(x.lastUpdated) || 0, Number(x.dateCreated) || 0); };
+    return items.slice().sort(function(a, b) { return (F.isSold(a) - F.isSold(b)) || (when(b) - when(a)); });
+  }
+
+  function openList(keys) {
+    openKeys = keys;
+    listShown = PAGE;
+    drawList();
+    openPane("paneList");
+    $("listBody").scrollTop = 0;
+    keepInView();
+    saveState();
+  }
+
+  // On phones the sheet covers the lower half of the map: move the map so
+  // the tapped area stays visible above it.
+  function keepInView() {
+    const a = openKeys === "nopoint" ? null : shownPoints.find(function(p) { return p.key === openKeys[0]; });
+    if (!a || getComputedStyle($("paneList")).position !== "fixed") return;
+    const y = map.latLngToContainerPoint([a.lat, a.lon]).y;
+    const free = map.getSize().y - $("paneList").offsetHeight;
+    if (y > free - 30 || y < 30) map.panBy([0, y - free / 2]);
+  }
+
+  function drawList() {
+    const none = openKeys === "nopoint";
+    const areas = none ? noPoint : shownPoints.filter(function(a) { return openKeys.indexOf(a.key) >= 0; });
+    const total = areas.reduce(function(n, a) { return n + a.items.length; }, 0);
+    $("listTitle").innerHTML = (none ? "Tanpa lokasi" : escapeHtml(areas.length === 1 ? areas[0].name : areas.length + " area"))
+      + "<small>" + total + " listing</small>";
+    let html = "";
+    if (none) {
+      html += '<div class="ptNote">' + (waiting
+        ? "Lokasi dicari otomatis dari nama area, sedikit demi sedikit. Masih ada " + waiting + " area yang antre."
+        : "Nama area ini tidak ketemu di OpenStreetMap.")
+        + (canEdit ? " Kamu juga bisa menaruh titiknya sendiri." : "") + "</div>";
+    }
+    if (!areas.length) html += '<div class="ptNote">Tidak ada listing yang cocok di sini.</div>';
+    const moveButton = function(a) {
+      return canEdit && a.key
+        ? '<button type="button" data-move="' + escapeHtml(a.key) + '">' + (none ? "Taruh di peta" : "Pindahkan titik") + "</button>" : "";
+    };
+    const single = !none && areas.length === 1;
+    $("listMove").innerHTML = single ? moveButton(areas[0]) : "";
+    let left = listShown;
+    areas.forEach(function(a) {
+      if (left <= 0) return;
+      if (!single) html += '<div class="ptArea"><b>' + escapeHtml(a.name) + " <small>(" + a.items.length + ")</small></b>" + moveButton(a) + "</div>";
+      html += inOrder(a.items).slice(0, left).map(cardHtml).join("");
+      left -= a.items.length;
+    });
+    if (total > listShown) html += '<button type="button" class="ptMore" id="btnMore">Tampilkan ' + Math.min(PAGE, total - listShown) + " lagi</button>";
+    $("listBody").innerHTML = html;
+  }
+
+  function openPane(id) {
+    ["paneList", "paneFilter"].forEach(function(p) { $(p).hidden = p !== id; });
+    if (id !== "paneList") openKeys = null;
+    $("pt").classList.toggle("ptListOpen", id === "paneList");
+    $("btnFilter").setAttribute("aria-expanded", String(id === "paneFilter"));
+    if (map) map.invalidateSize();
+    saveState();
+  }
+
+  // ---------- "Pindahkan titik" (HPSAM / HPELS) ----------
+
+  function startMove(key) {
+    const a = shownPoints.concat(noPoint).find(function(x) { return x.key === key; });
+    if (!a) return;
+    openPane("");
+    moving = { key: key, name: a.name, latlng: null };
+    $("map").classList.add("moving");
+    $("info").style.display = "none";
+    $("moveBar").style.display = "";
+    $("moveText").innerHTML = "Ketuk peta untuk menaruh titik <b>" + escapeHtml(a.name) + "</b>.";
+    $("moveSave").disabled = true;
+    if (a.lat != null) map.setView([a.lat, a.lon], Math.max(map.getZoom(), 13));
+  }
+
+  function placePin(latlng) {
+    moving.latlng = latlng;
+    if (pin) pin.setLatLng(latlng);
+    else pin = L.marker(latlng, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], html: '<span class="ptPin"></span>' }) }).addTo(map);
+    $("moveText").innerHTML = "Titik <b>" + escapeHtml(moving.name) + "</b> di sini? Ketuk tempat lain untuk menggesernya.";
+    $("moveSave").disabled = false;
+  }
+
+  function endMove() {
+    moving = null;
+    if (pin) { pin.remove(); pin = null; }
+    $("map").classList.remove("moving");
+    $("info").style.display = "";
+    $("moveBar").style.display = "none";
+  }
+
+  function saveMove() {
+    if (!moving || !moving.latlng) return;
+    const key = moving.key;
+    const at = moving.latlng.wrap();
+    $("moveSave").disabled = true;
+    hepiApi("/api/peta/point", { body: { area: key, lat: at.lat, lon: at.lng } }).then(function() {
+      return hepiApi("/api/peta/areas");
+    }).then(function(res) {
+      takeAreas(res);
+      endMove();
+      applyFilters();
+      openList([key]);
+    }).catch(function(err) {
+      $("moveSave").disabled = false;
+      showMessage(err && err.message ? err.message : String(err));
+    });
+  }
+
+  // ---------- page ----------
+
+  function saveState() {
+    if (!map) return;
+    try {
+      const c = map.getCenter();
+      sessionStorage.setItem(STATE_KEY, JSON.stringify({
+        f: state.f, hot: state.hot, mine: state.mine, hideSold: state.hideSold,
+        c: [c.lat, c.lng], z: map.getZoom(), open: openKeys
+      }));
+    } catch (e) {}
+  }
+
+  document.addEventListener("click", function(e) {
+    const t = e.target.closest ? e.target.closest("button") : null;
+    if (!t) return;
+    const d = t.dataset;
+    if (d.multi) {
+      const now = multi(d.multi);
+      const at = now.indexOf(d.val);
+      if (at >= 0) now.splice(at, 1); else now.push(d.val);
+      state.f[d.multi] = now.join(",");
+    } else if (d.kategori) {
+      state.f.kategori = state.f.kategori === d.kategori ? "" : d.kategori;
+    } else if (d.toggle) {
+      state[d.toggle] = !state[d.toggle];
+    } else if (t.id === "btnReset") {
+      state.f = { keyword: state.f.keyword, kategori: state.f.kategori };
+    } else {
+      if (t.id === "btnFilter") openPane($("paneFilter").hidden ? "paneFilter" : "");
+      else if (t.id === "btnShow") { openPane(""); fitAll(); }
+      else if (t.id === "btnNoPoint") openList("nopoint");
+      else if (t.id === "btnMore") { listShown += PAGE; drawList(); }
+      else if (t.id === "moveCancel") endMove();
+      else if (t.id === "moveSave") saveMove();
+      else if (d.move) startMove(d.move);
+      else if ("close" in d) openPane("");
+      return;
+    }
+    showState();
+    applyFilters();
+  });
+  document.addEventListener("keydown", function(e) {
+    if (e.key !== "Escape") return;
+    if (moving) endMove(); else openPane("");
+  });
+  window.addEventListener("resize", sizeMap);
+
+  function takeAreas(res) {
+    points = {};
+    res.areas.forEach(function(a) { points[a[0]] = [a[1], a[2]]; });
+    canEdit = !!res.canEdit;
+    waiting = res.waiting || 0;
+  }
+
+  function failed(err) {
+    $("count").textContent = err && err.message ? err.message : String(err);
+  }
+
+  function loadPage() {
+    const given = readJson(localStorage, HANDOVER_KEY);
+    try { localStorage.removeItem(HANDOVER_KEY); } catch (e) {}
+    const before = given ? null : readJson(sessionStorage, STATE_KEY);
+    if (given) state = { f: given.f || {}, hot: !!given.hot, mine: false, hideSold: true };
+    else if (before) state = before;
+    state.f = state.f || {};
+    if (hepiAuth.getStatus() === "adminkantor") $("chipMine").style.display = "none";
+    $("chipSold").textContent = "Sembunyikan " + soldWord();
+    showState();
+    if (!window.L) { failed("Peta gagal dimuat. Periksa koneksi lalu buka lagi halaman ini."); return; }
+    startMap();
+    sizeMap();
+    // The menu bar is drawn a moment later and takes its own room.
+    if (window.ResizeObserver) new ResizeObserver(sizeMap).observe(document.querySelector(".ptTop"));
+    setTimeout(sizeMap, 400);
+    Promise.all([hepiApi("/api/listings", { cache: "no-cache" }), hepiApi("/api/peta/areas")]).then(function(res) {
+      ALL = Array.isArray(res[0]) ? res[0] : [];
+      takeAreas(res[1]);
+      const open = before && before.open;
+      applyFilters();
+      if (!state.c) fitAll();
+      if (open) openList(open);
+    }).catch(failed);
+  }
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("count").textContent = "Login dulu untuk lihat peta.";
+      return;
+    }
+    loadPage();
+  });
+</script>
+</body>
+</html>

@@ -347,7 +347,7 @@
       : '<div class="ldThumbEmpty"></div>';
     const spec = [item.luasTanah ? "LT " + item.luasTanah : "", item.luasBangunan ? "LB " + item.luasBangunan : "", item.kamarTidur ? "KT " + item.kamarTidur : ""].filter(Boolean).join(" | ");
     const body = '<div class="ldListingBody"><b>' + escapeHtml([item.tipe, item.area].filter(Boolean).join(" · ") || "Listing") + '</b>'
-      + (item.sold ? ' <span class="ldPill st-batal">SOLD</span>' : '')
+      + (item.sold ? ' <span class="ldPill st-batal">' + hepiAuth.soldWord(item) + '</span>' : '')
       + '<div class="ldMeta">' + escapeHtml([item.kategori, shortRp(item.harga)].filter(Boolean).join(" · ")) + '</div>'
       + (spec ? '<div class="ldMeta">' + escapeHtml(spec) + '</div>' : '')
       + '<div class="ldMeta">Agen: ' + escapeHtml(item.agen || "-") + '</div></div>';

@@ -1,8 +1,8 @@
--- Log Harian, Pemilik, Leads, Jadwal Survey, Saran and account settings
--- (lib/extraDb.js creates these at startup;
--- import this file by hand only if the app's database user may not create
--- tables). All *_at columns are UTC; log_date, next_followup, survey_date and
--- survey_time are WIB.
+-- Log Harian, Pemilik, Leads, Jadwal Survey, Kebutuhan Buyer, Saran, Tersewa,
+-- Pengumuman, Peta and account settings (lib/extraDb.js creates these at
+-- startup; import this file by hand only if the app's database user may not
+-- create tables). All *_at columns are UTC; log_date, next_followup,
+-- survey_date, survey_time, start_date, end_date and sampai are WIB.
 
 CREATE TABLE IF NOT EXISTS hepi_admin_daily_log (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -169,4 +169,68 @@ CREATE TABLE IF NOT EXISTS hepi_buyer_matches (
   seen TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (need_id, file_id),
   KEY ix_hepi_buyer_matches_unseen (need_id, seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- TERSEWA (FEATURE_TERSEWA): who rented out a Sewa listing and, when a
+-- reminder is wanted, its lease. The listing itself carries the same flag as
+-- SOLD. sent_*: which reminders have gone out (3, 2 and 1 months before the
+-- end, and on the last day).
+CREATE TABLE IF NOT EXISTS hepi_rentals (
+  file_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  marked_by VARCHAR(32) NOT NULL,
+  rented_by VARCHAR(8) NOT NULL DEFAULT 'saya',
+  remind TINYINT(1) NOT NULL DEFAULT 0,
+  start_date DATE NULL,
+  months SMALLINT UNSIGNED NULL,
+  end_date DATE NULL,
+  sent_3m TINYINT(1) NOT NULL DEFAULT 0,
+  sent_2m TINYINT(1) NOT NULL DEFAULT 0,
+  sent_1m TINYINT(1) NOT NULL DEFAULT 0,
+  sent_end TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (file_id),
+  KEY ix_hepi_rentals_end (remind, end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pengumuman Kantor (FEATURE_PENGUMUMAN). targets: the roles it is for,
+-- "agent,admin,adminkantor". The photos are in Drive (folder_id, under
+-- GOOGLE_DRIVE_ROOT_FOLDER_ID / PENGUMUMAN).
+CREATE TABLE IF NOT EXISTS hepi_announcements (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  agent_code VARCHAR(32) NOT NULL,
+  agent_name VARCHAR(160) NOT NULL DEFAULT '',
+  judul VARCHAR(160) NOT NULL,
+  isi TEXT NOT NULL,
+  penting TINYINT(1) NOT NULL DEFAULT 0,
+  sematkan TINYINT(1) NOT NULL DEFAULT 0,
+  sampai DATE NULL,
+  targets VARCHAR(64) CHARACTER SET ascii NOT NULL,
+  folder_id VARCHAR(128) NOT NULL DEFAULT '',
+  photo_ids TEXT NULL,
+  created_at DATETIME(3) NOT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_hepi_announcements_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hepi_announcement_reads (
+  announcement_id BIGINT UNSIGNED NOT NULL,
+  agent_code VARCHAR(32) NOT NULL,
+  read_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (announcement_id, agent_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Peta Listing (FEATURE_PETA): the point on the map of every area text.
+-- source: auto (OpenStreetMap), manual (placed by HPSAM / HPELS) or notfound
+-- (lat and lon empty).
+CREATE TABLE IF NOT EXISTS hepi_area_geo (
+  area_key VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  area_text VARCHAR(255) NOT NULL,
+  lat DOUBLE NULL,
+  lon DOUBLE NULL,
+  source VARCHAR(8) CHARACTER SET ascii NOT NULL,
+  tries SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (area_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

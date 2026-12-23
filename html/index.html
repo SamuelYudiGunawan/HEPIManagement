@@ -91,6 +91,8 @@
   .todayReviewBtn.active { background: #0d47a1; }
   .hotFilterBtn { color: #b45309 !important; }
   .hotFilterBtn.active { background: #b45309; color: #fff !important; }
+  .petaBtn { background: #fff; color: #1565c0; border: 2px solid #90caf9; box-shadow: none; }
+  .petaBtn:hover { background: #e3f0ff; transform: none; }
   .reviewFilterButtons { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 
   .headerLogout {
@@ -1470,7 +1472,9 @@
   .crActions .crFolder { color: #6d4c41 !important; }
   .crActions .crFoto { color: #00838f !important; }
   .crActions .crRevisi { color: #8a5a00 !important; }
+  .crActions .crKpr { color: #5e35b1 !important; }
   .crActions .crSoldBtn { color: #e53950 !important; }
+  .crActions .crSoldBtn.crOn { background: #fdecee !important; }
   .crActions .crHotBtn { color: #d97706 !important; }
   .crActions .crHotBtn.crOn { background: #fff4e0 !important; }
   .crActions .crBtn.disabledBtn, .crActions .crBtn[disabled] { opacity: .35; cursor: default; pointer-events: none; }
@@ -1516,6 +1520,7 @@
   .cmPanel .cmSold .crIco, .cmPanel .cmTakedown .crIco { color: #e53950; }
   .cmPanel .cmHot .crIco { color: #d97706; }
   .cmPanel .cmRevisi .crIco { color: #8a5a00; }
+  .cmPanel .cmKpr .crIco { color: #5e35b1; }
   .cmPanel .cmDetail .crIco { color: #1565c0; }
   .cmPanel .cmShare .crIco { color: #5f69ff; }
   .cmPanel .cmWa .crIco { color: #11a860; }
@@ -1649,6 +1654,7 @@
   .dtFolder .crIco { color: #6d4c41; }
   .dtFoto .crIco { color: #00838f; }
   .dtRevisi .crIco { color: #8a5a00; }
+  .dtKpr .crIco { color: #5e35b1; }
   .dtSold .crIco, .dtTakedown .crIco { color: #e53950; }
   .dtHot .crIco { color: #d97706; }
   .dtOwner .crIco, .dtGanti .crIco { color: #1565c0; }
@@ -1692,9 +1698,40 @@
     html[data-text-size="xlarge"] .dtTitle { font-size: 36px; }
     html[data-text-size="xlarge"] .dtGrid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
   }
+
+  /* ---------- TERSEWA form (Sewa listings) ---------- */
+  .sold-box.twBox { max-width: 440px; margin: 5vh auto; max-height: 90vh; overflow-y: auto; box-sizing: border-box; padding: 18px; text-align: left; font-size: 15px; color: #37474f; }
+  .twBox h2 { margin: 0; text-align: center; font-size: 19px; color: #183b59; }
+  .twName { margin-top: 4px; text-align: center; font-weight: 700; color: #546e7a; overflow-wrap: anywhere; }
+  .twNote { margin-top: 12px; padding: 9px 11px; border-radius: 10px; background: #fff4e5; color: #7a4300; line-height: 1.4; }
+  .twNote.twErr { background: #fdecee; color: #b71c1c; font-weight: 700; }
+  .twQ { margin: 16px 0 7px; font-weight: 800; color: #263238; }
+  .twOpts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .twOpt { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 14px 4px 11px; border: 1px solid #cfd8dc; border-radius: 999px; font-weight: 700; color: #37474f; background: #fff; cursor: pointer; box-sizing: border-box; }
+  .twOpt:has(input:checked) { border-color: #1565c0; background: #e8f1fc; color: #0d47a1; }
+  .twBox .twOpt input { width: 20px !important; height: 20px !important; min-height: 20px !important; min-width: 20px; margin: 0; padding: 0 !important; accent-color: #1565c0; }
+  .twBox .twInput { width: 100% !important; min-height: 44px !important; padding: 8px 12px !important; font-size: 16px !important; border-radius: 10px !important; box-sizing: border-box; }
+  .twOwn { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-weight: 700; }
+  .twOwn .twInput { width: 110px !important; text-align: right; }
+  .twEnd { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #e8f1fc; color: #0d47a1; line-height: 1.45; }
+  .twEnd b { display: block; font-size: 1.1em; }
+  .twBtns { display: flex; gap: 8px; margin-top: 18px; }
+  .twBox .twBtns button, .twBox .twCancel { flex: 1; min-height: 46px !important; padding: 8px 12px !important; margin: 0 !important; font-size: 15px !important; font-weight: 800 !important; border-radius: 12px !important; box-shadow: none !important; transform: none !important; }
+  .twBox .twClose { background: #eceff1 !important; color: #37474f !important; }
+  .twBox .twSave { background: #1565c0 !important; color: #fff !important; }
+  .twBox .twCancel { width: 100%; margin-top: 10px !important; background: #fff !important; color: #c62828 !important; border: 1.5px solid #ef9a9a !important; }
+  .twBox button:disabled { opacity: .5; cursor: default; }
+  html[data-text-size="large"] .twBox { font-size: 19px; }
+  html[data-text-size="large"] .twBox .twInput, html[data-text-size="large"] .twBox .twBtns button, html[data-text-size="large"] .twBox .twCancel { font-size: 19px !important; }
+  html[data-text-size="xlarge"] .twBox { font-size: 22px; }
+  html[data-text-size="xlarge"] .twBox .twInput, html[data-text-size="xlarge"] .twBox .twBtns button, html[data-text-size="xlarge"] .twBox .twCancel { font-size: 22px !important; }
+  html[data-text-size="large"] .twOwn .twInput, html[data-text-size="xlarge"] .twOwn .twInput { width: 140px !important; }
+  /* TERSEWA is wider than SOLD: at this size it would run off the ribbon. */
+  @media (min-width: 769px) and (max-width: 1023px) { .soldSticker.tersewa { font-size: 21px; } }
 </style>
   <script src="/js/hepi-api.js"></script>
   <script src="/js/hepi-auth.js"></script>
+  <script src="/js/listing-filter.js"></script>
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
   <script src="/js/image-compress.js"></script>
@@ -1724,6 +1761,51 @@
         <button onclick="closeSoldModal()" style="background:#9ca3af;">Batal</button>
         <button id="btnConfirmSold" onclick="confirmSold()" style="background:#d32f2f;">YA, PROSES</button>
       </div>
+    </div>
+  </div>
+
+  <!-- TERSEWA (Sewa listings, in place of SOLD) -->
+  <div id="tersewaModal" class="sold-modal" role="dialog" aria-modal="true" aria-labelledby="twTitle">
+    <div class="sold-box twBox">
+      <h2 id="twTitle">🔑 TERSEWA</h2>
+      <div id="twName" class="twName"></div>
+      <div id="twNote" class="twNote" style="display:none;"></div>
+
+      <div class="twQ">Disewakan oleh</div>
+      <div class="twOpts" role="radiogroup" aria-label="Disewakan oleh">
+        <label class="twOpt"><input type="radio" name="twBy" value="saya"> Saya</label>
+        <label class="twOpt"><input type="radio" name="twBy" value="lainnya"> Lainnya</label>
+      </div>
+
+      <div class="twQ">Mau dapat pengingat sewa berakhir?</div>
+      <div class="twOpts" role="radiogroup" aria-label="Pengingat sewa berakhir">
+        <label class="twOpt"><input type="radio" name="twRemind" value="ya"> Ya</label>
+        <label class="twOpt"><input type="radio" name="twRemind" value="tidak"> Tidak</label>
+      </div>
+
+      <div id="twDates" style="display:none;">
+        <label class="twQ" for="twStart" style="display:block;">Mulai sewa</label>
+        <input type="date" id="twStart" class="twInput">
+        <div class="twQ">Lama sewa</div>
+        <div class="twOpts" role="radiogroup" aria-label="Lama sewa">
+          <label class="twOpt"><input type="radio" name="twLama" value="6"> 6 bulan</label>
+          <label class="twOpt"><input type="radio" name="twLama" value="12"> 1 tahun</label>
+          <label class="twOpt"><input type="radio" name="twLama" value="24"> 2 tahun</label>
+          <label class="twOpt"><input type="radio" name="twLama" value="36"> 3 tahun</label>
+          <label class="twOpt"><input type="radio" name="twLama" value="isi"> Isi sendiri</label>
+        </div>
+        <div id="twOwn" class="twOwn" style="display:none;">
+          <input type="text" id="twMonths" class="twInput" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Lama sewa dalam bulan"> bulan
+        </div>
+        <div id="twEnd" class="twEnd" style="display:none;"></div>
+      </div>
+
+      <div id="twError" class="twNote twErr" role="alert" style="display:none;"></div>
+      <div class="twBtns">
+        <button type="button" class="twClose" onclick="closeTersewaModal()">Tutup</button>
+        <button type="button" id="twSave" class="twSave" onclick="saveTersewa()">TERSEWA</button>
+      </div>
+      <button type="button" id="twCancel" class="twCancel" style="display:none;" onclick="cancelTersewa()">Cancel Sewa</button>
     </div>
   </div>
 
@@ -2054,6 +2136,7 @@
       <button id="btnCari" onclick="runSearch()">🔎 CARIIN LISTING DONG</button>
       <button onclick="resetFilter()" style="background:#9ca3af;">🔄 Reset</button>
     </div>
+    <button type="button" id="btnPeta" class="petaBtn" style="display:none;" onclick="openPeta()">🗺️ Lihat di Peta</button>
   </div>
 
   <div class="stats" id="stats">Loading data...</div>
@@ -2257,18 +2340,33 @@
       return BULAN_PANJANG[wib.getUTCMonth()] + " " + wib.getUTCFullYear();
     }
 
-    function parseHargaJuta(inputElId, fallback) {
-      const raw = safeStr($(inputElId).value).replace(/\./g, "").replace(/,/g, "").trim();
-      if (!raw) return fallback;
-      return (Number(raw) || 0) * 1000000;
-    }
-
     function isSold(item) {
       return normalizeText(item.sold) === "ya";
     }
 
     function isHot(item) {
       return normalizeText(item && item.hot) === "ya";
+    }
+
+    // A Sewa listing is TERSEWA where a Jual listing is SOLD: the same stored
+    // flag (isSold), another word, and a form with the lease dates instead
+    // of a yes/no question.
+    function usesTersewa(item) {
+      return hepiAuth.soldWord(item) === "TERSEWA";
+    }
+
+    // KPR is for buying, so a Sewa listing has no KPR button at all.
+    function usesKpr(item) {
+      return normalizeText(item && item.kategori) === "jual" && hepiAuth.hasFeature("kalkulator");
+    }
+
+    function kprHref(item) {
+      return "/kalkulator?id=" + encodeURIComponent(item.fileId);
+    }
+
+    function soldStickerHtml(item) {
+      if (!isSold(item)) return "";
+      return `<div class="soldSticker ${usesTersewa(item) ? "tersewa" : ""}">${hepiAuth.soldWord(item)}</div>`;
     }
 
     function canManageHot() {
@@ -2325,7 +2423,9 @@
     }
 
     function askOwnerToMarkSold(item) {
-      const message = getShareUrl(item.fileId) + "\n\nSetau saya ini sold, boleh bantu sold?";
+      const message = getShareUrl(item.fileId) + (usesTersewa(item)
+        ? "\n\nSetau saya ini sudah tersewa, boleh bantu tandai TERSEWA?"
+        : "\n\nSetau saya ini sold, boleh bantu sold?");
       const waLink = buildWaLink(item.kontak, message);
 
       if (waLink === "#") {
@@ -2334,25 +2434,6 @@
       }
 
       window.open(waLink, "_blank");
-    }
-
-    function convertBulanTahun(str) {
-      if (!str) return new Date(2000, 0, 1);
-      const bulanMap = {
-        "januari":0, "februari":1, "maret":2, "april":3, "mei":4, "juni":5,
-        "juli":6, "agustus":7, "september":8, "oktober":9, "november":10, "desember":11
-      };
-
-      str = normalizeText(str);
-      const p = str.split(" ");
-      if (p.length < 2) return new Date(2000,0,1);
-
-      const bulan = bulanMap[p[0]] ?? 0;
-      let tahun = parseInt(p[1], 10);
-      if (isNaN(tahun)) tahun = 2000;
-      if (tahun < 100) tahun += 2000;
-
-      return new Date(tahun, bulan, 1);
     }
 
     function formatHarga(el) {
@@ -2491,6 +2572,11 @@
         return;
       }
 
+      if (item && usesTersewa(item)) {
+        openTersewaModal(item);
+        return;
+      }
+
       openSoldModal(fileId, soldFileName, item ? isSold(item) : false);
     }
 
@@ -2548,6 +2634,207 @@
         });
     }
 
+    // ---------- TERSEWA (Sewa listings) ----------
+    // One form for both: marking the listing, and changing or cancelling the
+    // lease once it is marked. Dates are only asked for the reminder.
+    let twItem = null;
+    let twRented = false;
+    let twBusy = false;
+
+    function twPicked(name) {
+      const el = document.querySelector('#tersewaModal input[name="' + name + '"]:checked');
+      return el ? el.value : "";
+    }
+
+    function twPick(name, value) {
+      document.querySelectorAll('#tersewaModal input[name="' + name + '"]').forEach(function(el) { el.checked = el.value === value; });
+    }
+
+    // WIB is UTC+7 without daylight saving.
+    function todayWib() {
+      return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+
+    // Same rule as the server (dates.addMonths): 31 August + 6 months is the
+    // last day of February.
+    function addMonthsKey(key, months) {
+      const p = key.split("-").map(Number);
+      const first = new Date(Date.UTC(p[0], p[1] - 1 + months, 1));
+      const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+      first.setUTCDate(Math.min(p[2], last));
+      return first.toISOString().slice(0, 10);
+    }
+
+    function longDay(key) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeStr(key));
+      return m ? Number(m[3]) + " " + BULAN_PANJANG[Number(m[2]) - 1] + " " + m[1] : "";
+    }
+
+    function twMonthsValue() {
+      const lama = twPicked("twLama");
+      if (lama && lama !== "isi") return Number(lama);
+      return lama === "isi" ? parseInt($("twMonths").value, 10) || 0 : 0;
+    }
+
+    function twEndDate() {
+      const start = $("twStart").value;
+      const months = twMonthsValue();
+      return /^\d{4}-\d{2}-\d{2}$/.test(start) && months > 0 ? addMonthsKey(start, months) : "";
+    }
+
+    function drawTersewa() {
+      const remind = twPicked("twRemind") === "ya";
+      $("twDates").style.display = remind ? "" : "none";
+      $("twOwn").style.display = twPicked("twLama") === "isi" ? "" : "none";
+      const end = remind ? twEndDate() : "";
+      const box = $("twEnd");
+      box.style.display = end ? "" : "none";
+      if (end) {
+        const today = todayWib();
+        // Only the reminders still to come.
+        const months = [3, 2, 1].filter(function(m) { return addMonthsKey(end, -m) > today; });
+        box.innerHTML = "<b>Berakhir " + escapeHtml(longDay(end)) + "</b>"
+          + (end < today ? "Tanggal ini sudah lewat. Cek lagi mulai dan lama sewanya."
+            : "Pengingat: " + (months.length ? months.join(", ").replace(/, (\d)$/, " dan $1") + " bulan sebelumnya, dan " : "") + "di hari terakhir.");
+      }
+      $("twSave").textContent = twBusy ? "Menyimpan..." : twRented ? "Simpan perubahan" : "TERSEWA";
+      $("twCancel").style.display = twRented ? "" : "none";
+      document.querySelectorAll("#tersewaModal button, #tersewaModal input").forEach(function(el) { el.disabled = twBusy; });
+      document.querySelector("#tersewaModal .twClose").disabled = false;
+    }
+
+    function twSay(id, text) {
+      $(id).textContent = text || "";
+      $(id).style.display = text ? "" : "none";
+    }
+
+    function openTersewaModal(item) {
+      twItem = item;
+      twRented = isSold(item);
+      twBusy = false;
+      $("twName").textContent = item.fileName || item.area || "";
+      twPick("twBy", "saya");
+      twPick("twRemind", "");
+      twPick("twLama", "12");
+      $("twStart").value = todayWib();
+      $("twMonths").value = "";
+      twSay("twError", "");
+      twSay("twNote", "");
+      $("tersewaModal").style.display = "block";
+      if (!twRented) { drawTersewa(); return; }
+
+      // Already rented: show what was saved before.
+      twSay("twNote", "Memuat data sewa...");
+      twBusy = true;
+      drawTersewa();
+      $("twSave").textContent = "Simpan perubahan";
+      hepiApi("/api/tersewa/get", { body: { fileId: item.fileId } })
+        .then(function(res) {
+          if (twItem !== item) return;
+          twBusy = false;
+          twRented = !!res.rented;
+          const r = res.rental;
+          if (!twRented) {
+            // Cancelled from another phone meanwhile.
+            twSay("twNote", "Listing ini sedang tidak tersewa.");
+            updateListingInPlace(item.fileId, { sold: "" });
+          } else if (!r) {
+            twSay("twNote", "Sudah ditandai tersewa, tapi belum ada data sewanya. Isi di sini kalau mau dapat pengingat.");
+          } else {
+            twSay("twNote", "");
+            twPick("twBy", r.rentedBy);
+            twPick("twRemind", r.remind ? "ya" : "tidak");
+            if (r.startDate) $("twStart").value = r.startDate;
+            if (r.months) {
+              const preset = ["6", "12", "24", "36"].indexOf(String(r.months)) >= 0;
+              twPick("twLama", preset ? String(r.months) : "isi");
+              if (!preset) $("twMonths").value = String(r.months);
+            }
+          }
+          drawTersewa();
+        })
+        .catch(function(err) {
+          if (twItem !== item) return;
+          closeTersewaModal();
+          showMessage("⚠️ " + escapeHtml(err && err.message ? err.message : String(err)));
+        });
+    }
+
+    function closeTersewaModal() {
+      twItem = null;
+      $("tersewaModal").style.display = "none";
+    }
+
+    function saveTersewa() {
+      const item = twItem;
+      if (!item || twBusy) return;
+      const remind = twPicked("twRemind");
+      if (!remind) { twSay("twError", "Pilih dulu: mau dapat pengingat sewa berakhir atau tidak."); return; }
+      const body = { fileId: item.fileId, rentedBy: twPicked("twBy"), remind: remind === "ya" };
+      if (body.remind) {
+        body.startDate = $("twStart").value;
+        body.months = twMonthsValue();
+        if (!body.startDate) { twSay("twError", "Isi tanggal mulai sewa."); return; }
+        if (!body.months) { twSay("twError", "Isi lama sewa dalam bulan."); return; }
+      }
+      const changing = twRented;
+      runTersewa(item, "/api/tersewa", body, function(res) {
+        const r = (res && res.rental) || {};
+        updateListingInPlace(item.fileId, { sold: "YA" });
+        showMessage((changing ? "✅ Data sewa disimpan." : "✅ Hore! Listing TERSEWA!")
+          + (r.remind ? "<br><br>Sewa berakhir " + escapeHtml(longDay(r.endDate)) + "." : ""));
+      });
+    }
+
+    function cancelTersewa() {
+      const item = twItem;
+      if (!item || twBusy) return;
+      if (!confirm("Yakin Cancel Sewa? Listing jadi aktif lagi, data sewanya dihapus, dan pengingatnya berhenti.")) return;
+      runTersewa(item, "/api/tersewa/cancel", { fileId: item.fileId }, function() {
+        updateListingInPlace(item.fileId, { sold: "" });
+        showMessage("✅ Sewa dibatalkan. Listing aktif lagi.");
+      });
+    }
+
+    function runTersewa(item, url, body, done) {
+      twSay("twError", "");
+      twBusy = true;
+      drawTersewa();
+      hepiApi(url, { body: body })
+        .then(function(res) {
+          if (twItem === item) closeTersewaModal();
+          twBusy = false;
+          done(res);
+        })
+        .catch(function(err) {
+          twBusy = false;
+          const msg = err && err.message ? err.message : String(err);
+          if (twItem !== item) { showMessage("⚠️ " + escapeHtml(msg)); return; }
+          drawTersewa();
+          twSay("twError", msg);
+        });
+    }
+
+    document.querySelectorAll('#tersewaModal input').forEach(function(el) {
+      el.addEventListener(el.type === "radio" ? "change" : "input", function() {
+        if (el.id === "twMonths") el.value = el.value.replace(/\D/g, "");
+        twSay("twError", "");
+        drawTersewa();
+        if (el.name === "twLama" && el.value === "isi") $("twMonths").focus();
+      });
+    });
+
+    // A lease reminder (push or Pengingat) opens /?id=...#tersewa: the form
+    // itself, for whoever may use it.
+    function openTersewaFromHash() {
+      if (!isDetailMode || location.hash !== "#tersewa" || !hepiAuth.isLoggedIn()) return;
+      const item = ALL_DATA.find(x => safeStr(x.fileId) === safeStr(INITIAL_ID));
+      if (!item) return;
+      history.replaceState(null, "", location.pathname + location.search);
+      if (usesTersewa(item) && isOwnerAgent(item)) openTersewaModal(item);
+    }
+    window.addEventListener("hashchange", openTersewaFromHash);
+
     // A SOLD/HOT change only touches one listing: its entry in ALL_DATA is
     // updated and its card redrawn where it is, instead of downloading and
     // redrawing every listing. In the HOT view a card that is no longer HOT
@@ -2556,7 +2843,6 @@
       const item = ALL_DATA.find(x => safeStr(x.fileId) === safeStr(fileId));
       if (!item) { loadData(true, true); return; }
       Object.assign(item, changes);
-      agentKeywordsFor = null;
       if (isDetailMode) { render(); return; }
       const card = document.getElementById("card-" + fileId);
       if (!card) return;
@@ -2588,6 +2874,7 @@
 
           if (isDetailMode) {
             render();
+            openTersewaFromHash();
           } else if (reRenderAfter || RENDER_WHEN_LOADED) {
             RENDER_WHEN_LOADED = false;
             $("stats").innerHTML = `Iyes! ${ALL_DATA.length} listing ditemukan.`;
@@ -2715,6 +3002,15 @@
       try {
         localStorage.setItem(filterStateKey(), JSON.stringify(getCurrentFilterState()));
       } catch (e) {}
+    }
+
+    // "Lihat di Peta": the same filters on the map. peta.html reads this once.
+    function openPeta() {
+      try {
+        localStorage.setItem("hepi_petaFilter", JSON.stringify({ f: getCurrentFilterState(), hot: HOT_FILTER_MODE_ACTIVE }));
+      } catch (e) {}
+      saveFilterState();
+      window.top.location.href = "/peta";
     }
 
     // Reads + clears the saved state (one-time use), so a normal fresh
@@ -2868,6 +3164,8 @@
       download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
       edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
       sold: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+      key: '<circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.2L20 3.5"/><path d="M16 7.5l3 3"/>',
+      kpr: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.6"/>',
       hot: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.5 3 2.5 3 0-3-1-5 0-8z"/>',
       owner: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
       swap: '<path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/>',
@@ -2917,12 +3215,12 @@
       const updated = formatUpdatedDate(x.lastUpdated);
       if (updated) foot.push("Diupdate " + escapeHtml(shortBulanTahun(updated)));
 
-      const buttons = cardBtnChoice().map(id => cardButtonHtml(id, x));
+      const buttons = cardBtnChoice().filter(id => cardBtnFits(id, x)).map(id => cardButtonHtml(id, x));
       buttons.push(`<button type="button" class="crBtn crMore" onclick="openCardMore(this.dataset.fid)" data-fid="${fid}" aria-haspopup="dialog">${crIcon("more")}<span class="crLbl">Lainnya</span></button>`);
 
       return `
   <div class="card cardR ${sold ? "cardSold" : ""}" id="card-${fid}">
-    ${sold ? `<div class="soldSticker">SOLD</div>` : ""}
+    ${soldStickerHtml(x)}
     <div class="cardMain">
       <div class="thumbWrap">
         ${x._isReviewRevision ? `<div class="reviewRevisionSticker">REVISI BARU</div>` : ""}
@@ -2992,7 +3290,7 @@
       const onCard = cardBtnChoice();
       const items = [];
       cardBtnsOffered().forEach(function(b) {
-        if (onCard.includes(b.id)) return;
+        if (onCard.includes(b.id) || !cardBtnFits(b.id, x)) return;
         // Unduh foto and Revisi are left out where they cannot be used,
         // as before; the rest show greyed out.
         const a = cardActionInfo(b.id, x);
@@ -3056,12 +3354,20 @@
       { id: "folder", icon: "folder", label: "Folder", name: "Buka folder", cls: "crFolder", more: "" },
       { id: "foto", icon: "download", label: "Foto", name: "Unduh foto", cls: "crFoto", more: "" },
       { id: "revisi", icon: "edit", label: "Revisi", name: "Revisi listing", cls: "crRevisi", more: "cmRevisi" },
-      { id: "sold", icon: "sold", label: "SOLD", name: "SOLD / UNSOLD", cls: "crSoldBtn", more: "cmSold" },
+      { id: "sold", icon: "sold", label: "SOLD", get name() { return hepiAuth.hasFeature("tersewa") ? "SOLD / TERSEWA" : "SOLD / UNSOLD"; }, cls: "crSoldBtn", more: "cmSold" },
+      { id: "kpr", icon: "kpr", label: "KPR", name: "Hitung KPR (listing Jual)", cls: "crKpr", more: "cmKpr", only: function() { return hepiAuth.hasFeature("kalkulator"); }, fits: usesKpr },
       { id: "hot", icon: "hot", label: "HOT", name: "HOT", cls: "crHotBtn", more: "cmHot", only: function() { return canManageHot(); } }
     ];
 
     function cardBtnsOffered() {
       return CARD_BTNS.filter(b => !b.only || b.only());
+    }
+
+    // A button that means nothing for a listing (KPR on Sewa) is left out of
+    // its card and of Lainnya, not greyed out.
+    function cardBtnFits(id, x) {
+      const b = CARD_BTNS.find(it => it.id === id);
+      return !!b && (!b.fits || b.fits(x));
     }
 
     function cardBtnChoice() {
@@ -3106,7 +3412,14 @@
           ? { href: "/api/listing-original-download/" + encodeURIComponent(x.fileId), label: "Foto", name: "Unduh foto" }
           : { disabled: true, label: "Foto", name: "Unduh foto" };
         case "revisi": return { disabled: !canRequestRevision(x), label: "Revisi", name: "Revisi listing" };
+        case "kpr": return { href: kprHref(x), top: true, label: "KPR", name: "Hitung KPR" };
         case "sold":
+          // Always TERSEWA, also when rented: the form then has Simpan
+          // perubahan and Cancel Sewa.
+          if (usesTersewa(x)) {
+            if (sold && !owner) return { icon: "key", disabled: true, label: "TERSEWA", name: "Sudah TERSEWA" };
+            return { icon: "key", on: sold, label: "TERSEWA", name: sold ? "TERSEWA: ubah atau Cancel Sewa" : "Tandai TERSEWA" };
+          }
           if (sold && !owner) return { disabled: true, label: "SOLD", name: "Sudah SOLD" };
           return sold ? { label: "UNSOLD", name: "Batalkan SOLD (UNSOLD)" } : { label: "SOLD", name: "Tandai SOLD" };
         case "hot": return isHot(x) ? { label: "HOT", name: "Lepas HOT", on: true } : { label: "HOT", name: "Tandai HOT" };
@@ -3133,7 +3446,7 @@
       const a = cardActionInfo(id, x);
       const fid = escapeHtml(x.fileId);
       const cls = "crBtn " + b.cls + (a.disabled ? " disabledBtn" : "") + (a.on ? " crOn" : "");
-      const inner = crIcon(b.icon) + `<span class="crLbl">${escapeHtml(a.label)}</span>`;
+      const inner = crIcon(a.icon || b.icon) + `<span class="crLbl">${escapeHtml(a.label)}</span>`;
       const title = a.name !== a.label ? ` title="${escapeHtml(a.name)}" aria-label="${escapeHtml(a.name)}"` : "";
       if (a.href && !a.disabled) {
         return `<a class="${cls}"${title} href="${escapeHtml(a.href)}"${a.top ? ` target="_top" onclick="saveFilterState()"` : a.blank ? ` target="_blank" rel="noopener"` : ""}>${inner}</a>`;
@@ -3146,7 +3459,7 @@
 
     function cardMoreEntryHtml(b, a) {
       const cls = "cmItem " + (b.more || "");
-      const inner = crIcon(b.icon) + `<span>${escapeHtml(a.name)}</span>`;
+      const inner = crIcon(a.icon || b.icon) + `<span>${escapeHtml(a.name)}</span>`;
       if (a.href && !a.disabled) {
         return `<a class="${cls}" href="${escapeHtml(a.href)}"${a.top ? ` target="_top" onclick="saveFilterState(); closeCardMore()"` : a.blank ? ` target="_blank" rel="noopener" onclick="closeCardMore()"` : ` onclick="closeCardMore()"`}>${inner}</a>`;
       }
@@ -3564,10 +3877,12 @@
         else tiles.push(`<button type="button" class="dtBtn dtTile ${cls}" data-fid="${fid}" onclick="${how.onclick}">${inner}</button>`);
       };
       tile("dtTxt", "txt", "Salin TXT", { onclick: "copyNarrative(this.dataset.fid, this)" });
+      if (usesKpr(x)) tile("dtKpr", "kpr", "KPR", { href: kprHref(x), attrs: ' target="_top" title="Hitung cicilan KPR dan biaya transaksi"' });
       tile("dtFolder", "folder", "Folder", hasFolder(x) ? { href: x.folderLink, attrs: ' target="_blank" rel="noopener"' } : { disabled: true });
       if (x.thumbnail) tile("dtFoto", "download", "Unduh foto", { href: "/api/listing-original-download/" + encodeURIComponent(x.fileId), attrs: ' title="Unduh foto listing dari Google Drive"' });
       if (canRequestRevision(x)) tile("dtRevisi", "edit", "Revisi", { onclick: "openRevisiModal(this.dataset.fid)" });
-      if (sold && !owner) tile("dtSold", "sold", "Sudah SOLD", { disabled: true });
+      if (usesTersewa(x)) tile("dtSold", "key", sold && !owner ? "Sudah TERSEWA" : "TERSEWA", sold && !owner ? { disabled: true } : { onclick: "markSold(this.dataset.fid)" });
+      else if (sold && !owner) tile("dtSold", "sold", "Sudah SOLD", { disabled: true });
       else tile("dtSold", "sold", sold ? "UNSOLD" : "SOLD", { onclick: "markSold(this.dataset.fid)" });
       if (canManageHot()) tile("dtHot", "hot", hot ? "Lepas HOT" : "HOT", { onclick: "markHot(this.dataset.fid)" });
       if (canSeeOwnerData(x)) tile("dtOwner", "owner", "Pemilik", { href: "/pemilik?id=" + encodeURIComponent(x.fileId), attrs: ' target="_top"' });
@@ -3578,7 +3893,7 @@
 
       return `
   <div class="card dtCard ${sold ? "cardSold" : ""}" id="card-${fid}">
-    ${sold ? `<div class="soldSticker">SOLD</div>` : ""}
+    ${soldStickerHtml(x)}
     <div class="thumbWrap">
       ${x._isReviewRevision ? `<div class="reviewRevisionSticker">REVISI BARU</div>` : ""}
       ${x._needNew ? `<div class="reviewRevisionSticker needNewSticker">BARU COCOK</div>` : ""}
@@ -3636,12 +3951,13 @@
         soldBtnClass = "soldBtn sold";
         soldBtnDisabledAttr = "disabled";
       }
+      if (usesTersewa(x)) soldLabel = "TERSEWA";
 
       const badgeClass = isSewa ? "topBadge sewa" : "topBadge jual";
 
       return `
   <div class="card ${sold ? "cardSold" : ""}" id="card-${escapeHtml(x.fileId)}">
-    ${sold ? `<div class="soldSticker">SOLD</div>` : ""}
+    ${soldStickerHtml(x)}
 
     <div class="cardMain">
       <div class="thumbWrap">
@@ -3746,7 +4062,7 @@
           ${soldBtnDisabledAttr}
           onclick="markSold(this.dataset.fid)"
           data-fid="${escapeHtml(x.fileId)}"
-        >⛔ ${soldLabel}</button>
+        >${usesTersewa(x) ? "🔑" : "⛔"} ${soldLabel}</button>
         ${x.thumbnail ? `
         <a
           class="downloadOriginalBtn"
@@ -3860,23 +4176,6 @@
         });
     }
 
-    // Lowercased search text and the month as a number, worked out once per
-    // listing instead of on every search and every sort comparison. Kept
-    // out of JSON and Object.assign (not enumerable).
-    function searchInfo(x) {
-      if (x._search) return x._search;
-      const info = {
-        areaT: normalizeText(x.area),
-        agenT: normalizeText(x.agen),
-        kodeAgenT: normalizeText(x.kodeAgen),
-        nameT: normalizeText(x.fileName),
-        bulanTahunTime: convertBulanTahun(x.bulanTahun).getTime()
-      };
-      info.textLengkap = [info.areaT, info.agenT, info.kodeAgenT, normalizeText(x.tipe), normalizeText(x.kategori), info.nameT].join(" ");
-      Object.defineProperty(x, "_search", { value: info, enumerable: false, writable: true, configurable: true });
-      return info;
-    }
-
     function goToFullList() {
       window.top.location.href = NEED_ID ? "/?kebutuhan=" + NEED_ID : (OFFER_LEAD_ID ? "/?tawarkan=" + OFFER_LEAD_ID : "/");
     }
@@ -3935,104 +4234,13 @@
       }
     }
 
-    // Agent names and codes (lowercased) for the keyword search, worked out
-    // once per loaded list instead of on every search. A listing changed in
-    // place (Ganti agen) clears it.
-    let agentKeywordsFor = null;
-    let agentKeywordsList = [];
-
-    function agentKeywords() {
-      if (agentKeywordsFor !== ALL_DATA) {
-        agentKeywordsFor = ALL_DATA;
-        agentKeywordsList = [...new Set(
-          ALL_DATA.flatMap(x => [normalizeText(x.agen), normalizeText(x.kodeAgen)]).filter(Boolean)
-        )];
-      }
-      return agentKeywordsList;
-    }
-
     function render() {
       try {
         if (isDetailMode) { renderDetailView(); return; }
         if (NEED_ID) { renderNeedResults(); return; }
 
-        const keywordRaw = normalizeText($("keyword").value);
-        const kategori = safeStr($("kategori").value).trim();
-        const tipeArr = safeStr($("tipe").value).split(",").map(s => s.trim()).filter(Boolean);
-
-        const hargaMin = parseHargaJuta("hargaMin", 0);
-        const hargaMax = parseHargaJuta("hargaMax", 999999999999);
-
-        const ltMin = Number($("ltMin").value || 0);
-        const ltMax = Number($("ltMax").value || 999999999);
-        const lbMin = Number($("lbMin").value || 0);
-        const lbMax = Number($("lbMax").value || 999999999);
-        const ktMin = Number($("ktMin").value || 0);
-        const ktMax = Number($("ktMax").value || 999999999);
-        const kmMin = Number($("kmMin").value || 0);
-        const kmMax = Number($("kmMax").value || 999999999);
-
-        const hadapArr = safeStr($("hadap").value).split(",").map(s => s.trim()).filter(Boolean);
-        const furnished = safeStr($("furnished").value).trim();
         const sort = safeStr($("sort").value).trim();
-
-        const periodeStartBulan = safeStr($("periodeStartBulan").value).trim();
-        const periodeEndBulan   = safeStr($("periodeEndBulan").value).trim();
-        const periodeStartTahunRaw = safeStr($("periodeStartTahun").value).trim();
-        const periodeEndTahunRaw   = safeStr($("periodeEndTahun").value).trim();
-        const currentYear = String(new Date().getFullYear());
-
-        // resolve effective year for start:
-        //   - year typed → use it
-        //   - month filled, year empty → current year
-        //   - only year filled (no month) → year stays as-is (will use januari fallback below)
-        const periodeStartTahun = periodeStartTahunRaw
-          || (periodeStartBulan ? currentYear : "");
-
-        // resolve effective year for end:
-        //   - year typed → use it
-        //   - month filled, year empty → follow start year (or current year)
-        //   - only year filled (no month) → year stays as-is (will use desember fallback below)
-        const periodeEndTahun = periodeEndTahunRaw
-          || (periodeEndBulan ? (periodeStartTahun || currentYear) : "");
-
-        // resolve effective month for start: empty → januari (only when year is given)
-        const effectiveStartBulan = periodeStartBulan || (periodeStartTahun ? "januari" : "");
-        // resolve effective month for end: empty → desember (only when year is given)
-        const effectiveEndBulan   = periodeEndBulan   || (periodeEndTahun   ? "desember" : "");
-
-        const periodeStart = (effectiveStartBulan && periodeStartTahun)
-          ? convertBulanTahun(effectiveStartBulan + " " + periodeStartTahun)
-          : null;
-
-        let periodeEnd = null;
-        if (effectiveEndBulan && periodeEndTahun) {
-          const endDate = convertBulanTahun(effectiveEndBulan + " " + periodeEndTahun);
-          endDate.setMonth(endDate.getMonth() + 1);
-          periodeEnd = endDate;
-        }
-
-        const keywordsArray = keywordRaw
-          ? keywordRaw.split(",").map(k => k.trim()).filter(Boolean)
-          : [];
-
-        const daftarAgen = agentKeywords();
-
-        const daftarTipeKat = [
-          "jual", "sewa", "rumah", "tanah", "ruko", "apartemen",
-          "gudang", "kost", "kantor", "pabrik"
-        ];
-
-        let kataWajib = [];
-        let kataLokasi = [];
-
-        keywordsArray.forEach(kw => {
-          if (daftarAgen.includes(kw) || daftarTipeKat.includes(kw)) {
-            kataWajib.push(kw);
-          } else {
-            kataLokasi.push(kw);
-          }
-        });
+        const passes = hepiListingFilter.create(getCurrentFilterState(), ALL_DATA);
 
         const isTodayReviewMode = TODAY_REVIEW_MODE_ACTIVE;
         const isHotFilterMode = HOT_FILTER_MODE_ACTIVE;
@@ -4056,66 +4264,13 @@
             return row;
           }).filter(function(row) { return !!row.fileId; });
         } else {
-          data = ALL_DATA.filter(x => {
-          if (!x) return false;
-          if (isHotFilterMode && !isHot(x)) return false;
-
-          const info = searchInfo(x);
-          const areaT = info.areaT;
-          const agenT = info.agenT;
-          const kodeAgenT = info.kodeAgenT;
-          const nameT = info.nameT;
-          const textLengkap = info.textLengkap;
-          const harga = Number(x.harga || 0);
-          const lt = Number(x.luasTanah || 0);
-          const lb = Number(x.luasBangunan || 0);
-          const kt = parseInt(String(x.kamarTidur || "0"), 10) || 0;
-          const km = parseInt(String(x.kamarMandi || "0"), 10) || 0;
-
-          let lolosWajib = true;
-          if (kataWajib.length > 0) {
-            lolosWajib = kataWajib.every(kw => textLengkap.includes(kw));
-          }
-
-          let lolosLokasi = true;
-          if (kataLokasi.length > 0) {
-            lolosLokasi = kataLokasi.some(kw =>
-              areaT.includes(kw) || nameT.includes(kw) || agenT.includes(kw) || kodeAgenT.includes(kw)
-            );
-          }
-
-          const itemDate = info.bulanTahunTime;
-          if (periodeStart && itemDate < periodeStart.getTime()) return false;
-          if (periodeEnd && itemDate >= periodeEnd.getTime()) return false;
-
-          return (
-            lolosWajib &&
-            lolosLokasi &&
-            (!kategori || x.kategori === kategori) &&
-            (!tipeArr.length || tipeArr.includes(x.tipe)) &&
-            (harga >= hargaMin) &&
-            (harga <= hargaMax) &&
-            (lt >= ltMin) &&
-            (lt <= ltMax) &&
-            (lb >= lbMin) &&
-            (lb <= lbMax) &&
-            (kt >= ktMin) &&
-            (kt <= ktMax) &&
-            (km >= kmMin) &&
-            (km <= kmMax) &&
-            // When a Hadap filter is active, don't hard-exclude listings that
-            // simply have no hadap data on file — show them too, just ranked
-            // below the ones that actually match (see hadapMissRank below).
-            (!hadapArr.length || hadapArr.includes(x.hadap) || !x.hadap) &&
-            (!furnished || x.furnished === furnished)
-            );
-          });
+          data = ALL_DATA.filter(x => passes(x) && (!isHotFilterMode || isHot(x)));
         }
 
         // 0 = matches the selected hadap (or no hadap filter active), 1 = no
         // hadap on file at all. Used to push "unknown hadap" listings to the
         // bottom of the results without excluding them outright.
-        const hadapMissRank = x => (hadapArr.length && !x.hadap) ? 1 : 0;
+        const hadapMissRank = x => passes.hadapUnknown(x) ? 1 : 0;
 
         // The review mode already arrives newest-first from the server.
         if (isTodayReviewMode) {
@@ -4150,7 +4305,7 @@
             if (soldDiff !== 0) return soldDiff;
             const rankDiff = hadapMissRank(a) - hadapMissRank(b);
             if (rankDiff !== 0) return rankDiff;
-            return searchInfo(a).bulanTahunTime - searchInfo(b).bulanTahunTime;
+            return hepiListingFilter.info(a).bulanTahunTime - hepiListingFilter.info(b).bulanTahunTime;
           });
         } 
         else if (!isTodayReviewMode) {
@@ -4882,10 +5037,12 @@
         }
         if (hepiAuth.isLoggedIn()) {
           loadTodayReviewItems();
+          if (hepiAuth.hasFeature("peta")) $("btnPeta").style.display = "";
         }
         // Cards carry buttons that depend on who is signed in, so cards
         // already on screen are drawn again; nothing is drawn otherwise.
         if (ALL_DATA.length && (isDetailMode || $("results").querySelector("[id^='card-']"))) render();
+        openTersewaFromHash();
       });
     };
   </script>

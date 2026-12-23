@@ -115,6 +115,8 @@ The handler:
 
 - Sunday at 02:00 (Asia/Jakarta): starts the weekly full Drive scan
 - At 22:00 (Asia/Jakarta): sends an activity reminder to each active agent/admin account, including adminkantor, that has not entered activity for that day. The same cron call checks this and only sends once per person per day.
+- Between 08:00 and 20:00 (Asia/Jakarta): sends the lease reminders of TERSEWA listings that are due (`FEATURE_TERSEWA`)
+- Looks up a point on the map for up to 20 areas that have none yet, for at most 30 seconds per run (`FEATURE_PETA`)
 - The cron does not scan automatically when a `.txt` file changes; listing and revision submissions update their own data directly
 - If the weekly batch hits the time limit, the next cron continues that weekly queue
 
@@ -235,7 +237,7 @@ Revision reference photos (`REVISI FOTO`), Saran photos (`SARAN`) and listing ph
 
 ## Encrypted Drive Backups
 
-Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey, Saran and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens are left out). Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
+Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey, Kebutuhan Buyer, Saran, Tersewa lease dates, Pengumuman with who has read them, the points of Peta Listing and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens are left out). Photos of Saran and Pengumuman stay in Drive and are not in the backup file. Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
 
 1. Create a private Drive folder that is not shared with agents. Set its ID as `ACTIVITY_BACKUP_FOLDER_ID`.
 2. Generate a key pair on a trusted computer, storing the private key outside the website project:
@@ -297,6 +299,11 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/log-harian/form` | The adminkantor Log Harian form, read-only, for `SUPER_CODES` (Menu → Form Log Harian) |
 | `/saran` | Kirim Saran (`FEATURE_SARAN`; every role sends, `SUPER_CODES` read them all; MySQL only) |
 | `/kebutuhan` | Kebutuhan Buyer (`FEATURE_BUYER`; each agent's own; MySQL only) |
+| `/pengingat` | Pengingat (`FEATURE_PENGINGAT`; what is still waiting for the signed-in account; MySQL only) |
+| `/pengumuman` | Pengumuman Kantor (`FEATURE_PENGUMUMAN`; every role reads, `SUPER_CODES` write; MySQL only) |
+| `/peta` | Peta Listing (`FEATURE_PETA`; every role; MySQL only) |
+| `/kalkulator` | Kalkulator KPR & Biaya Transaksi (`FEATURE_KALKULATOR`; every role; works without MySQL) |
+| `/dashboard` | Dashboard Manajemen (`FEATURE_DASHBOARD`; `SUPER_CODES` only; MySQL only) |
 
 Cari Listing downloads the listing list once per visit (brotli-compressed for browsers that accept it, gzip otherwise; tapping CARI while it is still loading waits for the same download) and draws the results 60 cards at a time; the next 60 come when the end of the list scrolls into view or with "Muat lagi".
 
@@ -309,9 +316,9 @@ Cari Listing has two card layouts, chosen per phone in the Menu:
 - **Ringkas** (default): area, type and a short price ("Rp 1,5 M", "Rp 575 jt") with the price per m², small chips for LT, LB, KT, KM, hadap and furnished, and one footer line "agent · Dibuat Des 2026 · Diupdate Jan 2027" ("Diupdate" only when the listing was revised). One row of icon buttons, then Lainnya, which opens a sheet with every other action (and Ganti agen / Takedown for adminkantor).
 - **Lengkap**: the card as it was before, with every button on the card.
 
-**Atur tombol kartu** (Menu, under Tampilan kartu listing, or at the bottom of Lainnya) picks up to 4 buttons for the Ringkas row, in the agent's own order (↑ moves one left); the rest go to Lainnya. The choices are Detail, Share, WA, TXT, Folder, Foto (Unduh foto), Revisi, SOLD / UNSOLD, and HOT for those who may mark it. The default is Detail, Share, WA and TXT, and "Kembalikan default" goes back to it. The choice is kept per phone (`hepi_cardButtons`), like the card style. A button that cannot be used on a listing (no WhatsApp number, no folder, another agent's listing for Revisi) shows greyed out on the card.
+**Atur tombol kartu** (Menu, under Tampilan kartu listing, or at the bottom of Lainnya) picks up to 4 buttons for the Ringkas row, in the agent's own order (↑ moves one left); the rest go to Lainnya. The choices are Detail, Share, WA, TXT, Folder, Foto (Unduh foto), Revisi, SOLD (which is TERSEWA on a Sewa listing, see `FEATURE_TERSEWA`), KPR (on Jual listings, `FEATURE_KALKULATOR`), and HOT for those who may mark it. The default is Detail, Share, WA and TXT, and "Kembalikan default" goes back to it. The choice is kept per phone (`hepi_cardButtons`), like the card style. A button that cannot be used on a listing (no WhatsApp number, no folder, another agent's listing for Revisi) shows greyed out on the card.
 
-The listing detail page follows the same choice. With Ringkas it shows the photo (on the left on a computer), the full price and the price per m², a tile per spec (LT, LB, KT, KM, hadap, furnished, and sertifikat, listrik, air and garasi when Data Properti has them), the agent with "Iklan dibuat" / "Iklan diupdate", WhatsApp and Share as the two main buttons, every other action as an icon tile (Salin TXT, Folder, Unduh foto, Revisi, SOLD, HOT, Pemilik, Ganti agen / Takedown), then the description. With Lengkap it is the old detail page. Accounts on the old menu (`FEATURE_NAV=off`) keep Lengkap, since they have no Menu to switch it.
+The listing detail page follows the same choice. With Ringkas it shows the photo (on the left on a computer), the full price and the price per m², a tile per spec (LT, LB, KT, KM, hadap, furnished, and sertifikat, listrik, air and garasi when Data Properti has them), the agent with "Iklan dibuat" / "Iklan diupdate", WhatsApp and Share as the two main buttons, every other action as an icon tile (Salin TXT, Folder, Unduh foto, Revisi, SOLD or TERSEWA, KPR, HOT, Pemilik, Ganti agen / Takedown), then the description. With Lengkap it is the old detail page. Accounts on the old menu (`FEATURE_NAV=off`) keep Lengkap, since they have no Menu to switch it.
 
 A revision request (✏️ REVISI on Cari Listing) can carry up to 5 reference photos, shrunk on the phone and viewable with 👁️ before sending, like Tambah Listing. One photo is stored as before; several go to the request's folder in `REVISI FOTO` (`foto1`…`foto5`) and the request keeps the folder's ID. Revisi and Review Revisi open them in the photo viewer with left/right arrows. The reviewer's own "Upload foto baru" still replaces the listing's photo with one photo.
 
@@ -329,25 +336,25 @@ Menus per role:
 
 | Role | Pages |
 |---|---|
-| `SUPER_CODES` (HPSAM, HPELS) | Every page, including Kelola Agen |
+| `SUPER_CODES` (HPSAM, HPELS) | Every page, including Dashboard and Kelola Agen |
 | Agent | Cari, Tambah Listing, Revisi, Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Aktivitas, Skor, History, Absen (banner during the Wednesday meeting), Closing for `CLOSING_AGENT_CODES` |
 | adminkantor | Cari, Review (Form and Revisi), Input Listing, Log Harian, History (their own Log Harian) |
 | admin | Every page it has today, plus its own Leads, Kebutuhan Buyer, Jadwal Survey and Pemilik |
 
-Every role also has Kirim Saran (under "Lainnya"). Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Log Harian and Kirim Saran appear only once their own switch (below) is on for that account.
+Every role also has Peta, Kalkulator KPR, Pengingat, Pengumuman and Kirim Saran. Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Log Harian, Kirim Saran and those four, and Dashboard, appear only once their own switch (below) is on for that account.
 
-Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu bawah), stored per agent code like the text size. Roll back with `FEATURE_NAV=off` and a restart.
+Each phone keeps its own choice of up to 4 bottom-bar items (Menu → Atur menu bawah), stored per agent code like the text size. Until it is changed the bar has Cari, Pengingat, Leads and Aktivitas (adminkantor: Cari, Review, Input and Log); with `FEATURE_PENGINGAT` off, Tambah Listing takes the place of Pengingat. Roll back with `FEATURE_NAV=off` and a restart.
 
 More settings live in the Menu, each kept per phone (the card layout is described above):
 
 - **Tampilan**: Terang (default), Gelap, or Ikuti HP. `static/js/hepi-theme.js` is added to every page's `<head>` so the page never flashes white. Dark mode reads each page's own colors and draws a dark copy of them: the page becomes near-black, white cards dark slate, pop-ups a step lighter, dark text light, pale badges a dark shade of their own color, while blue buttons and other strong colors stay as they are and photos are never touched. Colors set by scripts (`style=""`) are changed the same way, and switching back to Terang puts every original color back without a reload. A new page needs no dark colors of its own; when something still looks wrong, add a rule to `TUNE_CSS` in that file. An account that is not on the new menu goes back to Terang.
 - **Kontak saya di narasi** (off by default): when on, Cari Listing ends narratives it copies, shares and shows with the agent's own contact text. The default is "Hubungi <nama>" and the agent's number from Data Agen. "Ubah teks kontak" lets each agent write their own (up to 8 lines, 500 characters) with `{nama}` and `{hp}` filled in; it is kept on the account (`hepi_agent_prefs`, MySQL only), so it is the same on every phone. The listing agent's original contact is still removed as before.
 
-## Log Harian, Pemilik, Leads, Kebutuhan Buyer, Jadwal Survey and Saran
+## Features with their own switch
 
 Each feature has its own switch: `on` (the default: everyone the feature is for), `preview` (`PREVIEW_CODES` only) or `off` (nobody). A switch left out of `.env`, or set to anything else, counts as `on`. Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
 
-They need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_buyer_needs`, `hepi_buyer_matches`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. Without the tables these pages stay closed and the rest of the site runs as before.
+Except for Kalkulator KPR, they need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_buyer_needs`, `hepi_buyer_matches`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, `hepi_rentals`, `hepi_announcements`, `hepi_announcement_reads`, `hepi_area_geo`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. Without the tables these pages stay closed and the rest of the site runs as before.
 
 | Switch | What it adds |
 |---|---|
@@ -358,12 +365,46 @@ They need MySQL (any of the three storage switches set to `mysql`). The app crea
 | `FEATURE_SURVEY` | **Jadwal Survey**: survey appointments with a client (one of the agent's leads, or a name typed in), date, time, length, an optional listing, a meeting place and notes. Scheduling from a lead writes it in the lead's timeline, moves a Baru or Dihubungi lead to Survey and offers the listing to it. Pushes: at 19:00 the evening before and 07:00 on the day (one message listing that day's surveys), and 1 hour before each survey. Each survey has WhatsApp (with a reminder text), Maps, Selesai and Batal. |
 | `FEATURE_SURVEY_CALENDAR` | **Google Calendar** for Jadwal Survey (needs `FEATURE_SURVEY`; see below). |
 | `FEATURE_SARAN` | **Kirim Saran** (Menu → Lainnya): a text of up to 3000 characters and up to 5 photos, for every role. The photos and a `saran.txt` go to Drive in `GOOGLE_DRIVE_ROOT_FOLDER_ID` / `SARAN` / `<Bulan Tahun>` / `<tanggal jam KODE>`, shared by link like revision photos so the page can show them; the text is kept in `hepi_saran`. Agents see their own saran; `SUPER_CODES` see every saran on the same page and get a push "Saran baru" for each one. |
+| `FEATURE_KALKULATOR` | **Kalkulator KPR** (Menu → Klien, and a KPR button for Jual listings that fills in the price: in Lainnya, on the Ringkas detail page and, when picked in Atur tombol kartu, on the card): the monthly installment for a loan with a fixed rate first and a floating rate after it, and what the transaction costs the buyer (BPHTB 5% above the NPOPTKP, notary, transfer of the certificate, bank fees) and the seller (PPh 2.5%, notary, commission). The tax rates are fixed; every other figure is an estimate the agent can change, and is remembered on that phone. The result can be shared to WhatsApp as text. Everything is calculated on the phone: nothing is sent to the server. |
+| `FEATURE_TERSEWA` | **TERSEWA** replaces the SOLD button on Sewa listings. The agent says who rented it out and, if they want a reminder, the first day and length of the lease. Pushes go out 3, 2 and 1 months before the end and on the last day (08:00–20:00 WIB), each once, to whoever marked it and to the listing's agent. Tapping TERSEWA again opens the same form to correct or extend the lease; **Cancel Sewa** there makes the listing active again and stops the reminders. The listing is stored with the same mark as SOLD (`sold = YA`), so rented listings sort last and never match a Kebutuhan Buyer, and Sewa listings that were already SOLD show as TERSEWA without lease dates. `LOG SOLD` gets `TERSEWA` / `BATAL SEWA` in its Aksi column. |
+| `FEATURE_PENGUMUMAN` | **Pengumuman Kantor**: `SUPER_CODES` write a title, a text of up to 3000 characters and up to 5 photos (Drive: `GOOGLE_DRIVE_ROOT_FOLDER_ID` / `PENGUMUMAN` / `<Bulan Tahun>` / `<tanggal jam KODE>`), for agen, admin and/or adminkantor. Everyone it is for gets a push. **Penting** also shows it once as a pop-up when the app opens, **Sematkan** keeps it on top, and after **Berlaku sampai** only the writers still see it. "Dibaca X/Y" lists who has and has not opened it (the writer is not counted). Changing an announcement sends no new push. |
+| `FEATURE_PENGINGAT` | **Pengingat**: one list of what is still waiting for this account, grouped by Terlambat, Hari ini, Minggu ini and Nanti: follow-ups, surveys of today and tomorrow, new matches for Kebutuhan Buyer and needs about to expire, feedback on Form Listing and Revisi, leases about to end, unread announcements, the meeting check-in while it is open, and today's Aktivitas or Log Harian. Adminkantor see how many forms and revisions wait for review. Agents also see their target for the month. Nothing can be typed in or ticked off: an item goes away once the thing itself is done. The number on the menu leaves out "Nanti" and the monthly target, and is at most a minute old. |
+| `FEATURE_PETA` | **Peta Listing**: the results of Cari Listing on a map, with the same filters (see below). |
+| `FEATURE_DASHBOARD` | **Dashboard Manajemen** for `SUPER_CODES`: the office's last 12 months in numbers (see below). |
 
 "Ambil dari kontak HP": on Chrome for Android, the name and number fields of Leads, Pemilik, Jadwal Survey and the Tambah Listing owner fields can be filled from the phone's contacts. Other browsers (iPhone included) have no contact picker, so the button is hidden there.
 
-Privacy: Pemilik, Leads, Kebutuhan Buyer and Jadwal Survey are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads, needs, owners or surveys. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links, and keeps its surveys under the client's name.
+Privacy: Pemilik, Leads, Kebutuhan Buyer and Jadwal Survey are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads, needs, owners or surveys. Pengingat only ever shows the signed-in account its own. Dashboard counts leads per agent and never receives a lead's name or phone number. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links, and keeps its surveys under the client's name.
 
-The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part); when neither the needs nor the listings changed since the last check, it only turns off expired needs (`unchanged: true`).
+The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. Lease reminders are the `tersewa` part of it, and the points looked up for Peta Listing are in `areaPoints`. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part); when neither the needs nor the listings changed since the last check, it only turns off expired needs (`unchanged: true`).
+
+### Peta Listing (`FEATURE_PETA`)
+
+Listings have no coordinates, only an area text ("Banyumanik", "Jl. Setiabudi Semarang"). Each different text gets one point in `hepi_area_geo`, so the map shows roughly where listings are, not their address. Listings close together are drawn as one bubble with their number; tapping it zooms in, or lists them. Both pages filter with the same file, `static/js/listing-filter.js`, and "Lihat di Peta" on Cari Listing carries its filters over. SOLD and Tersewa are hidden until "Sembunyikan SOLD/Tersewa" is switched off.
+
+- Points come from OpenStreetMap's Nominatim, at most one request a second, and only the area text is sent. Each text is looked up once; one without a result is tried again after 30 days, at most 3 times. The 10-minute cron does about 20 areas per run, so the map fills up by itself after a deploy. To do all of them at once, use **Run JS Script** → `geocode:areas`, or:
+
+  ```bash
+  npm run geocode:areas              # areas without a point yet
+  npm run geocode:areas -- --retry   # also the ones not found before
+  ```
+
+- Areas without a point are under "Tanpa lokasi". `SUPER_CODES` can place their point on the map there, and move any other point; a point placed by hand is never looked up again.
+- Nominatim wants to know which app is asking. The app names itself `hepi-listings/1.0` with `PUBLIC_ORIGIN`; `GEOCODER_USER_AGENT` overrides it. Never put a person's name or an email address in it. When Nominatim answers "too many requests", the cron leaves it alone for 6 hours.
+- The map itself is Leaflet 1.9.4, served from `static/vendor/leaflet/` (a copy of `node_modules/leaflet/dist`; copy it again after updating the package). The map pictures come straight from `tile.openstreetmap.org` to the phone.
+
+### Dashboard (`FEATURE_DASHBOARD`)
+
+Four parts: totals for a month with a 12-month trend, a table per agent (listing, konten, posting, survey, closing, skor, meeting, last day of activity, target), Review Form and Review Revisi, and leads per agent. An agent who has not filled in Aktivitas for more than 3 days is marked red. **Unduh CSV** on the trend, the agent table and the leads downloads the numbers for Excel or Google Sheets.
+
+How it counts:
+
+- The running month is compared with the same dates of the month before (1–23 December with 1–23 November); listing aktif and HOT with the end of that month.
+- SOLD and Tersewa come from `LOG SOLD`, by the date they were marked. A SOLD that was undone later is not counted, and neither is a Tersewa cancelled within 30 days. SOLD on a Sewa listing from before `FEATURE_TERSEWA` counts as Tersewa. Listing aktif and HOT of past months are worked out from `LOG SOLD` and `LOG HOT`.
+- Those two sheets are only read, at most every 10 minutes, so SOLD and Tersewa can be 10 minutes behind. When Google Sheets cannot be read, the page says so and shows "–" for those numbers; the rest still works.
+- Skor and the target are the same as on the Skor page, for the same agents.
+- Review shows how many are waiting and the average time from first being sent to Selesai, including the time the agent needed to fix it.
+- Leads: how many per agent, by status and by source. Sources are typed freely by agents, so they only appear as fixed groups (Instagram, OLX, Referensi, …; anything else is "Lainnya").
 
 ### Google Calendar (`FEATURE_SURVEY_CALENDAR`)
 
@@ -413,7 +454,7 @@ Install: send the APK to the phone, open it and allow installing from that sourc
 ## Local files
 
 - `html/` — **new** website pages (`hepiApi` / fetch). Served by Node.
-- `static/` — css, js, icons, PWA (not `public/` — CloudLinux uses `public/` itself)
+- `static/` — css, js, icons, PWA, Leaflet in `vendor/` (not `public/` — CloudLinux uses `public/` itself)
 - `lib/` — Sheets, Drive, parser, import
 - `data/import-state.json` — created at runtime
 - Repo root still has **GAS** HTML + `code.gs` (`google.script.run`). Do not overwrite those.

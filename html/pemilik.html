@@ -190,7 +190,7 @@
     return '<div class="pmItem' + (item.id === FOCUS_ID ? " pmFocus" : "") + '" id="pm-' + escapeHtml(key.replace(":", "-")) + '">'
       + thumb
       + '<div class="pmBody">'
-      + '<div class="pmTitle">' + escapeHtml(title) + (item.sold ? '<span class="pmSold">SOLD</span>' : '') + '</div>'
+      + '<div class="pmTitle">' + escapeHtml(title) + (item.sold ? '<span class="pmSold">' + hepiAuth.soldWord(item) + '</span>' : '') + '</div>'
       + '<div class="pmSub">' + escapeHtml(sub) + '</div>'
       + ownerHtml(item)
       + editor
