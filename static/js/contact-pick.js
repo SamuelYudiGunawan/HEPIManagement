@@ -5,7 +5,8 @@
 //   used: Android's contact list, which copes with thousands of contacts.
 //   The app sends each page a hello with a code over Chrome's message
 //   channel; the page opens hepi-contact://pick with that code and the app
-//   answers over the same channel.
+//   answers over the same channel. In the app Chrome's picker is never
+//   used, even when the channel is missing.
 // - Elsewhere, Chrome on Android's Contact Picker. It loads the whole
 //   address book and can crash on phones with very many contacts.
 (function() {
@@ -36,23 +37,37 @@
     try { return JSON.parse(data); } catch (e) { return null; }
   }
 
+  // Chrome hands the app's channel to the page as a window message from
+  // "android-app://<this site's host>/<app package>": an empty text plus
+  // the channel's port. The app's hello and its answers then come on that
+  // port. Web pages cannot send from an android-app:// origin; Chrome does
+  // so only after checking /.well-known/assetlinks.json.
+  function fromApp(origin) {
+    var text = String(origin || "").replace(/\/$/, "");
+    return text.indexOf("android-app://") === 0
+      && (text === "android-app://" + APP_PACKAGE || text.slice(-(APP_PACKAGE.length + 1)) === "/" + APP_PACKAGE);
+  }
+
+  function onAppMessage(port, msg) {
+    if (!msg) return;
+    if (msg.type === "hepi-app") {
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(String(msg.nonce || ""))) return;
+      app = { port: port, nonce: msg.nonce };
+      var waiters = appWaiters;
+      appWaiters = [];
+      waiters.forEach(function(fn) { fn(); });
+      return;
+    }
+    if (app && app.port === port && pending) pending(msg);
+  }
+
   window.addEventListener("message", function(event) {
     var port = event.ports && event.ports[0];
-    if (!port) return;
-    // The app speaks for our own site only (checked by Chrome against
-    // /.well-known/assetlinks.json); anything else is not the app.
-    if (String(event.origin || "").replace(/\/$/, "") !== location.origin) return;
-    var hello = parse(event.data);
-    if (!hello || hello.type !== "hepi-app" || !/^[A-Za-z0-9_-]{16,64}$/.test(String(hello.nonce || ""))) return;
-    app = { port: port, nonce: hello.nonce };
+    if (!port || !fromApp(event.origin)) return;
     rememberInApp();
-    port.onmessage = function(e) {
-      var msg = parse(e.data);
-      if (msg && pending) pending(msg);
-    };
-    var waiters = appWaiters;
-    appWaiters = [];
-    waiters.forEach(function(fn) { fn(); });
+    port.onmessage = function(e) { onAppMessage(port, parse(e.data)); };
+    // Not what Chrome does today, but harmless: a hello in this message.
+    onAppMessage(port, parse(event.data));
   });
 
   function chromePickerSupported() {
@@ -72,14 +87,7 @@
   function waitForApp(ms) {
     if (app || !knownInApp()) return Promise.resolve(!!app);
     return new Promise(function(resolve) {
-      var timer = setTimeout(function() {
-        // No hello at all: an app on a Chrome without the message channel
-        // (before Chrome 115). Use Chrome's picker from now on.
-        if (!app) {
-          try { sessionStorage.removeItem(IN_APP_KEY); } catch (e) {}
-        }
-        resolve(!!app);
-      }, ms);
+      var timer = setTimeout(function() { resolve(!!app); }, ms);
       appWaiters.push(function() { clearTimeout(timer); resolve(true); });
     });
   }
@@ -136,12 +144,9 @@
         finish(null);
       };
       document.addEventListener("visibilitychange", onVisibility);
-      // The app did not answer at all (an old app, or it was closed): use
-      // Chrome's picker next time.
+      // The app did not answer at all (it was closed in the meantime).
       openTimer = setTimeout(function() {
         if (opened || wentAway) return;
-        app = null;
-        try { sessionStorage.removeItem(IN_APP_KEY); } catch (e) {}
         notify("Aplikasi HEPI tidak merespons. Tutup lalu buka lagi aplikasinya.");
         finish(null);
       }, 5000);
@@ -231,8 +236,15 @@
   // Resolves to { name, phone } or null when nothing was picked.
   function pick() {
     if (!supported()) return Promise.resolve(null);
-    return waitForApp(2000).then(function(inApp) {
-      return inApp ? pickInApp() : pickInChrome();
+    return waitForApp(3000).then(function(inApp) {
+      if (inApp) return pickInApp();
+      // In the app with no channel to it: Chrome's picker is the one that
+      // crashes with many contacts, so say what to do instead.
+      if (knownInApp()) {
+        notify("Aplikasi HEPI belum tersambung ke halaman ini. Muat ulang halaman lalu coba lagi. Kalau masih gagal, perbarui Chrome di Play Store.");
+        return null;
+      }
+      return pickInChrome();
     }).then(function(contact) {
       if (!contact) return null;
       const numbers = contact.numbers;

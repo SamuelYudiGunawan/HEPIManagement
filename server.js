@@ -610,8 +610,12 @@ async function build() {
       .split(/[,\s]+/)
       .map((value) => value.trim().toUpperCase())
       .filter((value) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(value));
+    if (!prints.length || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)) {
+      // Not set up yet: no caching, so Chrome sees the fingerprint as soon as it is set.
+      reply.header("Cache-Control", "no-store");
+      return [];
+    }
     reply.header("Cache-Control", "public, max-age=3600");
-    if (!prints.length || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)) return [];
     return [{
       relation: ["delegate_permission/common.handle_all_urls", "delegate_permission/common.use_as_origin"],
       target: { namespace: "android_app", package_name: pkg, sha256_cert_fingerprints: prints }
