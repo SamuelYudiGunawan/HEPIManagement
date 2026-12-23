@@ -1623,10 +1623,10 @@ async function build() {
       req.log.error({ err }, "Kebutuhan Buyer matching failed");
       buyerMatchResult = { ok: false, error: "Kebutuhan Buyer matching failed" };
     }
-    // Peta: points for area texts that are new since the last run.
+    // Peta: keeps the slow lookup of area texts without a point going.
     let areaPoints;
     try {
-      areaPoints = await areaGeo.handleCron();
+      areaPoints = await areaGeo.handleCron(req.log);
     } catch (err) {
       req.log.error({ err }, "Area geocoding failed");
       areaPoints = { ok: false, error: "Area geocoding failed" };

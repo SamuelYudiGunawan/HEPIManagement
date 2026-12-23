@@ -222,8 +222,8 @@ CREATE TABLE IF NOT EXISTS hepi_announcement_reads (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Peta Listing (FEATURE_PETA): the point on the map of every area text.
--- source: auto (OpenStreetMap), manual (placed by HPSAM / HPELS) or notfound
--- (lat and lon empty).
+-- source: auto (OpenStreetMap, or an area with the same name), manual (placed
+-- by HPSAM / HPELS) or notfound (lat and lon empty).
 CREATE TABLE IF NOT EXISTS hepi_area_geo (
   area_key VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   area_text VARCHAR(255) NOT NULL,

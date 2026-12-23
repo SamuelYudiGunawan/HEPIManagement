@@ -116,7 +116,7 @@ The handler:
 - Sunday at 02:00 (Asia/Jakarta): starts the weekly full Drive scan
 - At 22:00 (Asia/Jakarta): sends an activity reminder to each active agent/admin account, including adminkantor, that has not entered activity for that day. The same cron call checks this and only sends once per person per day.
 - Between 08:00 and 20:00 (Asia/Jakarta): sends the lease reminders of TERSEWA listings that are due (`FEATURE_TERSEWA`)
-- Looks up a point on the map for up to 20 areas that have none yet, for at most 30 seconds per run (`FEATURE_PETA`)
+- Keeps the slow lookup of areas without a point on the map going, in the background (`FEATURE_PETA`; see Peta Listing below)
 - The cron does not scan automatically when a `.txt` file changes; listing and revision submissions update their own data directly
 - If the weekly batch hits the time limit, the next cron continues that weekly queue
 
@@ -376,21 +376,24 @@ Except for Kalkulator KPR, they need MySQL (any of the three storage switches se
 
 Privacy: Pemilik, Leads, Kebutuhan Buyer and Jadwal Survey are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads, needs, owners or surveys. Pengingat only ever shows the signed-in account its own. Dashboard counts leads per agent and never receives a lead's name or phone number. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links, and keeps its surveys under the client's name.
 
-The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. Lease reminders are the `tersewa` part of it, and the points looked up for Peta Listing are in `areaPoints`. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part); when neither the needs nor the listings changed since the last check, it only turns off expired needs (`unchanged: true`).
+The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. Lease reminders are the `tersewa` part of it; `areaPoints` tells how many areas Peta Listing still has to look up. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part); when neither the needs nor the listings changed since the last check, it only turns off expired needs (`unchanged: true`).
 
 ### Peta Listing (`FEATURE_PETA`)
 
 Listings have no coordinates, only an area text ("Banyumanik", "Jl. Setiabudi Semarang"). Each different text gets one point in `hepi_area_geo`, so the map shows roughly where listings are, not their address. Listings close together are drawn as one bubble with their number; tapping it zooms in, or lists them. Both pages filter with the same file, `static/js/listing-filter.js`, and "Lihat di Peta" on Cari Listing carries its filters over. SOLD and Tersewa are hidden until "Sembunyikan SOLD/Tersewa" is switched off.
 
-- Points come from OpenStreetMap's Nominatim, at most one request a second, and only the area text is sent. Each text is looked up once; one without a result is tried again after 30 days, at most 3 times. The 10-minute cron does about 20 areas per run, so the map fills up by itself after a deploy. To do all of them at once, use **Run JS Script** → `geocode:areas`, or:
+- Points come from OpenStreetMap's Nominatim, a free service on donated servers with a strict [usage policy](https://operations.osmfoundation.org/policies/nominatim/): work that repeats or takes longer than a day may ask 4 times a minute at most, never the same thing twice, and an app that ignores this gets blocked. So the 10-minute cron keeps one search going in the background, 3 questions a minute, the areas with the most listings first. A few thousand areas take one to two days after a deploy; nothing has to be started by hand, and the cron answers without waiting for it.
+- Each text is looked up once. One with the same name as a known area ("Plamongan Indah", "Perum Plamongan Indah Blok C, Semarang") takes over its point without a question, and one that is not found but ends with a known place ("Pinnacle Pandanaran Semarang") goes to that place. What is still not found is tried again after 30 days, at most 3 times. Block and house numbers are never sent.
+- When Nominatim refuses (403, 429 or any other code that is not an outage), nothing is asked for 24 hours, also not after a restart or by the script. The search then goes on by itself. The reason is in the log and in the `areaPoints` part of the cron's response (`pausedUntil`, `reason`).
+- To see how far it is, use **Run JS Script** → `geocode:areas`, or:
 
   ```bash
-  npm run geocode:areas              # areas without a point yet
+  npm run geocode:areas              # progress, and the same search if the site is not busy with it
   npm run geocode:areas -- --retry   # also the ones not found before
   ```
 
 - Areas without a point are under "Tanpa lokasi". `SUPER_CODES` can place their point on the map there, and move any other point; a point placed by hand is never looked up again.
-- Nominatim wants to know which app is asking. The app names itself `hepi-listings/1.0` with `PUBLIC_ORIGIN`; `GEOCODER_USER_AGENT` overrides it. Never put a person's name or an email address in it. When Nominatim answers "too many requests", the cron leaves it alone for 6 hours.
+- Nominatim wants to know which app is asking. The app names itself `hepi-listings/1.0` with `PUBLIC_ORIGIN`; `GEOCODER_USER_AGENT` overrides it. Never put a person's name or an email address in it. `GEOCODER_URL` points to another server with the same API, or stops the lookups with `off`; the map keeps the points it has.
 - The map itself is Leaflet 1.9.4, served from `static/vendor/leaflet/` (a copy of `node_modules/leaflet/dist`; copy it again after updating the package). The map pictures come straight from `tile.openstreetmap.org` to the phone.
 
 ### Dashboard (`FEATURE_DASHBOARD`)
