@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Pengaturan</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    #content .filterBox + .filterBox { margin-top: 12px; }
+    .pgHint { font-size: 0.88em; color: #546e7a; line-height: 1.45; margin-top: 4px; }
+    .pgHead { font-weight: 700; color: #0d47a1; margin: 18px 0 4px; }
+    .pgGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 8px; }
+    .pgGrid label, .pgTier label { display: block; font-size: 0.88em; font-weight: 600; color: #546e7a; }
+    .pgGrid input, .pgGrid select, .pgTier input { width: 100%; box-sizing: border-box; margin-top: 4px; }
+    .pgTier { display: flex; align-items: flex-end; gap: 8px; margin-top: 8px; }
+    .pgTier label { flex: 1; min-width: 0; }
+    .pgBox button.pgSmall { width: auto !important; min-height: 0 !important; padding: 9px 14px !important; font-size: 0.9em !important; background: #fff; color: #37474f; border: 1px solid #b0bec5; box-shadow: none !important; }
+    .pgMonths { display: flex; gap: 8px; margin-top: 10px; }
+    .pgBox .pgMonths button { flex: 1; width: auto !important; min-height: 0 !important; padding: 10px !important; font-size: 0.95em !important; background: #fff; color: #0d47a1; border: 1px solid #90caf9; box-shadow: none !important; }
+    .pgBox .pgMonths button.on { background: #1565c0; color: #fff; border-color: #1565c0; }
+    .pgActions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+    .pgActions button { flex: 1; min-width: 150px; }
+    .pgBox .pgActions .pgUndo { background: #fff; color: #c62828; border: 1px solid #ef9a9a; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk buka Pengaturan</div>
+      <div class="sold-buttons">
+        <button onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/pengaturan" target="_top">Pengaturan</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+    <div id="content" style="display:none;">
+      <div class="filterBox pgBox">
+        <div class="filterTitle">Skor dan Target</div>
+        <div class="pgHint">Berlaku mulai bulan yang dipilih dan seterusnya. Skor bulan yang sudah lewat tidak berubah.</div>
+        <div id="months" class="pgMonths"></div>
+        <div id="monthNote" class="pgHint"></div>
+        <div class="pgHead">Bobot skor</div>
+        <div class="pgHint">Poin untuk setiap 1 yang diisi di Aktivitas.</div>
+        <div id="weights" class="pgGrid"></div>
+        <div class="pgHead">Target sebulan</div>
+        <div class="pgHint">Lulus kalau target listing dan posting tercapai, atau target closing tercapai.</div>
+        <div id="targets" class="pgGrid"></div>
+        <div class="pgHead">Keringanan posting</div>
+        <div class="pgHint">Agen yang membuat banyak konten boleh posting lebih sedikit.</div>
+        <div id="tiers"></div>
+        <button type="button" id="btnTier" class="pgSmall" style="margin-top:10px;">+ Tambah keringanan</button>
+        <div class="pgActions">
+          <button type="button" id="btnSkor">SIMPAN</button>
+          <button type="button" id="btnUndo" class="pgUndo" style="display:none;">Samakan dengan bulan ini</button>
+        </div>
+      </div>
+
+      <div class="filterBox pgBox">
+        <div class="filterTitle">Jadwal Meeting</div>
+        <div class="pgHint">Absen meeting hanya bisa dilakukan di jam ini. Langsung berlaku setelah disimpan. Poin absen yang sudah tercatat tidak berubah.</div>
+        <div class="pgGrid">
+          <label>Hari<select id="mHari"></select></label>
+          <label>Mulai (WIB)<input id="mMulai" type="time"></label>
+          <label>Selesai (WIB)<input id="mSelesai" type="time"></label>
+          <label>Poin hadir<input id="mPoin" type="text" inputmode="numeric" maxlength="5"></label>
+        </div>
+        <div id="meetingNote" class="pgHint"></div>
+        <div class="pgActions"><button type="button" id="btnMeeting">SIMPAN JADWAL</button></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  const WEIGHTS = [["listing", "Listing"], ["konten", "Konten"], ["posting", "Posting"], ["survey", "Survey"], ["closing", "Closing"]];
+  const TARGETS = [["listing", "Listing"], ["posting", "Posting"], ["closing", "Closing"]];
+  let data = null;
+  let at = 0;
+
+  function numberField(group, key, label, value) {
+    return '<label>' + label + '<input type="text" inputmode="numeric" maxlength="5" data-' + group + '="' + key + '" value="' + escapeHtml(value) + '"></label>';
+  }
+  function tierHtml(tier) {
+    return '<div class="pgTier"><label>Mulai konten<input type="text" inputmode="numeric" maxlength="5" class="tKonten" value="' + escapeHtml(tier.konten) + '"></label>'
+      + '<label>Target posting<input type="text" inputmode="numeric" maxlength="5" class="tPosting" value="' + escapeHtml(tier.posting) + '"></label>'
+      + '<button type="button" class="pgSmall" data-drop="1">Hapus</button></div>';
+  }
+  function savedText(saved) {
+    if (!saved) return "";
+    const when = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(saved.at));
+    return "Diubah " + saved.by + ", " + when + " WIB.";
+  }
+  function drawTierButton() {
+    $("btnTier").style.display = document.querySelectorAll(".pgTier").length < data.maxTiers ? "" : "none";
+  }
+
+  function renderSkor() {
+    const m = data.months[at];
+    $("months").innerHTML = data.months.map(function(x, i) {
+      return '<button type="button" data-month="' + i + '" class="' + (i === at ? "on" : "") + '" aria-pressed="' + (i === at) + '">Mulai ' + escapeHtml(x.label) + '</button>';
+    }).join("");
+    $("monthNote").textContent = savedText(m.saved) || (at === 0 ? "" : "Belum diatur sendiri, jadi mengikuti " + data.months[0].label + ".");
+    $("weights").innerHTML = WEIGHTS.map(function(w) { return numberField("weight", w[0], w[1], m.weights[w[0]]); }).join("");
+    $("targets").innerHTML = TARGETS.map(function(t) { return numberField("target", t[0], t[1], m.targets[t[0]]); }).join("");
+    $("tiers").innerHTML = m.tiers.map(tierHtml).join("");
+    $("btnUndo").style.display = at === 1 && m.saved ? "" : "none";
+    drawTierButton();
+  }
+
+  function render(res) {
+    data = res;
+    $("pageStatus").style.display = "none";
+    $("content").style.display = "";
+    renderSkor();
+    $("mHari").innerHTML = data.hari.map(function(h, i) { return '<option value="' + i + '">' + h + '</option>'; }).join("");
+    $("mHari").value = data.meeting.hari;
+    $("mMulai").value = data.meeting.mulai;
+    $("mSelesai").value = data.meeting.selesai;
+    $("mPoin").value = data.meeting.poin;
+    $("meetingNote").textContent = "Sekarang: " + data.meeting.text + ". " + savedText(data.meeting.saved);
+  }
+
+  function send(button, url, body, done) {
+    button.disabled = true;
+    hepiApi(url, { body: body }).then(function(res) {
+      render(res);
+      showMessage(done);
+    }).catch(function(err) { showMessage(errText(err)); }).then(function() { button.disabled = false; });
+  }
+  function values(group) {
+    const out = {};
+    document.querySelectorAll("[data-" + group + "]").forEach(function(el) { out[el.getAttribute("data-" + group)] = el.value.trim(); });
+    return out;
+  }
+
+  $("btnSkor").addEventListener("click", function() {
+    const m = data.months[at];
+    if (at === 0 && !confirm("Ubah skor dan target " + m.label + "? Skor yang sudah terkumpul bulan ini dihitung ulang.")) return;
+    send(this, "/api/pengaturan/skor", {
+      from: m.key,
+      weights: values("weight"),
+      targets: values("target"),
+      tiers: Array.prototype.map.call(document.querySelectorAll(".pgTier"), function(row) {
+        return { konten: row.querySelector(".tKonten").value.trim(), posting: row.querySelector(".tPosting").value.trim() };
+      })
+    }, "Tersimpan. Berlaku mulai " + m.label + ".");
+  });
+  $("btnUndo").addEventListener("click", function() {
+    const m = data.months[at];
+    if (!confirm("Batalkan pengaturan " + m.label + "?")) return;
+    send(this, "/api/pengaturan/skor", { from: m.key, hapus: true }, m.label + " kembali mengikuti " + data.months[0].label + ".");
+  });
+  $("btnMeeting").addEventListener("click", function() {
+    send(this, "/api/pengaturan/meeting", {
+      hari: $("mHari").value, mulai: $("mMulai").value, selesai: $("mSelesai").value, poin: $("mPoin").value.trim()
+    }, "Jadwal meeting tersimpan.");
+  });
+  $("btnTier").addEventListener("click", function() {
+    $("tiers").insertAdjacentHTML("beforeend", tierHtml({ konten: "", posting: "" }));
+    drawTierButton();
+  });
+  document.addEventListener("click", function(e) {
+    const el = e.target.closest ? e.target.closest("[data-month], [data-drop]") : null;
+    if (!el) return;
+    if (el.hasAttribute("data-drop")) {
+      el.closest(".pgTier").remove();
+      drawTierButton();
+    } else {
+      at = Number(el.getAttribute("data-month"));
+      renderSkor();
+    }
+  });
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("pageStatus").textContent = "Login dulu untuk buka Pengaturan.";
+      return;
+    }
+    hepiApi("/api/pengaturan", { body: {} }).then(render).catch(function(err) { $("pageStatus").textContent = errText(err); });
+  });
+</script>
+</body>
+</html>

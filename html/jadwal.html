@@ -74,6 +74,15 @@
     .jdSub { font-size: 0.85em; font-weight: 700; color: #546e7a; margin-top: 8px; }
     .jdBottom { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
     .jdBottom button { width: auto; padding: 9px 16px; }
+    .jdHasil { font-size: 0.88em; margin-top: 5px; padding: 6px 10px; border-radius: 8px; background: #f5f7fb; color: #37474f; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .jdHasil.h-tertarik { background: #e8f5e9; color: #1b5e20; }
+    .jdHasil.h-nego { background: #fff3e0; color: #b34700; }
+    .sold-box.jdDialog { max-width: 440px; margin: 7vh auto; text-align: left; max-height: 86vh; overflow-y: auto; box-sizing: border-box; }
+    .jdDialog h2 { margin: 0; }
+    .jdDialog .specLabel { margin-top: 14px; }
+    .jdDialog input, .jdDialog textarea { width: 100%; box-sizing: border-box; margin-top: 6px; }
+    .jdDialog textarea { min-height: 80px; }
+    .jdDialog .jdChips { flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -91,6 +100,25 @@
     <div class="sold-box">
       <div id="messageText" class="sold-text"></div>
       <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div id="hasilModal" class="sold-modal" role="dialog" aria-modal="true" aria-labelledby="hasilTitle">
+    <div class="sold-box jdDialog">
+      <h2 id="hasilTitle">Hasil survey</h2>
+      <div id="hasilWho" class="jdMeta"></div>
+      <div id="hasilChips" class="jdChips" role="group" aria-label="Hasil survey"></div>
+      <div class="specLabel">Catatan (boleh kosong)</div>
+      <textarea id="hasilCatatan" maxlength="1000" placeholder="Suka lokasinya, minta turun harga, dll."></textarea>
+      <div id="hasilFollowBox">
+        <div class="specLabel">Follow-up lead berikutnya (boleh kosong)</div>
+        <input id="hasilFollow" type="date">
+      </div>
+      <div class="jdBottom">
+        <button type="button" id="btnHasil">SIMPAN</button>
+        <button type="button" class="jdGhost" id="btnHasilSkip">Selesai tanpa hasil</button>
+        <button type="button" class="jdGhost" id="btnHasilClose">Tutup</button>
+      </div>
     </div>
   </div>
 
@@ -181,6 +209,7 @@
   const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
   const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   const STATUS_LABELS = { terjadwal: "Terjadwal", selesai: "Selesai", batal: "Batal" };
+  const HASIL = { tertarik: "👍 Tertarik", nego: "🤝 Nego", tidakcocok: "👎 Tidak cocok" };
 
   let data = { surveys: [], leads: [], calendar: { available: false } };
   let today = "";
@@ -289,10 +318,11 @@
     if (s.listing && !s.listing.missing) actions.push('<a class="jdGhost" target="_top" href="/?id=' + encodeURIComponent(s.listing.fileId) + '">🏠 Listing</a>');
     if (s.leadId) actions.push('<a class="jdGhost" target="_top" href="/leads#lead/' + s.leadId + '">👤 Lead</a>');
     if (s.status === "terjadwal") {
-      actions.push('<button type="button" class="jdDone" data-status="selesai" data-id="' + s.id + '">✓ Selesai</button>');
+      actions.push('<button type="button" class="jdDone" data-hasil="' + s.id + '">✓ Selesai</button>');
       actions.push('<button type="button" class="jdGhost" data-edit="' + s.id + '">Ubah</button>');
       actions.push('<button type="button" class="jdGhost" data-status="batal" data-id="' + s.id + '">Batal</button>');
     } else {
+      if (s.status === "selesai") actions.push('<button type="button" class="jdDone" data-hasil="' + s.id + '">' + (s.hasil || s.hasilCatatan ? "Ubah hasil" : "Isi hasil") + '</button>');
       actions.push('<button type="button" class="jdGhost" data-status="terjadwal" data-id="' + s.id + '">Jadwalkan lagi</button>');
       actions.push('<button type="button" class="btnDanger" data-delete="' + s.id + '">Hapus</button>');
     }
@@ -304,6 +334,8 @@
       + (s.lokasi ? '<div class="jdMeta">📍 ' + escapeHtml(s.lokasi) + '</div>' : '')
       + (s.hp ? '<div class="jdMeta">📞 ' + escapeHtml(s.hp) + '</div>' : '')
       + (s.catatan ? '<div class="jdNote">' + escapeHtml(s.catatan) + '</div>' : '')
+      + (s.hasil || s.hasilCatatan ? '<div class="jdHasil h-' + escapeHtml(s.hasil) + '">' + (s.hasil ? "<b>" + escapeHtml(HASIL[s.hasil] || s.hasil) + "</b>" : "")
+        + (s.hasil && s.hasilCatatan ? "\n" : "") + escapeHtml(s.hasilCatatan) + '</div>' : '')
       + gcalHtml(s)
       + '<div class="jdQuick">' + actions.join("") + '</div>'
       + '</div></div>';
@@ -351,8 +383,62 @@
     });
   }
 
+  // ---- result of a survey: asked when it is marked Selesai, and still
+  // editable after that ----
+
+  let hasilFor = null;
+  let hasilPick = "";
+
+  function drawHasilChips() {
+    $("hasilChips").innerHTML = Object.keys(HASIL).map(function(key) {
+      const on = key === hasilPick;
+      return '<button type="button" class="jdChip' + (on ? " active" : "") + '" data-hasilpick="' + key + '" aria-pressed="' + on + '">' + HASIL[key] + '</button>';
+    }).join("");
+  }
+
+  function openHasil(id) {
+    const s = data.surveys.find(function(x) { return x.id === id; });
+    if (!s) return;
+    hasilFor = s;
+    hasilPick = s.hasil || "";
+    $("hasilWho").textContent = [s.klien, dayName(s.tanggal) + " " + s.jam, s.listing ? listingTitle(s.listing) : ""].filter(Boolean).join(" · ");
+    $("hasilCatatan").value = s.hasilCatatan || "";
+    $("hasilFollow").value = "";
+    $("hasilFollow").min = today;
+    $("hasilFollowBox").style.display = s.leadId ? "" : "none";
+    $("btnHasilSkip").style.display = s.status === "selesai" ? "none" : "";
+    drawHasilChips();
+    $("hasilModal").style.display = "block";
+  }
+
+  function closeHasil() {
+    hasilFor = null;
+    $("hasilModal").style.display = "none";
+  }
+
+  function sendHasil(body) {
+    const buttons = [$("btnHasil"), $("btnHasilSkip")];
+    buttons.forEach(function(b) { b.disabled = true; });
+    body.id = hasilFor.id;
+    body.status = "selesai";
+    hepiApi("/api/jadwal/status", { body: body }).then(function() {
+      closeHasil();
+      return loadList();
+    }).catch(function(err) { showMessage(errText(err)); }).then(function() {
+      buttons.forEach(function(b) { b.disabled = false; });
+    });
+  }
+
+  function saveHasil() {
+    const catatan = $("hasilCatatan").value.trim();
+    const follow = hasilFor.leadId ? $("hasilFollow").value : "";
+    const had = hasilFor.hasil || hasilFor.hasilCatatan;
+    if (!hasilPick && !catatan && !follow && !had) return showMessage("Pilih hasil survey atau tulis catatan.");
+    sendHasil({ hasil: hasilPick, hasilCatatan: catatan, nextFollowup: follow });
+  }
+
   function setStatus(id, status, button) {
-    const labels = { selesai: "Tandai survey ini selesai?", batal: "Batalkan survey ini?", terjadwal: "Jadwalkan survey ini lagi?" };
+    const labels = { batal: "Batalkan survey ini?", terjadwal: "Jadwalkan survey ini lagi?" };
     if (!confirm(labels[status] || "Ubah status?")) return;
     button.disabled = true;
     hepiApi("/api/jadwal/status", { body: { id: id, status: status } }).then(loadList).catch(function(err) {
@@ -549,6 +635,12 @@
     let el;
     if ((el = t.closest("[data-filter]"))) { filter = el.getAttribute("data-filter"); focusId = 0; return renderList(); }
     if ((el = t.closest("[data-status]"))) return setStatus(Number(el.getAttribute("data-id")), el.getAttribute("data-status"), el);
+    if ((el = t.closest("[data-hasil]"))) return openHasil(Number(el.getAttribute("data-hasil")));
+    if ((el = t.closest("[data-hasilpick]"))) {
+      const key = el.getAttribute("data-hasilpick");
+      hasilPick = hasilPick === key ? "" : key;
+      return drawHasilChips();
+    }
     if ((el = t.closest("[data-edit]"))) { location.hash = "#ubah/" + el.getAttribute("data-edit"); return; }
     if ((el = t.closest("[data-delete]"))) return deleteSurvey(Number(el.getAttribute("data-delete")), el);
     if ((el = t.closest("[data-pick]"))) return pickListing(pickable[el.getAttribute("data-pick")]);
@@ -559,6 +651,9 @@
     loadLeadListings(Number(this.value) || 0);
   });
   $("fSearch").addEventListener("input", searchSoon);
+  $("btnHasil").addEventListener("click", saveHasil);
+  $("btnHasilSkip").addEventListener("click", function() { sendHasil({}); });
+  $("btnHasilClose").addEventListener("click", closeHasil);
   $("btnPickContact").addEventListener("click", function() {
     hepiContactPick.fill($("fNama"), $("fHp")).then(function(contact) {
       if (contact && !contact.phone) showMessage("Kontak ini tidak punya nomor HP.");

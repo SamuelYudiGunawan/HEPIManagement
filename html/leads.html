@@ -86,6 +86,13 @@
     .ldHint { font-size: 0.8em; color: #78909c; min-height: 1em; }
     .ldCheck { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #e65100; }
     .ldCheck input { width: auto; }
+    .ldBatal { margin-top: 8px; font-size: 0.92em; color: #546e7a; overflow-wrap: anywhere; }
+    .ldBatal button { width: auto; padding: 5px 12px; font-size: 0.85em; margin-left: 6px; border-radius: 8px; }
+    .ldReasons { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: #f5f7fb; color: #37474f; font-size: 0.9em; line-height: 1.5; }
+    .sold-box.ldDialog { max-width: 440px; margin: 9vh auto; text-align: left; max-height: 82vh; overflow-y: auto; box-sizing: border-box; }
+    .ldDialog h2 { margin: 0; }
+    .ldDialog .ldBottom { margin-top: 16px; }
+    .ldDialog input { width: 100%; box-sizing: border-box; margin-top: 10px; }
     .ldPick { width: auto; justify-self: start; padding: 8px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
   </style>
 </head>
@@ -104,6 +111,19 @@
     <div class="sold-box">
       <div id="messageText" class="sold-text"></div>
       <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div id="batalModal" class="sold-modal" role="dialog" aria-modal="true" aria-labelledby="batalTitle">
+    <div class="sold-box ldDialog">
+      <h2 id="batalTitle">Kenapa lead ini batal?</h2>
+      <div id="batalChips" class="ldStatusRow" role="group" aria-label="Alasan batal"></div>
+      <input id="batalLain" maxlength="255" autocomplete="off" placeholder="Tulis alasannya" aria-label="Alasan lainnya" style="display:none;">
+      <div class="ldBottom">
+        <button type="button" id="btnBatal">SIMPAN</button>
+        <button type="button" class="ldGhost" id="btnBatalSkip">Batal tanpa alasan</button>
+        <button type="button" class="ldGhost" id="btnBatalClose">Tutup</button>
+      </div>
     </div>
   </div>
 
@@ -131,6 +151,7 @@
       <input id="search" class="ldSearch" type="search" placeholder="Cari nama, No HP, area, tipe">
       <div id="chips" class="ldChips"></div>
       <div id="statusChips" class="ldChips" role="group" aria-label="Filter status"></div>
+      <div id="reasons"></div>
       <div id="list"><div class="emptyState">Memuat...</div></div>
     </div>
 
@@ -153,6 +174,8 @@
         <div class="specGroup"><div class="specLabel">Budget minimal (juta)</div><input id="fMin" inputmode="decimal" maxlength="16" placeholder="Harga Min (juta)"><div class="ldHint" id="fMinHint"></div></div>
         <div class="specGroup"><div class="specLabel">Budget maksimal (juta)</div><input id="fMax" inputmode="decimal" maxlength="16" placeholder="Harga Max (juta)"><div class="ldHint" id="fMaxHint"></div></div>
         <div class="specGroup"><div class="specLabel">Status</div><select id="fStatus"></select></div>
+        <div class="specGroup" id="fAlasanGroup" style="display:none;"><div class="specLabel">Alasan batal</div><select id="fAlasan"></select>
+          <input id="fAlasanLain" maxlength="255" autocomplete="off" placeholder="Tulis alasannya" aria-label="Alasan batal lainnya" style="display:none;"></div>
         <div class="specGroup"><div class="specLabel">Follow-up berikutnya</div><input id="fFollow" type="date"></div>
         <div class="specGroup ldFull"><div class="specLabel">Catatan kebutuhan</div><textarea id="fCatatan" maxlength="5000" class="ldTextarea"></textarea></div>
         <label class="ldCheck ldFull"><input id="fHot" type="checkbox"> 🔥 Tandai HOT</label>
@@ -187,6 +210,8 @@
   const TIPES = ["Rumah", "Tanah", "Ruko", "Apartemen", "Gudang", "Kost", "Ruang Usaha", "Kantor", "Pabrik"];
   const SUMBER = ["Instagram", "Facebook", "TikTok", "Website", "Rumah123", "OLX", "Walk-in", "Referensi", "Spanduk"];
   const SUMBER_LAIN = "Lainnya";
+  const ALASAN = ["Harga", "Lokasi", "KPR ditolak", "Dapat di tempat lain", "Tidak jadi", "Tidak merespon"];
+  const ALASAN_LAIN = "Lainnya";
   const STATUS_LABELS = { baru: "Baru", dihubungi: "Dihubungi", survey: "Survey", negosiasi: "Negosiasi", closing: "Closing", batal: "Batal" };
   const STATUSES = Object.keys(STATUS_LABELS);
   const OPEN = ["baru", "dihubungi", "survey", "negosiasi"];
@@ -281,6 +306,7 @@
       + (wants ? '<div class="ldMeta">' + escapeHtml(wants) + '</div>' : '')
       + (extra ? '<div class="ldMeta">' + escapeHtml(extra) + '</div>' : '')
       + follow
+      + (lead.status === "batal" && lead.alasanBatal ? '<div class="ldMeta">Alasan batal: ' + escapeHtml(lead.alasanBatal) + '</div>' : '')
       + '<div class="ldQuick">'
       + (wa ? '<a class="ldWa" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(wa) + '">💬 WA</a>' : '')
       + '<button type="button" class="ldHotBtn' + (lead.hot ? " on" : "") + '" data-hot="' + lead.id + '">🔥 ' + (lead.hot ? "HOT" : "Tandai HOT") + '</button>'
@@ -288,8 +314,26 @@
       + '</div></div>';
   }
 
+  // On the Batal filter: which reasons come up most. A reason typed by hand
+  // counts as Lainnya.
+  function renderReasons() {
+    const batal = filter === "batal" ? leads.filter(function(l) { return l.status === "batal"; }) : [];
+    const count = {};
+    batal.forEach(function(l) {
+      const key = !l.alasanBatal ? "Belum diisi" : ALASAN.indexOf(l.alasanBatal) >= 0 ? l.alasanBatal : ALASAN_LAIN;
+      count[key] = (count[key] || 0) + 1;
+    });
+    const keys = Object.keys(count).sort(function(a, b) {
+      return (Number(a === "Belum diisi") - Number(b === "Belum diisi")) || count[b] - count[a];
+    });
+    $("reasons").innerHTML = batal.length && !(keys.length === 1 && keys[0] === "Belum diisi")
+      ? '<div class="ldReasons"><b>Alasan batal:</b> ' + keys.map(function(k) { return escapeHtml(k) + " " + count[k]; }).join(" · ") + '</div>'
+      : "";
+  }
+
   function renderList() {
     renderChips();
+    renderReasons();
     const f = FILTERS.find(function(x) { return x[0] === filter; }) || FILTERS[0];
     const q = $("search").value.trim().toLowerCase();
     let shown = leads.filter(function(l) { return f[2](l) && matches(l, q); });
@@ -366,13 +410,16 @@
 
   // Shown when Jadwal Survey is on for this account.
   const SURVEY_STATUS = { terjadwal: "", selesai: " · Selesai", batal: " · Batal" };
+  const SURVEY_HASIL = { tertarik: "Tertarik", nego: "Nego", tidakcocok: "Tidak cocok" };
   function surveysHtml(l) {
     if (!l.surveys) return "";
     const items = l.surveys.map(function(s) {
       const place = s.listing ? [s.listing.tipe, s.listing.area].filter(Boolean).join(" · ") : s.lokasi;
       return '<a class="ldSurvey st-' + escapeHtml(s.status) + '" target="_top" href="/jadwal#s' + s.id + '">📅 <b>'
         + escapeHtml(formatDay(s.tanggal) + " " + s.jam) + '</b>' + escapeHtml(SURVEY_STATUS[s.status] || "")
-        + (place ? '<div class="ldMeta">' + escapeHtml(place) + '</div>' : '') + '</a>';
+        + (place ? '<div class="ldMeta">' + escapeHtml(place) + '</div>' : '')
+        + (s.hasil || s.hasilCatatan ? '<div class="ldMeta">Hasil: ' + escapeHtml([SURVEY_HASIL[s.hasil] || "", s.hasilCatatan].filter(Boolean).join(" · ")) + '</div>' : '')
+        + '</a>';
     }).join("");
     return '<div class="ldSection">Jadwal survey</div>'
       + (items || '<div class="ldMeta">Belum ada.</div>')
@@ -397,6 +444,8 @@
       + '<div class="ldStatusRow">' + STATUSES.map(function(s) {
           return '<button type="button" class="ldChip' + (l.status === s ? " active" : "") + '" data-status="' + s + '">' + escapeHtml(STATUS_LABELS[s]) + '</button>';
         }).join("") + '</div>'
+      + (l.status === "batal" ? '<div class="ldBatal">Alasan batal: <b>' + escapeHtml(l.alasanBatal || "belum diisi") + '</b>'
+        + '<button type="button" class="ldGhost" id="btnAlasan">' + (l.alasanBatal ? "Ubah" : "Isi") + '</button></div>' : '')
       + '<div class="ldInfo">'
       + infoCell("Kebutuhan", wants) + infoCell("Tipe", l.tipe) + infoCell("Area", l.area)
       + infoCell("Budget", budgetText(l)) + infoCell("Kamar tidur", l.kamarTidur)
@@ -435,6 +484,7 @@
     // A picked date is saved right away.
     $("dFollow").addEventListener("change", function() { setFollowDate(this.value); });
     if ($("btnFollowDone")) $("btnFollowDone").addEventListener("click", finishFollow);
+    if ($("btnAlasan")) $("btnAlasan").addEventListener("click", openBatal);
     $("btnDelete").addEventListener("click", deleteLead);
   }
 
@@ -457,12 +507,54 @@
 
   function setStatus(status, button) {
     if (!current || current.status === status) return;
-    if (status === "batal" && !confirm("Tandai lead ini Batal?")) return;
+    // Batal first asks why.
+    if (status === "batal") return openBatal();
     button.disabled = true;
     hepiApi("/api/leads/status", { body: { id: current.id, status: status } }).then(refreshDetail).catch(function(err) {
       button.disabled = false;
       showMessage(errText(err));
     });
+  }
+
+  // ---- why a lead was cancelled ----
+
+  let batalPick = "";
+
+  function drawBatalChips() {
+    $("batalChips").innerHTML = ALASAN.concat(ALASAN_LAIN).map(function(a) {
+      const on = a === batalPick;
+      return '<button type="button" class="ldChip' + (on ? " active" : "") + '" data-alasan="' + escapeHtml(a) + '" aria-pressed="' + on + '">' + escapeHtml(a) + '</button>';
+    }).join("");
+    $("batalLain").style.display = batalPick === ALASAN_LAIN ? "" : "none";
+  }
+
+  function openBatal() {
+    const reason = current.alasanBatal || "";
+    const known = ALASAN.indexOf(reason) >= 0;
+    batalPick = !reason ? "" : known ? reason : ALASAN_LAIN;
+    $("batalLain").value = known ? "" : reason;
+    $("btnBatalSkip").style.display = current.status === "batal" ? "none" : "";
+    drawBatalChips();
+    $("batalModal").style.display = "block";
+  }
+
+  function closeBatal() { $("batalModal").style.display = "none"; }
+
+  function sendBatal(alasan) {
+    const buttons = [$("btnBatal"), $("btnBatalSkip")];
+    buttons.forEach(function(b) { b.disabled = true; });
+    hepiApi("/api/leads/status", { body: { id: current.id, status: "batal", alasan: alasan } }).then(function() {
+      closeBatal();
+      return refreshDetail();
+    }).catch(function(err) { showMessage(errText(err)); }).then(function() {
+      buttons.forEach(function(b) { b.disabled = false; });
+    });
+  }
+
+  function saveBatal() {
+    const alasan = batalPick === ALASAN_LAIN ? $("batalLain").value.trim() : batalPick;
+    if (!alasan) return showMessage(batalPick ? "Tulis alasannya dulu." : "Pilih alasannya dulu.");
+    sendBatal(alasan);
   }
 
   function saveNote() {
@@ -589,12 +681,22 @@
     $("fMax").value = rupiahToJuta(lead.budgetMax);
     $("fStatus").innerHTML = STATUSES.map(function(s) { return '<option value="' + s + '">' + STATUS_LABELS[s] + '</option>'; }).join("");
     $("fStatus").value = lead.status || "baru";
+    const known = ALASAN.indexOf(lead.alasanBatal) >= 0;
+    $("fAlasan").innerHTML = '<option value="">-</option>' + ALASAN.concat(ALASAN_LAIN).map(function(a) { return '<option>' + escapeHtml(a) + '</option>'; }).join("");
+    $("fAlasan").value = !lead.alasanBatal ? "" : known ? lead.alasanBatal : ALASAN_LAIN;
+    $("fAlasanLain").value = lead.alasanBatal && !known ? lead.alasanBatal : "";
+    drawAlasan();
     $("fFollow").value = lead.nextFollowup || (lead.id ? "" : (today ? addDays(today, 1) : ""));
     $("fCatatan").value = lead.catatan || "";
     $("fHot").checked = !!lead.hot;
     budgetHint($("fMin"), $("fMinHint"));
     budgetHint($("fMax"), $("fMaxHint"));
     $("btnSave").dataset.id = lead.id ? String(lead.id) : "";
+  }
+
+  function drawAlasan() {
+    $("fAlasanGroup").style.display = $("fStatus").value === "batal" ? "" : "none";
+    $("fAlasanLain").style.display = $("fAlasan").value === ALASAN_LAIN ? "" : "none";
   }
 
   function saveLead() {
@@ -610,6 +712,7 @@
       budgetMin: jutaToRupiah($("fMin").value),
       budgetMax: jutaToRupiah($("fMax").value),
       status: $("fStatus").value,
+      alasanBatal: $("fAlasan").value === ALASAN_LAIN ? $("fAlasanLain").value.trim() : $("fAlasan").value,
       nextFollowup: $("fFollow").value,
       catatan: $("fCatatan").value.trim(),
       hot: $("fHot").checked
@@ -665,12 +768,26 @@
     if ((el = t.closest("[data-hot]"))) { e.stopPropagation(); return toggleHot(Number(el.getAttribute("data-hot")), el); }
     if ((el = t.closest("[data-filter]"))) { filter = el.getAttribute("data-filter"); return renderList(); }
     if ((el = t.closest("[data-status]"))) return setStatus(el.getAttribute("data-status"), el);
+    if ((el = t.closest("[data-alasan]"))) {
+      batalPick = el.getAttribute("data-alasan");
+      drawBatalChips();
+      if (batalPick === ALASAN_LAIN) $("batalLain").focus();
+      return;
+    }
     if ((el = t.closest("[data-follow]"))) return setFollowQuick(Number(el.getAttribute("data-follow")));
     if ((el = t.closest("[data-unlink]"))) return unlinkListing(el.getAttribute("data-unlink"), el);
     if (t.closest("a")) return;
     if ((el = t.closest("[data-open]"))) location.hash = "#lead/" + el.getAttribute("data-open");
   });
   $("search").addEventListener("input", renderList);
+  $("btnBatal").addEventListener("click", saveBatal);
+  $("btnBatalSkip").addEventListener("click", function() { sendBatal(""); });
+  $("btnBatalClose").addEventListener("click", closeBatal);
+  $("fStatus").addEventListener("change", drawAlasan);
+  $("fAlasan").addEventListener("change", function() {
+    drawAlasan();
+    if (this.value === ALASAN_LAIN) $("fAlasanLain").focus();
+  });
   $("fSumber").addEventListener("change", function() {
     drawSumber();
     if (this.value === SUMBER_LAIN) $("fSumberLain").focus();

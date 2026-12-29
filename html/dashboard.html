@@ -87,9 +87,12 @@
     .dbSources i { display: block; height: 10px; border-radius: 9px; background: #e4eaf1; overflow: hidden; }
     .dbSources i u { display: block; height: 100%; border-radius: 9px; background: #1565c0; }
     .dbSources strong { text-align: right; }
+    .dbWeek { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .dbWeek div { padding: 9px 12px; border: 1px solid #dbe3ec; border-radius: 12px; font-size: 0.9em; color: #546e7a; }
+    .dbWeek strong { display: block; font-size: 1.6em; font-weight: 900; line-height: 1.15; color: #263238; }
     .dbEmpty { padding: 14px 4px; text-align: center; color: #607d8b; }
     @media (min-width: 700px) {
-      .dbCards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .dbCards, .dbWeek { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
       .dbReview { grid-template-columns: 1fr 1fr; }
       .dbChips { flex-wrap: wrap; }
       .dbSwipe { display: none; }
@@ -134,6 +137,7 @@
         <div aria-live="polite"><b id="monthLabel"></b><small id="monthNote"></small></div>
         <button type="button" class="dbStep" id="btnNext" aria-label="Bulan berikutnya">›</button>
       </div>
+      <section class="filterBox" id="minggu" style="display:none;"></section>
       <div id="logNote" class="dbNote" style="display:none;"></div>
       <div id="cards" class="dbCards"></div>
       <p id="cardNote" class="dbHint"></p>
@@ -155,6 +159,11 @@
       <section class="filterBox">
         <div class="dbHead"><b>Review</b></div>
         <div id="review" class="dbReview"></div>
+      </section>
+
+      <section class="filterBox" id="boxDemand" style="display:none;">
+        <div class="dbHead"><b>Permintaan dan stok per area</b><button type="button" class="dbCsv" data-csv="permintaan">Unduh CSV</button></div>
+        <div id="demand"></div>
       </section>
 
       <section class="filterBox" id="boxLeads">
@@ -340,6 +349,10 @@
     });
   }
 
+  function absentText(a) {
+    return [a.izin && a.izin + " izin", a.sakit && a.sakit + " sakit"].filter(Boolean).join(", ");
+  }
+
   function renderAgents() {
     const month = D.months[at], prev = D.months[at - 1];
     const before = {};
@@ -360,7 +373,7 @@
         return "<tr><th scope=\"row\"" + red + ">" + escapeHtml(a.nama) + "<small>" + escapeHtml(a.kode) + "</small></th>"
           + "<td><b>" + num(a.skor) + "</b><small>" + short(prev.key) + " " + num(before[a.kode] || 0) + "</small></td>"
           + ["listing", "konten", "posting", "survey", "closing"].map(function(key) { return "<td>" + num(a[key]) + "</td>"; }).join("")
-          + "<td>" + a.absen + "/" + month.meetings + "</td>"
+          + "<td>" + a.absen + "/" + month.meetings + (a.izin || a.sakit ? "<small>" + absentText(a) + "</small>" : "") + "</td>"
           + "<td" + red + ">" + idleText(days) + "</td>"
           + '<td>' + (a.lulus ? '<b class="statusPass">Lulus</b>'
             : (isRunning(at) ? "<b>Belum</b>" : '<b class="statusFail">Tidak lulus</b>') + "<small>" + needText(a.kurang) + "</small>") + "</td></tr>";
@@ -368,6 +381,44 @@
       + "</tbody><tfoot><tr><th scope=\"row\">Semua agen</th><td>" + num(total.skor) + "</td>"
       + ["listing", "konten", "posting", "survey", "closing", "absen"].map(function(key) { return "<td>" + num(total[key]) + "</td>"; }).join("")
       + "<td></td><td>" + month.lulus + " lulus</td></tr></tfoot>";
+  }
+
+  // ---------- last week (the Monday push), whatever month is on screen ----------
+
+  function renderWeek() {
+    const w = D.minggu;
+    $("minggu").style.display = w ? "" : "none";
+    if (!w) return;
+    const day = function(key) { return Number(key.slice(8)) + " " + short(key); };
+    const waiting = D.review.form.waiting + D.review.revisi.waiting;
+    $("minggu").innerHTML = '<div class="dbHead"><b>Minggu lalu, ' + day(w.from) + "–" + day(w.until) + '</b></div><div class="dbWeek">'
+      + [["Listing baru", w.baru], ["Closing", w.closing], ["Antrean review sekarang", waiting], ["Tidak isi aktivitas", w.idle.length]].map(function(x) {
+        return "<div><strong>" + num(x[1]) + "</strong>" + x[0] + "</div>";
+      }).join("") + "</div>"
+      + (w.idle.length ? '<p class="dbHint" style="margin-top:8px;">Tidak isi aktivitas seminggu penuh: ' + escapeHtml(w.idle.join(", ")) + ".</p>" : "");
+  }
+
+  // ---------- buyers' needs against stock: numbers only, no names ----------
+
+  function kategoriText(r) { return r.kategori || "Jual/Sewa"; }
+
+  function renderDemand() {
+    const p = D.permintaan;
+    $("boxDemand").style.display = p ? "" : "none";
+    if (!p) return;
+    if (!p.rows.length) {
+      $("demand").innerHTML = '<div class="dbEmpty">Belum ada Kebutuhan Buyer yang aktif.</div>';
+      return;
+    }
+    $("demand").innerHTML = '<p class="dbHint" style="margin-bottom:8px;">' + num(p.total) + " kebutuhan buyer aktif sekarang, " + num(p.kosong) + " belum punya listing yang cocok.</p>"
+      + '<div class="dbScroll"><table class="dbTable"><thead><tr>'
+      + ["Area", "Kategori", "Dicari", "Listing aktif", "Belum ada yang cocok"].map(function(h) { return '<th scope="col"><span>' + h + "</span></th>"; }).join("")
+      + "</tr></thead><tbody>" + p.rows.map(function(r) {
+        const red = r.stok ? "" : ' class="telat"';
+        return '<tr><th scope="row"' + red + ">" + escapeHtml(r.area || "Area bebas") + "</th><td>" + escapeHtml(kategoriText(r)) + "</td><td><b>" + num(r.dicari) + "</b></td><td" + red + ">"
+          + num(r.stok) + "</td><td>" + num(r.kosong) + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+      + '<p class="dbHint" style="margin-top:8px;">Merah = dicari buyer, tapi belum ada listing aktif di area itu. Kebutuhan dengan beberapa area dihitung di setiap areanya. Nama buyer dan agennya tidak ditampilkan.</p>';
   }
 
   // ---------- review ----------
@@ -482,12 +533,16 @@
     },
     agen: function() {
       const month = D.months[at];
-      return ["dashboard-agen-" + month.key, [["Bulan", "Kode", "Agen", "Skor", "Listing", "Konten", "Posting", "Survey", "Closing", "Hadir meeting", "Jumlah meeting", "Terakhir isi aktivitas", "Target", "Kurang listing", "Kurang posting"]]
+      return ["dashboard-agen-" + month.key, [["Bulan", "Kode", "Agen", "Skor", "Listing", "Konten", "Posting", "Survey", "Closing", "Hadir meeting", "Izin", "Sakit", "Jumlah meeting", "Terakhir isi aktivitas", "Target", "Kurang listing", "Kurang posting"]]
         .concat(sortedAgents().map(function(a) {
-          return [month.key, a.kode, a.nama, a.skor, a.listing, a.konten, a.posting, a.survey, a.closing, a.absen, month.meetings,
+          return [month.key, a.kode, a.nama, a.skor, a.listing, a.konten, a.posting, a.survey, a.closing, a.absen, a.izin, a.sakit, month.meetings,
             D.lastFilled[a.kode] == null ? "nonaktif" : D.lastFilled[a.kode] || "belum pernah",
             a.lulus ? "Lulus" : isRunning(at) ? "Belum" : "Tidak lulus", a.kurang ? a.kurang.listing : 0, a.kurang ? a.kurang.posting : 0];
         }))];
+    },
+    permintaan: function() {
+      return ["dashboard-permintaan-" + D.today, [["Area", "Kategori", "Dicari", "Listing aktif", "Belum ada yang cocok"]]
+        .concat(D.permintaan.rows.map(function(r) { return [r.area || "Area bebas", kategoriText(r), r.dicari, r.stok, r.kosong]; }))];
     },
     leads: function() {
       const list = leadAgents(), monthly = leadScope === "bulan", period = monthly ? D.months[at].key : "semua";
@@ -566,6 +621,8 @@
       at = D.months.length - 1;
       $("pageStatus").style.display = "none";
       $("content").style.display = "";
+      renderWeek();
+      renderDemand();
       render();
     }).catch(function(err) {
       $("pageStatus").textContent = (err && err.message) || "Dashboard gagal dimuat. Coba lagi.";

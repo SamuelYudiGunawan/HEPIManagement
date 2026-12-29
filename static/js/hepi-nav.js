@@ -50,7 +50,10 @@
     megaphone: '<path d="M4 10v4a1 1 0 0 0 1 1h3l9 4V5L8 9H5a1 1 0 0 0-1 1z"/><path d="M8 15v3.5a1.5 1.5 0 0 0 3 0v-2.2"/><path d="M20 10v4"/>',
     map: '<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
     calculator: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
-    trend: '<path d="M4 4v16h16"/><path d="M7.5 14.5l3.5-4 3 2.5 5-6"/>'
+    trend: '<path d="M4 4v16h16"/><path d="M7.5 14.5l3.5-4 3 2.5 5-6"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/>',
+    fix: '<path d="M4 6h9M4 11h6M4 16h4"/><path d="M11 20h3l6.3-6.3a1.8 1.8 0 0 0-2.6-2.6L11.5 17.2z"/>'
   };
 
   // Every menu item. An item shows only when the server lists one of its
@@ -59,6 +62,7 @@
   var ITEMS = [
     { id: "cari", pages: ["/"], label: "Cari Listing", short: "Cari", group: "listing", icon: "search" },
     { id: "peta", pages: ["/peta"], label: "Peta", short: "Peta", group: "listing", icon: "map" },
+    { id: "favorit", pages: ["/favorit"], label: "Favorit", short: "Favorit", group: "listing", icon: "heart" },
     { id: "tambah", pages: ["/form-listing"], label: "Tambah Listing", short: "Tambah", group: "listing", icon: "plus" },
     { id: "revisi", pages: ["/revisi-listing"], label: "Revisi", short: "Revisi", group: "listing", icon: "edit" },
     { id: "review", pages: ["/form-listing-review", "/revisi-review"], label: "Review", short: "Review", group: "listing", icon: "review", badge: "review" },
@@ -77,11 +81,13 @@
     { id: "logharianform", pages: ["/log-harian/form"], label: "Form Log Harian", short: "Form Log", group: "harian", icon: "clipboard" },
     { id: "skor", pages: ["/scores"], label: "Skor", short: "Skor", group: "harian", icon: "trophy" },
     { id: "history", pages: ["/history"], label: "History", short: "History", group: "harian", icon: "history" },
-    // Shown only while the Wednesday meeting check-in is open.
+    // Shown only while the weekly meeting check-in is open.
     { id: "absen", pages: ["/absen"], label: "Absen", short: "Absen", group: "harian", icon: "pin", meetingOnly: true },
     { id: "closing", pages: ["/closing"], label: "Closing", short: "Closing", group: "harian", icon: "check" },
     // Super codes only.
     { id: "dashboard", pages: ["/dashboard"], label: "Dashboard", short: "Dashboard", group: "manajemen", icon: "trend" },
+    { id: "koreksi", pages: ["/koreksi"], label: "Koreksi Aktivitas & Absen", short: "Koreksi", group: "manajemen", icon: "fix" },
+    { id: "pengaturan", pages: ["/pengaturan"], label: "Pengaturan", short: "Atur", group: "manajemen", icon: "settings" },
     { id: "kelola", pages: ["/kelola-agen"], label: "Kelola Agen", short: "Agen", group: "manajemen", icon: "userplus" },
     { id: "saran", pages: ["/saran"], label: "Kirim Saran", short: "Saran", group: "lainnya", icon: "message" }
   ];

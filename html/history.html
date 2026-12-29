@@ -340,7 +340,7 @@
     $("monthNavLabel").textContent = month ? (month.bulan || month.monthKey) : "";
     $("btnPrevMonth").disabled = monthIndex <= 0;
     $("btnNextMonth").disabled = monthIndex >= months.length - 1;
-    $("monthPass").innerHTML = month ? passCardHtml(month.progress) : "";
+    $("monthPass").innerHTML = month ? passCardHtml(month.progress) + monthMeetingHtml(month) : "";
     $("monthGrid").innerHTML = month ? monthGridHtml(month, today) : "";
     renderPerf();
   }
@@ -381,6 +381,16 @@
     }
   }
 
+  const MEETING = { hadir: "Hadir", izin: "Izin", sakit: "Sakit" };
+
+  // "Meeting: hadir 3, izin 1" under the month's target.
+  function monthMeetingHtml(month) {
+    const count = {};
+    Object.keys((month && month.meeting) || {}).forEach(function(day) { count[month.meeting[day]] = (count[month.meeting[day]] || 0) + 1; });
+    const parts = Object.keys(MEETING).filter(function(key) { return count[key]; }).map(function(key) { return key + " " + count[key]; });
+    return parts.length ? '<div class="smallHint">Absen meeting: ' + parts.join(", ") + '</div>' : "";
+  }
+
   function showDay(dateKey) {
     if (!historyData) return;
     const filled = historyData.filled || {};
@@ -390,8 +400,12 @@
       selected[i].classList.toggle("calSelected", selected[i].getAttribute("data-date") === dateKey);
     }
 
+    const month = visibleMonth();
+    const meeting = MEETING[((month && month.meeting) || {})[dateKey]];
+    const meetingHtml = meeting ? '<div class="calDetailGrid"><div><span>Meeting</span><b>' + meeting + '</b></div></div>' : "";
+
     if (!rec) {
-      $("dayDetail").innerHTML = '<div class="calDetailEmpty">Tanggal ' + escapeHtml(dateKey) + ' belum diisi.</div>';
+      $("dayDetail").innerHTML = '<div class="calDetailEmpty">Tanggal ' + escapeHtml(dateKey) + ' belum diisi.</div>' + meetingHtml;
       return;
     }
 
@@ -415,7 +429,7 @@
       + '<div><span>Survey</span><b>' + escapeHtml(rec.survey) + '</b></div>'
       + '<div><span>Closing</span><b>' + escapeHtml(rec.closing) + '</b></div>'
       + '<div><span>Skor</span><b>' + escapeHtml(rec.skor) + '</b></div>'
-      + '</div>';
+      + '</div>' + meetingHtml;
   }
 
   $("monthGrid").addEventListener("click", function(e) {

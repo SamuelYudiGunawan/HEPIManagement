@@ -83,8 +83,11 @@
     return !usesNewNav() || (session.nav.pages || []).indexOf(page) >= 0;
   }
 
+  // session.meeting: the schedule from Pengaturan.
   function isMeetingWindowOnDevice() {
     try {
+      var meeting = session.meeting;
+      var minutes = function (time) { return Number(time.slice(0, 2)) * 60 + Number(time.slice(3)); };
       var parts = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Jakarta",
         weekday: "short",
@@ -95,7 +98,8 @@
       var values = {};
       parts.forEach(function (part) { values[part.type] = part.value; });
       var minuteOfDay = Number(values.hour) * 60 + Number(values.minute);
-      return values.weekday === "Wed" && minuteOfDay >= 1080 && minuteOfDay <= 1350;
+      return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(values.weekday) === meeting.hari
+        && minuteOfDay >= minutes(meeting.mulai) && minuteOfDay <= minutes(meeting.selesai);
     } catch (e) {
       return false;
     }
@@ -115,6 +119,7 @@
       ["/pengingat", "Pengingat", false, features.pengingat === true],
       ["/pengumuman", "Pengumuman", false, features.pengumuman === true],
       ["/peta", "Peta", false, features.peta === true],
+      ["/favorit", "Favorit", false, features.favorit === true],
       ["/leads", "Leads", false, features.leads === true],
       ["/kebutuhan", "Kebutuhan Buyer", false, features.buyer === true],
       ["/jadwal", "Jadwal Survey", false, features.survey === true],
@@ -134,6 +139,8 @@
       ["/revisi-review", "Review Revisi", true],
       ["/import-monitor", "Monitor Import", true],
       ["/dashboard", "Dashboard", false, features.dashboard === true],
+      ["/koreksi", "Koreksi", false, features.koreksi === true],
+      ["/pengaturan", "Pengaturan", false, features.pengaturan === true],
       ["/kelola-agen", "Kelola Agen", false, session.canManageAgents === true],
       ["/saran", "Saran", false, features.saran === true]
     ];

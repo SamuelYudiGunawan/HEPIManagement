@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS hepi_admin_daily_log (
   KEY ix_hepi_admin_daily_log_agent (agent_code, log_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- komisi was added later. For a table made before it:
+--   ALTER TABLE hepi_listing_owners ADD COLUMN komisi VARCHAR(60) NULL;
 CREATE TABLE IF NOT EXISTS hepi_listing_owners (
   ref_type VARCHAR(8) CHARACTER SET ascii NOT NULL,
   ref_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -25,9 +27,12 @@ CREATE TABLE IF NOT EXISTS hepi_listing_owners (
   owner_hp VARCHAR(32) NOT NULL DEFAULT '',
   updated_by VARCHAR(32) NOT NULL DEFAULT '',
   updated_at DATETIME(3) NOT NULL,
+  komisi VARCHAR(60) NULL,
   PRIMARY KEY (ref_type, ref_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- alasan_batal was added later. For a table made before it:
+--   ALTER TABLE hepi_leads ADD COLUMN alasan_batal VARCHAR(255) NULL;
 CREATE TABLE IF NOT EXISTS hepi_leads (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   agent_code VARCHAR(32) NOT NULL,
@@ -46,6 +51,7 @@ CREATE TABLE IF NOT EXISTS hepi_leads (
   next_followup DATE NULL,
   created_at DATETIME(3) NOT NULL,
   updated_at DATETIME(3) NOT NULL,
+  alasan_batal VARCHAR(255) NULL,
   PRIMARY KEY (id),
   KEY ix_hepi_leads_agent (agent_code, updated_at),
   KEY ix_hepi_leads_followup (next_followup, agent_code)
@@ -77,6 +83,10 @@ CREATE TABLE IF NOT EXISTS hepi_agent_prefs (
   PRIMARY KEY (agent_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- hasil (tertarik, nego, tidakcocok) and hasil_catatan were added later. For a
+-- table made before them:
+--   ALTER TABLE hepi_surveys ADD COLUMN hasil VARCHAR(16) NULL,
+--     ADD COLUMN hasil_catatan VARCHAR(1000) NULL;
 CREATE TABLE IF NOT EXISTS hepi_surveys (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   agent_code VARCHAR(32) NOT NULL,
@@ -95,6 +105,8 @@ CREATE TABLE IF NOT EXISTS hepi_surveys (
   gcal_error VARCHAR(255) NOT NULL DEFAULT '',
   created_at DATETIME(3) NOT NULL,
   updated_at DATETIME(3) NOT NULL,
+  hasil VARCHAR(16) NULL,
+  hasil_catatan VARCHAR(1000) NULL,
   PRIMARY KEY (id),
   KEY ix_hepi_surveys_agent (agent_code, survey_date),
   KEY ix_hepi_surveys_day (survey_date, status),
@@ -118,6 +130,12 @@ CREATE TABLE IF NOT EXISTS hepi_calendar_links (
 
 -- Saran sent from the menu. The photos are in Drive (folder_id, under
 -- GOOGLE_DRIVE_ROOT_FOLDER_ID / SARAN); photo_ids is a JSON list of file IDs.
+-- status (dibaca, dikerjakan, selesai, ditolak; NULL = baru), balasan,
+-- handled_by and handled_at were added later. For a table made before them:
+--   ALTER TABLE hepi_saran ADD COLUMN status VARCHAR(12) NULL,
+--     ADD COLUMN balasan VARCHAR(1000) NULL,
+--     ADD COLUMN handled_by VARCHAR(32) NULL,
+--     ADD COLUMN handled_at DATETIME(3) NULL;
 CREATE TABLE IF NOT EXISTS hepi_saran (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   agent_code VARCHAR(32) NOT NULL,
@@ -126,6 +144,10 @@ CREATE TABLE IF NOT EXISTS hepi_saran (
   folder_id VARCHAR(128) NOT NULL DEFAULT '',
   photo_ids TEXT NULL,
   created_at DATETIME(3) NOT NULL,
+  status VARCHAR(12) NULL,
+  balasan VARCHAR(1000) NULL,
+  handled_by VARCHAR(32) NULL,
+  handled_at DATETIME(3) NULL,
   PRIMARY KEY (id),
   KEY idx_saran_agent (agent_code, created_at),
   KEY idx_saran_created (created_at)
@@ -238,4 +260,50 @@ CREATE TABLE IF NOT EXISTS hepi_area_geo (
   tries SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   updated_at DATETIME(3) NOT NULL,
   PRIMARY KEY (area_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Favorit (FEATURE_FAVORIT): listings an agent keeps for themself.
+CREATE TABLE IF NOT EXISTS hepi_favorites (
+  agent_code VARCHAR(32) NOT NULL,
+  file_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (agent_code, file_id),
+  KEY ix_hepi_favorites_file (file_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pengaturan (FEATURE_PENGATURAN). name: "skor:2027-01" (score weights and
+-- targets from that month on) or "meeting" (the schedule); value is JSON.
+CREATE TABLE IF NOT EXISTS hepi_settings (
+  name VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  value TEXT NOT NULL,
+  updated_by VARCHAR(32) NOT NULL DEFAULT '',
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Koreksi (FEATURE_KOREKSI): izin and sakit for a meeting, and a log of what
+-- was changed, by whom and why.
+CREATE TABLE IF NOT EXISTS hepi_meeting_absences (
+  absence_date DATE NOT NULL,
+  agent_code VARCHAR(32) NOT NULL,
+  agent_name VARCHAR(160) NOT NULL DEFAULT '',
+  jenis VARCHAR(8) CHARACTER SET ascii NOT NULL,
+  created_by VARCHAR(32) NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (absence_date, agent_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hepi_activity_corrections (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  jenis VARCHAR(12) CHARACTER SET ascii NOT NULL,
+  tanggal DATE NOT NULL,
+  agent_code VARCHAR(32) NOT NULL,
+  agent_name VARCHAR(160) NOT NULL DEFAULT '',
+  sebelum VARCHAR(255) NOT NULL DEFAULT '',
+  sesudah VARCHAR(255) NOT NULL DEFAULT '',
+  alasan VARCHAR(255) NOT NULL DEFAULT '',
+  corrected_by VARCHAR(32) NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_hepi_activity_corrections_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

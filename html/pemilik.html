@@ -39,6 +39,7 @@
     .pmSub { font-size: 0.88em; color: #546e7a; margin-top: 2px; }
     .pmOwner { margin-top: 6px; overflow-wrap: anywhere; }
     .pmOwner.pmEmpty { color: #c62828; font-weight: 600; }
+    .pmKomisi { margin-top: 4px; font-size: 0.92em; color: #37474f; overflow-wrap: anywhere; }
     .pmActions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .pmActions a, .pmActions button { width: auto; padding: 6px 12px; font-size: 0.85em; border-radius: 8px; text-decoration: none; }
     .pmWa { background: #2e7d32; color: #fff; }
@@ -89,7 +90,7 @@
   <div class="pageWrap">
     <div class="filterBox">
       <div class="filterTitle">Pemilik Listing</div>
-      <div class="pmPrivacy">Hanya kamu yang bisa melihat pemilik listing kamu.</div>
+      <div class="pmPrivacy">Hanya kamu yang bisa melihat pemilik dan komisi listing kamu.</div>
       <div class="pmTools">
         <input id="search" type="search" placeholder="Cari area, tipe atau nama pemilik">
         <button type="button" class="pmChip active" data-filter="all">Semua</button>
@@ -156,6 +157,8 @@
     return '<div class="pmOwner">' + parts.join(" · ") + '</div>';
   }
 
+  function hasData(item) { return !!(item.ownerName || item.ownerHp || item.komisi); }
+
   function itemKey(item) { return item.type + ":" + item.id; }
 
   function itemHtml(item) {
@@ -171,7 +174,7 @@
       : '<div class="pmThumb pmThumbEmpty">' + (item.type === "listing" ? "NO PHOTO" : "FORM") + '</div>';
     const wa = item.ownerHp ? waNumber(item.ownerHp) : "";
     const actions = '<div class="pmActions">'
-      + '<button type="button" data-act="edit" data-key="' + escapeHtml(key) + '">✏️ ' + (item.ownerName || item.ownerHp ? "Ubah" : "Isi pemilik") + '</button>'
+      + '<button type="button" data-act="edit" data-key="' + escapeHtml(key) + '">✏️ ' + (hasData(item) ? "Ubah" : "Isi pemilik") + '</button>'
       + (wa ? '<a class="pmWa" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(wa) + '">💬 WA</a>'
         + '<a class="pmCall" href="tel:+' + escapeHtml(wa) + '">📞 Telepon</a>' : '')
       + (item.type === "listing" ? '<a class="pmCall" href="/?id=' + encodeURIComponent(item.id) + '">🔍 Listing</a>' : '')
@@ -181,10 +184,11 @@
         + (canPickContact ? '<button type="button" class="pmPick" data-act="pick">📇 Ambil dari kontak HP</button>' : '')
         + '<input data-field="ownerName" maxlength="160" placeholder="Nama pemilik" value="' + escapeHtml(item.ownerName) + '">'
         + '<input data-field="ownerHp" maxlength="32" inputmode="tel" placeholder="No HP pemilik (contoh 0812...)" value="' + escapeHtml(item.ownerHp) + '">'
+        + '<input data-field="komisi" maxlength="60" placeholder="Komisi (contoh 3% atau Rp 25 jt)" aria-label="Komisi" value="' + escapeHtml(item.komisi) + '">'
         + '<div class="pmEditBtns">'
         + '<button type="button" data-act="save" data-key="' + escapeHtml(key) + '">SIMPAN</button>'
         + '<button type="button" class="pmBtnGhost" data-act="cancel">Batal</button>'
-        + (item.ownerName || item.ownerHp ? '<button type="button" class="btnDanger" data-act="clear" data-key="' + escapeHtml(key) + '">Hapus data</button>' : '')
+        + (hasData(item) ? '<button type="button" class="btnDanger" data-act="clear" data-key="' + escapeHtml(key) + '">Hapus data</button>' : '')
         + '</div></div>'
       : actions;
     return '<div class="pmItem' + (item.id === FOCUS_ID ? " pmFocus" : "") + '" id="pm-' + escapeHtml(key.replace(":", "-")) + '">'
@@ -193,6 +197,7 @@
       + '<div class="pmTitle">' + escapeHtml(title) + (item.sold ? '<span class="pmSold">' + hepiAuth.soldWord(item) + '</span>' : '') + '</div>'
       + '<div class="pmSub">' + escapeHtml(sub) + '</div>'
       + ownerHtml(item)
+      + (item.komisi ? '<div class="pmKomisi">Komisi: <b>' + escapeHtml(item.komisi) + '</b></div>' : '')
       + editor
       + '</div></div>';
   }
@@ -252,18 +257,20 @@
     const item = findItem(key);
     if (!item) return;
     const box = button.closest(".pmItem");
-    const body = { type: item.type, id: item.id, ownerName: "", ownerHp: "" };
+    const body = { type: item.type, id: item.id, ownerName: "", ownerHp: "", komisi: "" };
     if (!clear) {
       body.ownerName = box.querySelector('[data-field="ownerName"]').value.trim();
       body.ownerHp = box.querySelector('[data-field="ownerHp"]').value.trim();
+      body.komisi = box.querySelector('[data-field="komisi"]').value.trim();
       if (body.ownerHp && body.ownerHp.replace(/\D/g, "").length < 8) return showMessage("No HP pemilik terlalu pendek.");
-    } else if (!confirm("Hapus nama dan No HP pemilik listing ini?")) {
+    } else if (!confirm("Hapus nama, No HP dan komisi pemilik listing ini?")) {
       return;
     }
     button.disabled = true;
     hepiApi("/api/pemilik/save", { body: body }).then(function(result) {
       item.ownerName = result.ownerName;
       item.ownerHp = result.ownerHp;
+      item.komisi = result.komisi;
       openEditor = "";
       render();
     }).catch(function(err) {

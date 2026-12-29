@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Favorit</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .fvPrivacy { font-size: 0.88em; color: #546e7a; margin-top: 4px; }
+    .fvItem { display: flex; gap: 12px; border: 1px solid #dbe3ef; border-radius: 12px; padding: 10px; margin-top: 10px; background: #fff; }
+    .fvItem.on { border-color: #1565c0; box-shadow: 0 0 0 2px rgba(21, 101, 192, 0.18); }
+    .fvThumb { width: 92px; height: 92px; flex: none; border-radius: 8px; object-fit: cover; background: #eceff1; }
+    .fvThumbEmpty { display: flex; align-items: center; justify-content: center; font-size: 0.7em; color: #90a4ae; text-align: center; }
+    .fvBody { flex: 1; min-width: 0; }
+    .fvTitle { font-weight: 700; color: #0d47a1; overflow-wrap: anywhere; }
+    .fvPrice { margin-top: 2px; font-weight: 800; color: #2e7d32; }
+    .fvPrice span { display: inline-block; font-size: 0.8em; font-weight: 600; color: #689f38; margin-right: 6px; }
+    .fvSub { font-size: 0.88em; color: #546e7a; margin-top: 2px; overflow-wrap: anywhere; }
+    .fvSold { display: inline-block; background: #c62828; color: #fff; font-size: 0.72em; font-weight: 700; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+    .fvActions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    /* styles-v2.css makes every button wide and tall, with !important. */
+    .fvActions a, .fvActions button { display: inline-flex; align-items: center; width: auto !important; min-height: 0 !important; padding: 8px 11px !important; font-size: 0.85em !important; font-weight: 700; line-height: 1.2; border-radius: 8px !important; box-shadow: none !important; text-decoration: none; }
+    .fvGhost { background: #fff; color: #37474f; border: 1px solid #b0bec5; }
+    .fvPick { background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
+    .fvPick.on { background: #1565c0; color: #fff; border-color: #1565c0; }
+    .fvBar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid #90caf9; border-radius: 12px; background: #e3f2fd; color: #0d47a1; font-weight: 700; }
+    .fvBar span { flex: 1; min-width: 0; }
+    .fvBar button { width: auto; padding: 8px 16px; }
+    .fvBack { width: auto; padding: 7px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
+    .fvScroll { overflow-x: auto; margin-top: 12px; -webkit-overflow-scrolling: touch; }
+    .fvTable { border-collapse: collapse; width: 100%; }
+    .fvTable th, .fvTable td { padding: 8px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid #e4eaf1; min-width: 112px; color: #263238; }
+    .fvTable tbody th { position: sticky; left: 0; z-index: 1; min-width: 70px; width: 70px; background: #fff; color: #607d8b; font-weight: 600; font-size: 0.88em; }
+    .fvTable thead td:first-child { position: sticky; left: 0; z-index: 1; min-width: 70px; width: 70px; background: #fff; }
+    .fvTable img, .fvTable .fvThumbEmpty { width: 100%; max-width: 180px; height: 96px; border-radius: 8px; object-fit: cover; background: #eceff1; }
+    .fvTable a { color: #0d47a1; font-weight: 700; overflow-wrap: anywhere; }
+    .fvTable .fvBest { font-weight: 800; color: #2e7d32; }
+    .fvBest small { display: block; font-weight: 700; font-size: 0.75em; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk buka Favorit</div>
+      <div class="sold-buttons">
+        <button onclick="hepiAuth.login()" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/favorit" target="_top">Favorit</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap">
+    <div id="listView" class="filterBox">
+      <div class="filterTitle">Favorit</div>
+      <div class="fvPrivacy">Listing yang kamu simpan dengan tombol ♥ di Cari Listing. Hanya kamu yang bisa melihat daftar ini.</div>
+      <div id="bar" class="fvBar" style="display:none;">
+        <span id="barText"></span>
+        <button type="button" id="btnCompare">Bandingkan</button>
+      </div>
+      <div id="list"><div class="emptyState">Memuat...</div></div>
+    </div>
+    <div id="compareView" class="filterBox" style="display:none;">
+      <button type="button" class="fvBack" onclick="history.back()">‹ Favorit</button>
+      <div id="compare" class="fvScroll"></div>
+    </div>
+  </div>
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  const MAX_COMPARE = 4;
+  let items = [];
+  let picked = [];
+
+  function rupiah(n) {
+    const v = Number(n) || 0;
+    return v ? "Rp " + v.toLocaleString("id-ID") : "-";
+  }
+  function has(v) {
+    const s = safeStr(v).trim();
+    return s !== "" && s !== "-" && s !== "0";
+  }
+  function isSold(x) { return safeStr(x.sold).trim().toLowerCase() === "ya"; }
+  function thumbHtml(x, cls) {
+    return x.thumbnail
+      ? '<img class="' + cls + '" loading="lazy" alt="" src="https://lh3.googleusercontent.com/d/' + escapeHtml(x.thumbnail) + '=w300">'
+      : '<div class="' + cls + ' fvThumbEmpty">NO PHOTO</div>';
+  }
+  function detailHref(x) { return "/?id=" + encodeURIComponent(x.fileId); }
+
+  function itemHtml(x) {
+    const fid = escapeHtml(x.fileId);
+    if (x.missing) {
+      return '<div class="fvItem"><div class="fvBody"><div class="fvSub">Listing ini sudah tidak ada di Cari Listing.</div>'
+        + '<div class="fvActions"><button type="button" class="fvGhost" data-remove="' + fid + '">Lepas</button></div></div></div>';
+    }
+    const on = picked.indexOf(x.fileId) >= 0;
+    const spec = [["LT", x.luasTanah], ["LB", x.luasBangunan], ["KT", x.kamarTidur], ["KM", x.kamarMandi]]
+      .filter(function(s) { return has(s[1]); }).map(function(s) { return s[0] + " " + s[1]; }).join(" · ");
+    return '<div class="fvItem' + (on ? " on" : "") + '">' + thumbHtml(x, "fvThumb") + '<div class="fvBody">'
+      + '<div class="fvTitle">' + escapeHtml(x.area || "Listing") + (isSold(x) ? '<span class="fvSold">' + hepiAuth.soldWord(x) + '</span>' : '') + '</div>'
+      + '<div class="fvPrice">' + rupiah(x.harga) + (x.hargaPerM2 ? '<span>' + rupiah(x.hargaPerM2) + '/m²</span>' : '') + '</div>'
+      + '<div class="fvSub">' + escapeHtml([x.kategori, x.tipe].filter(Boolean).join(" · ")) + '</div>'
+      + (spec ? '<div class="fvSub">' + escapeHtml(spec) + '</div>' : '')
+      + '<div class="fvSub">Agen: ' + escapeHtml(x.agen || "-") + '</div>'
+      + '<div class="fvActions">'
+      + '<button type="button" class="fvPick' + (on ? " on" : "") + '" data-pick="' + fid + '" aria-pressed="' + on + '">' + (on ? "✓ Dipilih" : "Bandingkan") + '</button>'
+      + '<a class="fvGhost" target="_top" href="' + detailHref(x) + '">Lihat</a>'
+      + '<button type="button" class="fvGhost" data-remove="' + fid + '">Lepas</button>'
+      + '</div></div></div>';
+  }
+
+  function renderList() {
+    $("bar").style.display = picked.length ? "" : "none";
+    $("barText").textContent = picked.length < 2 ? "1 dipilih. Pilih minimal 1 lagi." : picked.length + " listing dipilih";
+    $("btnCompare").disabled = picked.length < 2;
+    $("list").innerHTML = items.length
+      ? items.map(itemHtml).join("")
+      : '<div class="emptyState">Belum ada favorit. Tekan ♥ di foto listing pada Cari Listing untuk menyimpannya.</div>';
+  }
+
+  // The lowest price is only worth pointing out between listings of the same
+  // kind: a rent is always lower than a sale price.
+  const ROWS = [
+    ["Harga", "harga", rupiah, true],
+    ["Harga/m²", "hargaPerM2", rupiah, true],
+    ["Kategori", "kategori"],
+    ["Tipe", "tipe"],
+    ["Luas tanah", "luasTanah"],
+    ["Luas bangunan", "luasBangunan"],
+    ["Kamar tidur", "kamarTidur"],
+    ["Kamar mandi", "kamarMandi"],
+    ["Hadap", "hadap"],
+    ["Furnished", "furnished"],
+    ["Sertifikat", "sertifikat"],
+    ["Listrik", "listrik"],
+    ["Air", "sumberAir"],
+    ["Garasi", "garasi"],
+    ["Agen", "agen"],
+    ["Iklan dibuat", "bulanTahun"]
+  ];
+
+  function renderCompare() {
+    const list = picked.map(function(id) { return items.find(function(x) { return x.fileId === id; }); }).filter(Boolean);
+    const kinds = list.map(function(x) { return safeStr(x.kategori).trim().toLowerCase(); });
+    const sameKind = kinds.every(function(k) { return k === kinds[0]; });
+    $("compare").innerHTML = '<table class="fvTable"><thead><tr><td></td>' + list.map(function(x) {
+      return '<td>' + thumbHtml(x, "") + '<div><a target="_top" href="' + detailHref(x) + '">' + escapeHtml(x.area || "Listing") + '</a>'
+        + (isSold(x) ? '<span class="fvSold">' + hepiAuth.soldWord(x) + '</span>' : '') + '</div></td>';
+    }).join("") + '</tr></thead><tbody>' + ROWS.map(function(row) {
+      const values = list.map(function(x) { return x[row[1]]; });
+      if (!values.some(has)) return "";
+      const numbers = values.map(function(v) { return Number(v) || Infinity; });
+      const low = Math.min.apply(null, numbers);
+      const best = row[3] && sameKind && isFinite(low) && numbers.some(function(n) { return n !== low; });
+      return '<tr><th scope="row">' + row[0] + '</th>' + values.map(function(v, i) {
+        const text = has(v) ? escapeHtml(row[2] ? row[2](v) : v) : "-";
+        return best && numbers[i] === low ? '<td class="fvBest">' + text + '<small>paling murah</small></td>' : '<td>' + text + '</td>';
+      }).join("") + '</tr>';
+    }).join("") + '</tbody></table>';
+  }
+
+  function route() {
+    const comparing = location.hash === "#bandingkan" && picked.length > 1;
+    $("listView").style.display = comparing ? "none" : "";
+    $("compareView").style.display = comparing ? "" : "none";
+    if (comparing) { renderCompare(); window.scrollTo(0, 0); }
+    else renderList();
+  }
+
+  function remove(fileId, button) {
+    button.disabled = true;
+    hepiApi("/api/favorit/set", { body: { fileId: fileId, on: false } }).then(function() {
+      items = items.filter(function(x) { return x.fileId !== fileId; });
+      picked = picked.filter(function(id) { return id !== fileId; });
+      renderList();
+    }).catch(function(err) {
+      button.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  document.addEventListener("click", function(e) {
+    const el = e.target.closest ? e.target.closest("[data-pick], [data-remove]") : null;
+    if (!el) return;
+    if (el.hasAttribute("data-remove")) return remove(el.getAttribute("data-remove"), el);
+    const id = el.getAttribute("data-pick"), at = picked.indexOf(id);
+    if (at >= 0) picked.splice(at, 1);
+    else if (picked.length >= MAX_COMPARE) return showMessage("Maksimal " + MAX_COMPARE + " listing sekali bandingkan.");
+    else picked.push(id);
+    renderList();
+  });
+  $("btnCompare").addEventListener("click", function() { location.hash = "#bandingkan"; });
+  window.addEventListener("hashchange", route);
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("list").innerHTML = '<div class="emptyState">Login dulu untuk buka Favorit.</div>';
+      return;
+    }
+    hepiApi("/api/favorit", { body: {} }).then(function(res) {
+      items = res.items || [];
+      route();
+    }).catch(function(err) {
+      $("list").innerHTML = '<div class="emptyState">' + escapeHtml(errText(err)) + '</div>';
+    });
+  });
+</script>
+</body>
+</html>

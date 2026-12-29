@@ -78,6 +78,22 @@
     background: #dc2626;
   }
 
+  /* The heart on a listing's photo (Favorit). */
+  .thumbWrap .favBtn {
+    position: absolute; top: 8px; right: 8px; z-index: 3; display: flex !important; align-items: center; justify-content: center;
+    width: 38px !important; min-width: 38px !important; height: 38px !important; min-height: 38px !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 50% !important;
+    background: rgba(255,255,255,.92) !important; color: #546e7a !important; box-shadow: 0 1px 5px rgba(0,0,0,.28) !important;
+    transform: none !important; cursor: pointer;
+  }
+  .thumbWrap .favBtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+  .thumbWrap .favBtn.on { color: #e53950 !important; }
+  .thumbWrap .favBtn.on svg { fill: currentColor; }
+  @media screen and (max-width: 768px) {
+    .cardR .thumbWrap .favBtn { top: 5px; right: 5px; width: 34px !important; min-width: 34px !important; height: 34px !important; min-height: 34px !important; }
+    .cardR .thumbWrap .favBtn svg { width: 19px; height: 19px; }
+  }
+
   .needNewSticker { background: #00897b; }
 
   .todayReviewBtn {
@@ -3282,6 +3298,47 @@
       if (btn) btn.innerHTML = mark;
     }
 
+    // ---------- Favorit: the heart on a listing's photo ----------
+    let FAVORITES = new Set();
+
+    function favoriteHtml(x) {
+      if (!hepiAuth.hasFeature("favorit") || !x.fileId) return "";
+      const on = FAVORITES.has(x.fileId);
+      return `<button type="button" class="favBtn ${on ? "on" : ""}" data-fav="${escapeHtml(x.fileId)}" onclick="toggleFavorite(this)" aria-pressed="${on}" aria-label="Favorit" title="${on ? "Lepas dari Favorit" : "Simpan ke Favorit"}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg></button>`;
+    }
+
+    function drawFavorite(btn) {
+      const on = FAVORITES.has(btn.dataset.fav);
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+      btn.title = on ? "Lepas dari Favorit" : "Simpan ke Favorit";
+    }
+
+    // The heart changes at once and goes back when the server says no.
+    function toggleFavorite(btn) {
+      const fileId = btn.dataset.fav;
+      const on = !FAVORITES.has(fileId);
+      const apply = function(value) {
+        if (value) FAVORITES.add(fileId);
+        else FAVORITES.delete(fileId);
+        document.querySelectorAll('.favBtn[data-fav="' + CSS.escape(fileId) + '"]').forEach(drawFavorite);
+      };
+      apply(on);
+      btn.disabled = true;
+      hepiApi("/api/favorit/set", { body: { fileId: fileId, on: on } }).catch(function(err) {
+        apply(!on);
+        showMessage("⚠️ " + (err && err.message ? err.message : String(err)));
+      }).then(function() { btn.disabled = false; });
+    }
+
+    function loadFavorites() {
+      if (!hepiAuth.hasFeature("favorit")) return;
+      hepiApi("/api/favorit/ids", { body: {} }).then(function(res) {
+        FAVORITES = new Set((res && res.ids) || []);
+        document.querySelectorAll(".favBtn").forEach(drawFavorite);
+      }).catch(function() {});
+    }
+
     function buildCompactCardHtml(x) {
       const sold = isSold(x);
       const hot = isHot(x);
@@ -3314,6 +3371,7 @@
     ${soldStickerHtml(x)}
     <div class="cardMain">
       <div class="thumbWrap">
+        ${favoriteHtml(x)}
         ${x._isReviewRevision ? `<div class="reviewRevisionSticker">REVISI BARU</div>` : ""}
         ${x._needNew ? `<div class="reviewRevisionSticker needNewSticker">BARU COCOK</div>` : ""}
         ${hot ? `<div class="reviewRevisionSticker hotSticker">HOT</div>` : ""}
@@ -3986,6 +4044,7 @@
   <div class="card dtCard ${sold ? "cardSold" : ""}" id="card-${fid}">
     ${soldStickerHtml(x)}
     <div class="thumbWrap">
+      ${favoriteHtml(x)}
       ${x._isReviewRevision ? `<div class="reviewRevisionSticker">REVISI BARU</div>` : ""}
       ${x._needNew ? `<div class="reviewRevisionSticker needNewSticker">BARU COCOK</div>` : ""}
       ${hot ? `<div class="reviewRevisionSticker hotSticker">HOT</div>` : ""}
@@ -4052,6 +4111,7 @@
 
     <div class="cardMain">
       <div class="thumbWrap">
+        ${favoriteHtml(x)}
         ${x._isReviewRevision ? `<div class="reviewRevisionSticker">REVISI BARU</div>` : ""}
         ${x._needNew ? `<div class="reviewRevisionSticker needNewSticker">BARU COCOK</div>` : ""}
         ${hot ? `<div class="reviewRevisionSticker hotSticker">HOT</div>` : ""}
@@ -5128,6 +5188,7 @@
         }
         if (hepiAuth.isLoggedIn()) {
           loadTodayReviewItems();
+          loadFavorites();
           if (hepiAuth.hasFeature("peta")) $("btnPeta").style.display = "";
         }
         // Cards carry buttons that depend on who is signed in, so cards

@@ -36,6 +36,16 @@
     /* queueIconBtn keeps the site's big-button padding off the thumbnails. */
     .srThumb { width: 72px; height: 72px; font-size: 11px !important; padding: 0 !important; border: 1px solid #dbe3ef !important; border-radius: 8px !important; overflow: hidden; background: #f4f6f9 !important; box-shadow: none !important; cursor: zoom-in; min-height: 0 !important; }
     .srThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .srBadge { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; font-size: 0.82em; font-weight: 700; background: #eceff1; color: #455a64; }
+    .srBadge.dibaca { background: #e3f2fd; color: #0d47a1; }
+    .srBadge.dikerjakan { background: #e8f5e9; color: #1b5e20; }
+    .srBadge.ditolak { background: #ffebee; color: #b71c1c; }
+    .srReply { margin-top: 8px; padding: 8px 12px; border-left: 3px solid #90caf9; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+    .srReply small { display: block; color: #78909c; }
+    .srAnswer textarea { width: 100%; box-sizing: border-box; min-height: 64px; margin-top: 8px; }
+    .srSet { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .srCard .srSet button { width: auto !important; min-height: 0 !important; padding: 8px 13px !important; font-size: 0.9em !important; background: #fff; color: #37474f; border: 1px solid #b0bec5; box-shadow: none !important; }
+    .srCard .srSet button.on { background: #1565c0; color: #fff; border-color: #1565c0; }
     .srPicked { margin-top: 6px; }
     .srPicked .srThumb { width: 60px; height: 60px; }
   </style>
@@ -171,6 +181,19 @@
     }).join("") + '</div>';
   }
 
+  // withForm: HPSAM and HPELS answer here; the sender only reads.
+  function statusHtml(s, withForm) {
+    const names = pageData.statuses || {};
+    const badge = s.status || !withForm
+      ? '<div><span class="srBadge ' + escapeHtml(s.status) + '">' + escapeHtml(names[s.status] || "Terkirim") + '</span></div>' : "";
+    const by = s.handledBy ? '<small>' + escapeHtml(s.handledBy) + ' · ' + escapeHtml(formatWhen(s.handledAt)) + '</small>' : "";
+    if (!withForm) return badge + (s.balasan ? '<div class="srReply">' + escapeHtml(s.balasan) + by + '</div>' : "");
+    return badge + '<div class="srAnswer"><textarea data-answer="' + s.id + '" maxlength="' + (pageData.maxBalasan || 1000) + '" placeholder="Balasan untuk pengirim (opsional)">' + escapeHtml(s.balasan) + '</textarea></div>'
+      + '<div class="srSet">' + Object.keys(names).map(function(key) {
+        return '<button type="button" data-set="' + s.id + '" data-status="' + key + '" class="' + (s.status === key ? "on" : "") + '" aria-pressed="' + (s.status === key) + '">' + escapeHtml(names[key]) + '</button>';
+      }).join("") + '</div>' + (by ? '<div class="srCardMeta">' + by + '</div>' : "");
+  }
+
   function cardHtml(s, withName) {
     return '<div class="srCard">'
       + (withName ? '<div class="srCardTitle">' + escapeHtml(s.nama || s.kode) + '</div>' : '')
@@ -178,6 +201,7 @@
       + ((s.fotoIds || []).length ? ' · ' + s.fotoIds.length + ' foto' : '') + '</div>'
       + '<div class="srText">' + escapeHtml(s.isi) + '</div>'
       + photosHtml(s)
+      + '<div data-status-of="' + s.id + '">' + statusHtml(s, withName) + '</div>'
       + '</div>';
   }
 
@@ -281,6 +305,26 @@
     const s = saranById[btn.getAttribute("data-saran")];
     if (!s) return;
     previewShowGallery((s.fotoIds || []).map(function(id) { return { fileId: id }; }), Number(btn.getAttribute("data-index")) || 0);
+  });
+
+  // A tap on a status saves it together with the answer typed above it.
+  document.addEventListener("click", function(e) {
+    const btn = e.target.closest ? e.target.closest("[data-set]") : null;
+    if (!btn) return;
+    const id = btn.getAttribute("data-set");
+    const box = document.querySelector('[data-status-of="' + id + '"]');
+    const buttons = box.querySelectorAll("button");
+    buttons.forEach(function(b) { b.disabled = true; });
+    hepiApi("/api/saran/status", {
+      body: { id: Number(id), status: btn.getAttribute("data-status"), balasan: box.querySelector("textarea").value }
+    }).then(function(res) {
+      saranById[id] = res.saran;
+      box.innerHTML = statusHtml(res.saran, true);
+      showMessage("Status tersimpan.");
+    }).catch(function(err) {
+      buttons.forEach(function(b) { b.disabled = false; });
+      showMessage(err && err.message ? err.message : String(err));
+    });
   });
 
   let sending = false;

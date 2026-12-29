@@ -278,6 +278,8 @@
       + '<input class="ownerNameInput" type="text" maxlength="160" placeholder="Pak Budi" autocomplete="off"></div>'
       + '<div class="specGroup"><div class="specLabel">No HP pemilik</div>'
       + '<input class="ownerHpInput" type="tel" inputmode="tel" maxlength="32" placeholder="0812..." autocomplete="off"></div>'
+      + '<div class="specGroup"><div class="specLabel">Komisi</div>'
+      + '<input class="ownerKomisiInput" type="text" maxlength="60" placeholder="3% atau Rp 25 jt" autocomplete="off"></div>'
       + '</div></div>';
 
     card.querySelector(".formFileInput").addEventListener("change", function() {
@@ -373,7 +375,8 @@
     card._originalNarasi = safeStr(row.narasi).trim();
     card.querySelector(".ownerNameInput").value = row.ownerName || "";
     card.querySelector(".ownerHpInput").value = row.ownerHp || "";
-    card._originalOwner = safeStr(row.ownerName).trim() + "|" + safeStr(row.ownerHp).trim();
+    card.querySelector(".ownerKomisiInput").value = row.komisi || "";
+    card._originalOwner = [row.ownerName, row.ownerHp, row.komisi].map(function(v) { return safeStr(v).trim(); }).join("|");
     setRemotePreview(card, "form", row.formFileId, row.formMime);
     setRemotePropertyPreview(card, row.propertyFileId);
     $("btnAddCard").style.display = "none";
@@ -472,10 +475,11 @@
     const withOwner = ownerFieldsOn();
     const ownerName = withOwner ? safeStr(card.querySelector(".ownerNameInput").value).replace(/\s+/g, " ").trim() : "";
     const ownerHp = withOwner ? safeStr(card.querySelector(".ownerHpInput").value).trim() : "";
+    const komisi = withOwner ? safeStr(card.querySelector(".ownerKomisiInput").value).replace(/\s+/g, " ").trim() : "";
     if (ownerHp && (!/^[+0-9 ().-]+$/.test(ownerHp) || ownerHp.replace(/\D/g, "").length < 8 || ownerHp.replace(/\D/g, "").length > 15)) {
       throw new Error("No HP pemilik harus 8-15 angka.");
     }
-    const ownerChanged = withOwner && !!editingFileId && (ownerName + "|" + ownerHp) !== safeStr(card._originalOwner || "|");
+    const ownerChanged = withOwner && !!editingFileId && [ownerName, ownerHp, komisi].join("|") !== safeStr(card._originalOwner || "||");
     const otherChanged = !editingFileId || !!formFile || propertyItems.length > 0 || narasi !== safeStr(card._originalNarasi);
 
     if (!editingFileId) {
@@ -487,7 +491,7 @@
 
     return {
       card: card, formFile: formFile, propertyItems: propertyItems, judul: judul, narasi: narasi,
-      ownerName: ownerName, ownerHp: ownerHp, ownerChanged: ownerChanged, otherChanged: otherChanged
+      ownerName: ownerName, ownerHp: ownerHp, komisi: komisi, ownerChanged: ownerChanged, otherChanged: otherChanged
     };
   }
 
@@ -512,9 +516,9 @@
     if (editingFileId && payload.ownerChanged) {
       const fileId = editingFileId;
       return hepiApi("/api/pemilik/save", {
-        body: { type: "form", id: fileId, ownerName: payload.ownerName, ownerHp: payload.ownerHp }
+        body: { type: "form", id: fileId, ownerName: payload.ownerName, ownerHp: payload.ownerHp, komisi: payload.komisi }
       }).then(function(res) {
-        payload.card._originalOwner = res.ownerName + "|" + res.ownerHp;
+        payload.card._originalOwner = [res.ownerName, res.ownerHp, res.komisi].join("|");
         return payload.otherChanged ? runSubmitFiles(payload) : { ok: true, ownerOnly: true };
       });
     }
@@ -529,9 +533,10 @@
       const fd = new FormData();
       fd.append("judul", payload.judul);
       fd.append("narasi", payload.narasi);
-      if (!editingFileId && (payload.ownerName || payload.ownerHp)) {
+      if (!editingFileId && (payload.ownerName || payload.ownerHp || payload.komisi)) {
         fd.append("ownerName", payload.ownerName);
         fd.append("ownerHp", payload.ownerHp);
+        fd.append("komisi", payload.komisi);
       }
       if (formFile) fd.append("form", formFile, formFile.name);
       payload.propertyItems.forEach(function(item, i) {

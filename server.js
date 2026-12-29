@@ -34,6 +34,9 @@ const parser = require("./lib/parser");
 const revision = require("./lib/revision");
 const saran = require("./lib/saran");
 const buyer = require("./lib/buyer");
+const favorites = require("./lib/favorites");
+const settings = require("./lib/settings");
+const corrections = require("./lib/corrections");
 const review = require("./lib/review");
 const push = require("./lib/push");
 const notifications = require("./lib/notifications");
@@ -82,7 +85,10 @@ const PAGE_FILES = {
   "/pengumuman": "pengumuman.html",
   "/pengingat": "pengingat.html",
   "/peta": "peta.html",
-  "/dashboard": "dashboard.html"
+  "/dashboard": "dashboard.html",
+  "/favorit": "favorit.html",
+  "/pengaturan": "pengaturan.html",
+  "/koreksi": "koreksi.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -727,10 +733,39 @@ async function build() {
       contactEditable: extraDb.enabled(),
       listingEditor: agents.isListingEditor(agent),
       adminPowers: agents.hasAdminPowers(agent),
+      // When the Absen menu may show (the page checks again).
+      meeting: (await settings.load().catch(() => null) || {}).meeting,
       nav: access.navFor(agent),
       features: access.featuresFor(agent)
     };
   });
+
+  // ---- Pengaturan (FEATURE_PENGATURAN): super codes only ----
+
+  const settingsRoute = (url, fn) => app.post(url, {
+    config: { rateLimit: { max: 60, timeWindow: "10 minutes", groupId: "pengaturan" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {});
+  });
+  settingsRoute("/api/pengaturan", (code) => settings.page(code));
+  settingsRoute("/api/pengaturan/skor", (code, body) => settings.saveSkor(code, body));
+  settingsRoute("/api/pengaturan/meeting", (code, body) => settings.saveMeeting(code, body));
+
+  // ---- Koreksi (FEATURE_KOREKSI): super codes only ----
+
+  const correctionRoute = (url, fn) => app.post(url, {
+    config: { rateLimit: { max: 200, timeWindow: "10 minutes", groupId: "koreksi" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {});
+  });
+  correctionRoute("/api/koreksi", (code) => corrections.page(code));
+  correctionRoute("/api/koreksi/get", (code, body) => corrections.get(code, body));
+  correctionRoute("/api/koreksi/aktivitas", (code, body) => corrections.saveActivity(code, body));
+  correctionRoute("/api/koreksi/absen", (code, body) => corrections.saveAbsen(code, body));
 
   // Menu badges and the Penting pop-up, for every page: Pengingat and unread
   // Pengumuman.
@@ -1087,11 +1122,31 @@ async function build() {
   leadRoute("/api/leads/get", (code, body) => leads.get(code, body.id));
   leadRoute("/api/leads/save", (code, body) => leads.save(code, body), 120);
   leadRoute("/api/leads/hot", (code, body) => leads.setHot(code, body.id, body.hot), 120);
-  leadRoute("/api/leads/status", (code, body) => leads.setStatus(code, body.id, body.status), 120);
+  leadRoute("/api/leads/status", (code, body) => leads.setStatus(code, body.id, body.status, body.alasan), 120);
   leadRoute("/api/leads/note", (code, body) => leads.addNote(code, body), 120);
   leadRoute("/api/leads/delete", (code, body) => leads.remove(code, body.id), 120);
   leadRoute("/api/leads/link", (code, body) => leads.link(code, body.id, body.fileId), 120);
   leadRoute("/api/leads/unlink", (code, body) => leads.unlink(code, body.id, body.fileId), 120);
+
+  // ---- Favorit (FEATURE_FAVORIT): each agent's own list ----
+
+  app.post("/api/favorit", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return favorites.list(agentCode);
+  });
+  app.post("/api/favorit/ids", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return favorites.ids(agentCode);
+  });
+  app.post("/api/favorit/set", {
+    config: { rateLimit: { max: 200, timeWindow: "10 minutes", groupId: "favorit-write" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return favorites.set(agentCode, req.body || {});
+  });
 
   // ---- Jadwal Survey (FEATURE_SURVEY): each agent's own appointments ----
 
@@ -1168,6 +1223,14 @@ async function build() {
     const { agentCode } = requireSession(req);
     const { fields, files } = await readMultipart(req);
     return supportDb.runOnce("saran", fields.requestId, agentCode, () => saran.submit(agentCode, fields, files));
+  });
+
+  app.post("/api/saran/status", {
+    config: { rateLimit: { max: 100, timeWindow: "10 minutes", groupId: "saran-status" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return saran.setStatus(agentCode, req.body || {});
   });
 
   // ---- Pengumuman Kantor (FEATURE_PENGUMUMAN): super codes write ----
@@ -1519,6 +1582,9 @@ async function build() {
     await rentals.forgetListing(String(body.fileId || "").trim()).catch((err) => {
       req.log.warn({ err }, "Lease of a deleted listing could not be removed");
     });
+    await favorites.forgetListing(String(body.fileId || "").trim()).catch((err) => {
+      req.log.warn({ err }, "Favorites of a deleted listing could not be removed");
+    });
     return result;
   });
 
@@ -1572,15 +1638,16 @@ async function build() {
     }
     // Log Harian (16:45 / Saturday 14:45), the 08:00 Leads follow-up
     // reminder (each once a day per person), Jadwal Survey reminders,
-    // Google Calendar changes that are still waiting and leases (TERSEWA)
-    // about to end.
+    // Google Calendar changes that are still waiting, leases (TERSEWA)
+    // about to end and the Monday summary for HPSAM and HPELS.
     const workReminders = {};
     for (const [name, job] of [
       ["logHarian", adminLog.handleReminderCron],
       ["leads", leads.handleReminderCron],
       ["survey", surveys.handleReminderCron],
       ["surveyCalendar", calendar.handleRetryCron],
-      ["tersewa", rentals.handleReminderCron]
+      ["tersewa", rentals.handleReminderCron],
+      ["ringkasan", dashboard.handleWeeklyCron]
     ]) {
       try {
         workReminders[name] = await job(new Date());

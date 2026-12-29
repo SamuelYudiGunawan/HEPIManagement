@@ -100,7 +100,7 @@
     $("attendanceDetails").textContent = "Tanggal meeting: " + result.date;
 
     if (!result.timeAllowed) {
-      setAttendanceMessage("Absensi hanya tersedia setiap hari Rabu pukul 18.00–22.30 WIB.", "attendanceBlocked");
+      setAttendanceMessage("Absensi hanya tersedia setiap hari " + result.schedule + ".", "attendanceBlocked");
       return Promise.resolve();
     }
     if (!result.officeWifiAllowed) {
