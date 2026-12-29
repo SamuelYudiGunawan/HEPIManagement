@@ -62,6 +62,7 @@
     .ldFollow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
     .ldFollow input { width: auto; flex: 1 1 150px; }
     .ldFollow button { width: auto; padding: 7px 12px; }
+    .ldDone { background: #2e7d32; color: #fff; }
     .ldTextarea { width: 100%; box-sizing: border-box; min-height: 80px; margin-top: 8px; }
     .ldTimeline { margin-top: 8px; border-left: 3px solid #dbe3ef; padding-left: 12px; }
     .ldEvent { margin-top: 10px; }
@@ -129,6 +130,7 @@
       <div class="ldPrivacy">Hanya kamu yang bisa melihat leads kamu.</div>
       <input id="search" class="ldSearch" type="search" placeholder="Cari nama, No HP, area, tipe">
       <div id="chips" class="ldChips"></div>
+      <div id="statusChips" class="ldChips" role="group" aria-label="Filter status"></div>
       <div id="list"><div class="emptyState">Memuat...</div></div>
     </div>
 
@@ -141,7 +143,8 @@
         <button id="btnPickContact" type="button" class="ldPick ldFull" style="display:none;">📇 Ambil dari kontak HP</button>
         <div class="specGroup ldFull"><div class="specLabel">Nama *</div><input id="fNama" maxlength="160" autocomplete="off"></div>
         <div class="specGroup"><div class="specLabel">No HP / WhatsApp</div><input id="fHp" type="tel" inputmode="tel" maxlength="32" autocomplete="off" placeholder="0812..."></div>
-        <div class="specGroup"><div class="specLabel">Sumber</div><input id="fSumber" list="sumberList" maxlength="64" placeholder="IG, Website, Referensi..."></div>
+        <div class="specGroup"><div class="specLabel">Sumber</div><select id="fSumber"></select>
+          <input id="fSumberLain" maxlength="64" autocomplete="off" placeholder="Tulis sumbernya" aria-label="Sumber lainnya" style="display:none;"></div>
         <div class="specGroup"><div class="specLabel">Kebutuhan</div>
           <select id="fKebutuhan"><option value="">-</option><option value="beli">Beli</option><option value="sewa">Sewa</option></select></div>
         <div class="specGroup"><div class="specLabel">Tipe</div><select id="fTipe"></select></div>
@@ -160,11 +163,6 @@
       </div>
     </div>
   </div>
-
-  <datalist id="sumberList">
-    <option value="Instagram"><option value="Facebook"><option value="TikTok"><option value="Website">
-    <option value="Rumah123"><option value="OLX"><option value="Walk-in"><option value="Referensi"><option value="Spanduk">
-  </datalist>
 
 <script>
   function $(id) { return document.getElementById(id); }
@@ -187,6 +185,8 @@
 
   // The same types as the Tipe filter on Cari Listing.
   const TIPES = ["Rumah", "Tanah", "Ruko", "Apartemen", "Gudang", "Kost", "Ruang Usaha", "Kantor", "Pabrik"];
+  const SUMBER = ["Instagram", "Facebook", "TikTok", "Website", "Rumah123", "OLX", "Walk-in", "Referensi", "Spanduk"];
+  const SUMBER_LAIN = "Lainnya";
   const STATUS_LABELS = { baru: "Baru", dihubungi: "Dihubungi", survey: "Survey", negosiasi: "Negosiasi", closing: "Closing", batal: "Batal" };
   const STATUSES = Object.keys(STATUS_LABELS);
   const OPEN = ["baru", "dihubungi", "survey", "negosiasi"];
@@ -242,17 +242,25 @@
     ["open", "Aktif", function(l) { return isOpen(l); }],
     ["hot", "🔥 HOT", function(l) { return l.hot && l.status !== "batal"; }],
     ["due", "Perlu follow-up", isDue],
-    ["all", "Semua", function() { return true; }],
-    ["closing", "Closing", function(l) { return l.status === "closing"; }],
-    ["batal", "Batal", function(l) { return l.status === "batal"; }]
-  ];
+    ["all", "Semua", function() { return true; }]
+  ].concat(STATUSES.map(function(s) {
+    return [s, STATUS_LABELS[s], function(l) { return l.status === s; }];
+  }));
 
   function renderChips() {
-    $("chips").innerHTML = FILTERS.map(function(f) {
+    const chipHtml = function(f) {
       const n = leads.filter(f[2]).length;
       return '<button type="button" class="ldChip' + (filter === f[0] ? " active" : "") + '" data-filter="' + f[0] + '">'
         + escapeHtml(f[1]) + ' <span class="ldNum">' + n + '</span></button>';
-    }).join("");
+    };
+    const isStatus = function(f) { return STATUSES.indexOf(f[0]) >= 0; };
+    // The statuses have their own row, so they are in view on a phone. Each
+    // row stays scrolled where it was.
+    [["chips", FILTERS.filter(function(f) { return !isStatus(f); })], ["statusChips", FILTERS.filter(isStatus)]].forEach(function(row) {
+      const el = $(row[0]), left = el.scrollLeft;
+      el.innerHTML = row[1].map(chipHtml).join("");
+      el.scrollLeft = left;
+    });
   }
 
   function matches(lead, q) {
@@ -400,6 +408,7 @@
       + '<button type="button" class="ldGhost" data-follow="1">Besok</button>'
       + '<button type="button" class="ldGhost" data-follow="3">+3 hari</button>'
       + '<button type="button" class="ldGhost" data-follow="7">+1 minggu</button>'
+      + (l.nextFollowup ? '<button type="button" class="ldDone" id="btnFollowDone">✓ Selesai</button>' : '')
       + '</div>'
       + (l.nextFollowup && isOpen(l) && l.nextFollowup <= today ? '<div class="ldMeta ldDue">Sudah waktunya follow-up.</div>' : '')
       + '<div class="ldSection">Catatan</div>'
@@ -425,6 +434,7 @@
     $("btnNote").addEventListener("click", saveNote);
     // A picked date is saved right away.
     $("dFollow").addEventListener("change", function() { setFollowDate(this.value); });
+    if ($("btnFollowDone")) $("btnFollowDone").addEventListener("click", finishFollow);
     $("btnDelete").addEventListener("click", deleteLead);
   }
 
@@ -471,6 +481,19 @@
     if (!current || date === (current.nextFollowup || "")) return;
     hepiApi("/api/leads/note", { body: { id: current.id, note: "", nextFollowup: date } })
       .then(refreshDetail).catch(function(err) { showMessage(errText(err)); });
+  }
+
+  // Done, with no next date: it leaves Pengingat. A note already typed (how
+  // the call went) is saved with it.
+  function finishFollow() {
+    if (!current) return;
+    const button = $("btnFollowDone");
+    button.disabled = true;
+    hepiApi("/api/leads/note", { body: { id: current.id, note: $("dNote").value.trim(), nextFollowup: "", done: true } })
+      .then(refreshDetail).catch(function(err) {
+        button.disabled = false;
+        showMessage(errText(err));
+      });
   }
 
   function setFollowQuick(days) {
@@ -532,12 +555,32 @@
     $("fTipe").value = value || "";
   }
 
+  // One of the list, or "Lainnya" with the source typed in. A source typed by
+  // hand before this was a list shows as Lainnya, with its own text.
+  function fillSumber(value) {
+    const text = safeStr(value).trim();
+    const known = SUMBER.find(function(s) { return s.toLowerCase() === text.toLowerCase(); });
+    $("fSumber").innerHTML = '<option value="">-</option>' + SUMBER.concat(SUMBER_LAIN).map(function(s) {
+      return '<option value="' + escapeHtml(s) + '">' + escapeHtml(s) + (s === SUMBER_LAIN ? " (isi sendiri)" : "") + '</option>';
+    }).join("");
+    $("fSumber").value = known || (text ? SUMBER_LAIN : "");
+    $("fSumberLain").value = known || text === SUMBER_LAIN ? "" : text;
+    drawSumber();
+  }
+  function drawSumber() {
+    $("fSumberLain").style.display = $("fSumber").value === SUMBER_LAIN ? "" : "none";
+  }
+  function sumberValue() {
+    const picked = $("fSumber").value;
+    return picked === SUMBER_LAIN ? $("fSumberLain").value.trim() || SUMBER_LAIN : picked;
+  }
+
   function fillForm(lead) {
     lead = lead || {};
     $("formTitle").textContent = lead.id ? "Ubah Lead" : "Lead Baru";
     $("fNama").value = lead.nama || "";
     $("fHp").value = lead.hp || "";
-    $("fSumber").value = lead.sumber || "";
+    fillSumber(lead.sumber);
     $("fKebutuhan").value = lead.kebutuhan || "";
     fillTipe(lead.tipe || "");
     $("fArea").value = lead.area || "";
@@ -559,7 +602,7 @@
     const body = {
       nama: $("fNama").value.trim(),
       hp: $("fHp").value.trim(),
-      sumber: $("fSumber").value.trim(),
+      sumber: sumberValue(),
       kebutuhan: $("fKebutuhan").value,
       tipe: $("fTipe").value,
       area: $("fArea").value.trim(),
@@ -628,6 +671,10 @@
     if ((el = t.closest("[data-open]"))) location.hash = "#lead/" + el.getAttribute("data-open");
   });
   $("search").addEventListener("input", renderList);
+  $("fSumber").addEventListener("change", function() {
+    drawSumber();
+    if (this.value === SUMBER_LAIN) $("fSumberLain").focus();
+  });
   ["fMin", "fMax"].forEach(function(id) {
     $(id).addEventListener("input", function() { formatJuta($(id)); budgetHint($(id), $(id + "Hint")); });
   });
