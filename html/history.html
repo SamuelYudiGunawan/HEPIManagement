@@ -23,6 +23,39 @@
       }
     } catch (e) {}
   </script>
+  <style>
+    #perf { font-size: 15px; color: #263238; }
+    #perf button { width: auto !important; min-height: 0 !important; font-size: 0.93em !important; line-height: 1.25 !important; box-shadow: none !important; transform: none !important; }
+    .pfHead { font-size: 1.15em; font-weight: 800; color: #1565c0; }
+    .pfSum { margin-top: 6px; line-height: 1.45; }
+    .pfSum b { font-weight: 800; }
+    .pfUp { color: #2e7d32; font-weight: 800; white-space: nowrap; }
+    .pfDown { color: #c62828; font-weight: 800; white-space: nowrap; }
+    .pfSame { color: #607d8b; font-weight: 700; white-space: nowrap; }
+    .pfTable { width: 100%; margin-top: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .pfTable th, .pfTable td { padding: 7px 5px; text-align: right; border-bottom: 1px solid #e4eaf1; vertical-align: bottom; }
+    .pfTable th:first-child { text-align: left; font-weight: 700; color: #37474f; }
+    .pfTable thead th { font-size: 0.87em; font-weight: 700; color: #607d8b; }
+    .pfTable td.now { font-weight: 800; }
+    .pfTable td.prev { color: #607d8b; }
+    .pfChips { display: flex; gap: 6px; overflow-x: auto; margin: 18px -2px 10px; padding: 2px; scrollbar-width: none; }
+    .pfChips::-webkit-scrollbar { display: none; }
+    #perf .pfChips button { flex: 0 0 auto; padding: 7px 12px !important; border-radius: 999px !important; background: #fff; color: #37474f; border: 1px solid #cfdbe8; }
+    #perf .pfChips button.on { background: #1565c0; color: #fff; border-color: #1565c0; }
+    .pfScroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .pfScroll svg { display: block; }
+    .pfScroll g { cursor: pointer; outline: none; }
+    .pfScroll g:focus-visible .dbBar { stroke: #0d47a1; stroke-width: 2; }
+    .pfScroll text { fill: #546e7a; font-weight: 700; text-anchor: middle; }
+    .pfScroll text.on { fill: #1565c0; font-weight: 900; }
+    /* Same names as on Dashboard: the dark theme tunes these two. */
+    .dbBar { fill: #bbd5f2; }
+    .dbBar.on { fill: #1565c0; }
+    .dbLine { stroke: #dbe3ec; }
+    .pfNote { margin-top: 8px; font-size: 0.87em; line-height: 1.4; color: #607d8b; }
+    html[data-text-size="large"] #perf { font-size: 19px; }
+    html[data-text-size="xlarge"] #perf { font-size: 22px; }
+  </style>
 </head>
 <body>
   <div id="loginModal" class="sold-modal">
@@ -71,6 +104,15 @@
       <div id="monthPass"></div>
       <div id="monthGrid"></div>
       <div id="dayDetail" class="calDetail"></div>
+    </div>
+
+    <div id="perf" class="filterBox" style="display:none;">
+      <div class="pfHead">Performa kamu</div>
+      <div id="perfSum" class="pfSum"></div>
+      <div id="perfTable"></div>
+      <div id="perfChips" class="pfChips" role="group" aria-label="Angka di grafik"></div>
+      <div id="perfChart" class="pfScroll"></div>
+      <div id="perfNote" class="pfNote"></div>
     </div>
   </div>
 
@@ -173,6 +215,124 @@
     return months[monthIndex];
   }
 
+  // ---------- performance, month against month ----------
+
+  const METRICS = [
+    ["skor", "Skor"], ["listing", "Listing"], ["konten", "Konten"], ["posting", "Posting"],
+    ["survey", "Survey"], ["closing", "Closing"], ["absen", "Absen meeting"]
+  ];
+  let perfMetric = "skor";
+
+  function num(n) { return Number(n || 0).toLocaleString("id-ID"); }
+  // "1.120" does not fit above a narrow bar.
+  function barLabel(n) {
+    return n >= 1000 ? (Math.round(n / 100) / 10).toLocaleString("id-ID") + "rb" : num(n);
+  }
+  function shortMonth(m) { return m.bulan.slice(0, 3); }
+
+  function deltaHtml(now, before) {
+    const diff = now - before;
+    if (!diff) return '<span class="pfSame">sama</span>';
+    return '<span class="' + (diff > 0 ? "pfUp" : "pfDown") + '">' + (diff > 0 ? "▲ +" : "▼ -") + num(Math.abs(diff)) + '</span>';
+  }
+
+  function renderPerf() {
+    const months = (historyData && historyData.months) || [];
+    const isLog = !!(historyData && historyData.kind === "adminLog");
+    $("perf").style.display = months.length && !isLog ? "" : "none";
+    if (!months.length || isLog) return;
+    const at = monthIndex, month = months[at], prev = months[at - 1];
+    // The current month is still running: compare it with the same days of
+    // the month before.
+    const running = at === months.length - 1;
+    const day = Number(historyData.today.slice(8));
+    const part = !!prev && running && day < prev.daysInMonth;
+    const before = prev ? (part ? prev.sameDays : prev.totals) : null;
+    const now = month.totals;
+
+    let text = "Skor <b>" + escapeHtml(month.bulan) + (running ? " sejauh ini" : "") + ": " + num(now.skor) + "</b>. ";
+    if (before) {
+      const diff = now.skor - before.skor;
+      const pct = before.skor > 0 ? " (" + num(Math.round(Math.abs(diff) / before.skor * 100)) + "%)" : "";
+      const versus = part ? "tanggal 1–" + day + " " + escapeHtml(prev.bulan) : escapeHtml(prev.bulan);
+      text += diff
+        ? '<span class="' + (diff > 0 ? "pfUp" : "pfDown") + '">' + (diff > 0 ? "▲ Naik " : "▼ Turun ") + num(Math.abs(diff)) + pct + "</span> dibanding " + versus + "."
+        : "Sama dengan " + versus + ".";
+    } else {
+      text += "Ini bulan pertama, jadi belum ada pembandingnya.";
+    }
+    const best = months.reduce(function(a, b) { return b.totals.skor > a.totals.skor ? b : a; });
+    if (months.length > 1 && best.totals.skor > 0) {
+      text += best === month ? " Ini bulan terbaik kamu!" : " Bulan terbaik kamu: " + escapeHtml(best.bulan) + " (" + num(best.totals.skor) + ").";
+    }
+    $("perfSum").innerHTML = text;
+
+    $("perfTable").innerHTML = '<table class="pfTable"><thead><tr><th></th><th>' + escapeHtml(shortMonth(month)) + "</th>"
+      + (before ? "<th>" + escapeHtml(shortMonth(prev)) + (part ? "<br>tgl 1–" + day : "") + "</th><th>Selisih</th>" : "") + "</tr></thead><tbody>"
+      + METRICS.map(function(m) {
+        return "<tr><th>" + m[1] + '</th><td class="now">' + num(now[m[0]]) + "</td>"
+          + (before ? '<td class="prev">' + num(before[m[0]]) + "</td><td>" + deltaHtml(now[m[0]], before[m[0]]) + "</td>" : "") + "</tr>";
+      }).join("") + "</tbody></table>";
+
+    renderPerfChart(months);
+  }
+
+  function renderPerfChart(months) {
+    const label = METRICS.find(function(m) { return m[0] === perfMetric; })[1];
+    $("perfChips").innerHTML = METRICS.map(function(m) {
+      const on = m[0] === perfMetric;
+      return '<button type="button" data-metric="' + m[0] + '" aria-pressed="' + on + '"' + (on ? ' class="on"' : "") + ">" + m[1] + "</button>";
+    }).join("");
+    const box = $("perfChart");
+    const letter = parseFloat(getComputedStyle(box).fontSize) * 0.8;
+    // Months keep a readable width; once they no longer fit, the chart scrolls.
+    const width = Math.max(box.clientWidth, Math.ceil(months.length * letter * 3.4));
+    const step = Math.min(96, width / months.length), bar = Math.min(24, step * 0.6);
+    const values = months.map(function(m) { return Number(m.totals[perfMetric]) || 0; });
+    const most = Math.max.apply(null, values.concat([1]));
+    const top = letter * 2, body = 120, base = top + body, height = base + letter * 3.4;
+    box.innerHTML = '<svg width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + " " + height + '" font-size="' + letter + '" role="group" aria-label="' + escapeHtml(label) + ' per bulan">'
+      + months.map(function(m, i) {
+        const mid = step * i + step / 2, on = i === monthIndex, x = mid - bar / 2;
+        const h = values[i] > 0 ? Math.max(4, values[i] / most * body) : 0, r = Math.min(4, h);
+        const year = i === 0 || m.monthKey.slice(5) === "01" ? m.monthKey.slice(0, 4) : "";
+        const cls = on ? ' class="on"' : "";
+        const name = m.bulan + ": " + label + " " + num(values[i]);
+        return '<g data-month="' + i + '" tabindex="0" role="button" aria-label="' + escapeHtml(name) + '"><title>' + escapeHtml(name) + "</title>"
+          + '<rect x="' + step * i + '" y="0" width="' + step + '" height="' + height + '" fill="none" pointer-events="all"/>'
+          + (h ? '<path class="dbBar' + (on ? " on" : "") + '" d="M' + x + " " + base + "v" + -(h - r) + "q0 " + -r + " " + r + " " + -r + "h" + (bar - 2 * r) + "q" + r + " 0 " + r + " " + r + "v" + (h - r) + 'z"/>' : "")
+          + "<text" + cls + ' x="' + mid + '" y="' + (base - h - letter * 0.5) + '">' + barLabel(values[i]) + "</text>"
+          + "<text" + cls + ' x="' + mid + '" y="' + (base + letter * 1.5) + '">' + escapeHtml(shortMonth(m)) + (i === months.length - 1 ? "*" : "") + "</text>"
+          + (year ? '<text x="' + mid + '" y="' + (base + letter * 2.9) + '">' + year + "</text>" : "") + "</g>";
+      }).join("")
+      + '<line class="dbLine" x1="0" y1="' + base + '" x2="' + width + '" y2="' + base + '"/></svg>';
+    const view = step * monthIndex;
+    if (view < box.scrollLeft || view + step > box.scrollLeft + box.clientWidth) box.scrollLeft = view + step - box.clientWidth;
+    $("perfNote").textContent = "* bulan ini masih berjalan. Ketuk batang untuk membuka bulannya. Skor sudah termasuk absen meeting, sama seperti di halaman Skor.";
+  }
+
+  function openMonth(index) {
+    monthIndex = index;
+    showVisibleMonth();
+    $("dayDetail").innerHTML = '<div class="smallHint">Tap tanggal untuk lihat rincian.</div>';
+  }
+
+  $("perf").addEventListener("click", function(e) {
+    const chip = e.target.closest("[data-metric]");
+    if (chip) { perfMetric = chip.getAttribute("data-metric"); renderPerfChart(historyData.months); return; }
+    const bar = e.target.closest("[data-month]");
+    if (bar) openMonth(Number(bar.getAttribute("data-month")));
+  });
+  $("perf").addEventListener("keydown", function(e) {
+    const bar = e.key === "Enter" || e.key === " " ? e.target.closest("[data-month]") : null;
+    if (!bar) return;
+    e.preventDefault();
+    const index = bar.getAttribute("data-month");
+    openMonth(Number(index));
+    $("perfChart").querySelector('[data-month="' + index + '"]').focus();
+  });
+  window.addEventListener("resize", function() { if (historyData) renderPerf(); });
+
   function showVisibleMonth() {
     const months = (historyData && historyData.months) || [];
     const month = visibleMonth();
@@ -182,6 +342,7 @@
     $("btnNextMonth").disabled = monthIndex >= months.length - 1;
     $("monthPass").innerHTML = month ? passCardHtml(month.progress) : "";
     $("monthGrid").innerHTML = month ? monthGridHtml(month, today) : "";
+    renderPerf();
   }
 
   function renderCalendar(data) {
@@ -264,18 +425,12 @@
   });
 
   $("btnPrevMonth").addEventListener("click", function() {
-    if (monthIndex <= 0) return;
-    monthIndex -= 1;
-    showVisibleMonth();
-    $("dayDetail").innerHTML = '<div class="smallHint">Tap tanggal untuk lihat rincian.</div>';
+    if (monthIndex > 0) openMonth(monthIndex - 1);
   });
 
   $("btnNextMonth").addEventListener("click", function() {
     const months = (historyData && historyData.months) || [];
-    if (monthIndex >= months.length - 1) return;
-    monthIndex += 1;
-    showVisibleMonth();
-    $("dayDetail").innerHTML = '<div class="smallHint">Tap tanggal untuk lihat rincian.</div>';
+    if (monthIndex < months.length - 1) openMonth(monthIndex + 1);
   });
 
   function loadHistory() {

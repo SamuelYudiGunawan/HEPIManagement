@@ -1711,6 +1711,13 @@
   .twOpt:has(input:checked) { border-color: #1565c0; background: #e8f1fc; color: #0d47a1; }
   .twBox .twOpt input { width: 20px !important; height: 20px !important; min-height: 20px !important; min-width: 20px; margin: 0; padding: 0 !important; accent-color: #1565c0; }
   .twBox .twInput { width: 100% !important; min-height: 44px !important; padding: 8px 12px !important; font-size: 16px !important; border-radius: 10px !important; box-sizing: border-box; }
+  .twQ small { font-weight: 600; color: #78909c; }
+  .twBox textarea.twInput { display: block; min-height: 76px !important; font-family: inherit; line-height: 1.4; resize: vertical; }
+  .twBox .twInput + .twInput { margin-top: 8px; }
+  .twNew { display: grid; gap: 8px; margin-top: 8px; }
+  .twBox .twNew .twInput { margin-top: 0; }
+  .twLeadLink { display: inline-block; margin-top: 8px; font-weight: 700; color: #1565c0; text-decoration: none; }
+  .twHint { margin-top: 6px; font-size: .87em; line-height: 1.4; color: #78909c; }
   .twOwn { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-weight: 700; }
   .twOwn .twInput { width: 110px !important; text-align: right; }
   .twEnd { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #e8f1fc; color: #0d47a1; line-height: 1.45; }
@@ -1777,6 +1784,18 @@
         <label class="twOpt"><input type="radio" name="twBy" value="lainnya"> Lainnya</label>
       </div>
 
+      <div id="twLeadBox" style="display:none;">
+        <label class="twQ" for="twLead" style="display:block;">Lead penyewa <small>(opsional)</small></label>
+        <select id="twLead" class="twInput"></select>
+        <div id="twNew" class="twNew" style="display:none;">
+          <input type="text" id="twNewNama" class="twInput" maxlength="160" autocomplete="off" placeholder="Nama penyewa" aria-label="Nama penyewa">
+          <input type="tel" id="twNewHp" class="twInput" maxlength="32" inputmode="tel" autocomplete="off" placeholder="No HP / WhatsApp (opsional)" aria-label="No HP penyewa">
+          <div class="twHint" style="margin-top:0;">Masuk ke Leads kamu sebagai lead Sewa dengan status Closing.</div>
+        </div>
+        <a id="twLeadLink" class="twLeadLink" target="_top" href="/leads" style="display:none;">Buka lead ›</a>
+      </div>
+      <div id="twOtherLead" class="twHint" style="display:none;">Lead penyewanya dicatat agen lain, jadi tidak ditampilkan di sini.</div>
+
       <div class="twQ">Mau dapat pengingat sewa berakhir?</div>
       <div class="twOpts" role="radiogroup" aria-label="Pengingat sewa berakhir">
         <label class="twOpt"><input type="radio" name="twRemind" value="ya"> Ya</label>
@@ -1799,6 +1818,10 @@
         </div>
         <div id="twEnd" class="twEnd" style="display:none;"></div>
       </div>
+
+      <label class="twQ" for="twKet" style="display:block;">Keterangan <small>(opsional)</small></label>
+      <textarea id="twKet" class="twInput" maxlength="1000" placeholder="Harga deal, deposit, cara bayar, serah terima kunci..."></textarea>
+      <div class="twHint">Bisa dilihat agen listing ini dan admin.</div>
 
       <div id="twError" class="twNote twErr" role="alert" style="display:none;"></div>
       <div class="twBtns">
@@ -2640,6 +2663,9 @@
     let twItem = null;
     let twRented = false;
     let twBusy = false;
+    // The agent's own leads, and the one linked to this lease.
+    let twLeads = [];
+    let twOtherLead = false;
 
     function twPicked(name) {
       const el = document.querySelector('#tersewaModal input[name="' + name + '"]:checked');
@@ -2682,7 +2708,38 @@
       return /^\d{4}-\d{2}-\d{2}$/.test(start) && months > 0 ? addMonthsKey(start, months) : "";
     }
 
+    function fillTwLeads(selected) {
+      const list = twLeads.slice();
+      if (selected && !list.some(function(l) { return l.id === selected.id; })) list.unshift(selected);
+      $("twLead").innerHTML = '<option value="">Tanpa lead</option><option value="baru">+ Lead baru</option>' + list.map(function(l) {
+        return '<option value="' + l.id + '">' + escapeHtml(l.nama + (l.hp ? " (" + l.hp + ")" : "")) + '</option>';
+      }).join("");
+      $("twLead").value = selected ? String(selected.id) : "";
+    }
+
+    function loadTwLeads(item) {
+      if (!hepiAuth.hasFeature("leads")) return;
+      hepiApi("/api/leads", { body: {} }).then(function(res) {
+        if (twItem !== item) return;
+        twLeads = (res.leads || []).filter(function(l) { return l.status !== "batal"; });
+        // Keep what was picked (or loaded with the lease) meanwhile.
+        const now = $("twLead").value;
+        const option = $("twLead").selectedOptions[0];
+        const known = twLeads.find(function(l) { return String(l.id) === now; });
+        fillTwLeads(Number(now) ? known || { id: Number(now), nama: option.textContent } : null);
+        if (now === "baru") $("twLead").value = now;
+        drawTersewa();
+      }).catch(function() {});
+    }
+
     function drawTersewa() {
+      const leadsOn = hepiAuth.hasFeature("leads");
+      const lead = $("twLead").value;
+      $("twLeadBox").style.display = leadsOn && !twOtherLead ? "" : "none";
+      $("twOtherLead").style.display = twOtherLead ? "" : "none";
+      $("twNew").style.display = lead === "baru" ? "" : "none";
+      $("twLeadLink").style.display = Number(lead) ? "" : "none";
+      if (Number(lead)) $("twLeadLink").href = "/leads#lead/" + lead;
       const remind = twPicked("twRemind") === "ya";
       $("twDates").style.display = remind ? "" : "none";
       $("twOwn").style.display = twPicked("twLama") === "isi" ? "" : "none";
@@ -2699,7 +2756,7 @@
       }
       $("twSave").textContent = twBusy ? "Menyimpan..." : twRented ? "Simpan perubahan" : "TERSEWA";
       $("twCancel").style.display = twRented ? "" : "none";
-      document.querySelectorAll("#tersewaModal button, #tersewaModal input").forEach(function(el) { el.disabled = twBusy; });
+      document.querySelectorAll("#tersewaModal button, #tersewaModal input, #tersewaModal select, #tersewaModal textarea").forEach(function(el) { el.disabled = twBusy; });
       document.querySelector("#tersewaModal .twClose").disabled = false;
     }
 
@@ -2718,6 +2775,12 @@
       twPick("twLama", "12");
       $("twStart").value = todayWib();
       $("twMonths").value = "";
+      twOtherLead = false;
+      fillTwLeads(null);
+      $("twNewNama").value = "";
+      $("twNewHp").value = "";
+      $("twKet").value = "";
+      loadTwLeads(item);
       twSay("twError", "");
       twSay("twNote", "");
       $("tersewaModal").style.display = "block";
@@ -2743,6 +2806,9 @@
           } else {
             twSay("twNote", "");
             twPick("twBy", r.rentedBy);
+            twOtherLead = r.otherLead === true;
+            if (r.lead) fillTwLeads(twLeads.find(function(l) { return l.id === r.lead.id; }) || r.lead);
+            $("twKet").value = r.keterangan || "";
             twPick("twRemind", r.remind ? "ya" : "tidak");
             if (r.startDate) $("twStart").value = r.startDate;
             if (r.months) {
@@ -2770,7 +2836,11 @@
       if (!item || twBusy) return;
       const remind = twPicked("twRemind");
       if (!remind) { twSay("twError", "Pilih dulu: mau dapat pengingat sewa berakhir atau tidak."); return; }
-      const body = { fileId: item.fileId, rentedBy: twPicked("twBy"), remind: remind === "ya" };
+      const body = { fileId: item.fileId, rentedBy: twPicked("twBy"), remind: remind === "ya", keterangan: $("twKet").value.trim() };
+      const lead = $("twLead").value;
+      const leadShown = hepiAuth.hasFeature("leads") && !twOtherLead;
+      if (leadShown && lead !== "baru") body.leadId = lead ? Number(lead) : null;
+      if (leadShown && lead === "baru" && !$("twNewNama").value.trim()) { twSay("twError", "Isi nama penyewa, atau pilih Tanpa lead."); return; }
       if (body.remind) {
         body.startDate = $("twStart").value;
         body.months = twMonthsValue();
@@ -2778,12 +2848,26 @@
         if (!body.months) { twSay("twError", "Isi lama sewa dalam bulan."); return; }
       }
       const changing = twRented;
+      // A new lead is saved first and then picked in the form, so trying again
+      // after an error does not add it twice.
+      const before = leadShown && lead === "baru" ? function() {
+        const fresh = {
+          nama: $("twNewNama").value.trim(), hp: $("twNewHp").value.trim(), kebutuhan: "sewa", status: "closing",
+          tipe: safeStr(item.tipe).slice(0, 64), area: safeStr(item.area).slice(0, 160)
+        };
+        return hepiApi("/api/leads/save", { body: fresh }).then(function(res) {
+          body.leadId = res.id;
+          if (twItem !== item) return;
+          twLeads.unshift({ id: res.id, nama: fresh.nama, hp: fresh.hp });
+          fillTwLeads(twLeads[0]);
+        });
+      } : null;
       runTersewa(item, "/api/tersewa", body, function(res) {
         const r = (res && res.rental) || {};
         updateListingInPlace(item.fileId, { sold: "YA" });
         showMessage((changing ? "✅ Data sewa disimpan." : "✅ Hore! Listing TERSEWA!")
           + (r.remind ? "<br><br>Sewa berakhir " + escapeHtml(longDay(r.endDate)) + "." : ""));
-      });
+      }, before);
     }
 
     function cancelTersewa() {
@@ -2796,11 +2880,12 @@
       });
     }
 
-    function runTersewa(item, url, body, done) {
+    function runTersewa(item, url, body, done, before) {
       twSay("twError", "");
       twBusy = true;
       drawTersewa();
-      hepiApi(url, { body: body })
+      (before ? before() : Promise.resolve())
+        .then(function() { return hepiApi(url, { body: body }); })
         .then(function(res) {
           if (twItem === item) closeTersewaModal();
           twBusy = false;
@@ -2822,6 +2907,12 @@
         drawTersewa();
         if (el.name === "twLama" && el.value === "isi") $("twMonths").focus();
       });
+    });
+
+    $("twLead").addEventListener("change", function() {
+      twSay("twError", "");
+      drawTersewa();
+      if (this.value === "baru") $("twNewNama").focus();
     });
 
     // A lease reminder (push or Pengingat) opens /?id=...#tersewa: the form

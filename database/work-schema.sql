@@ -174,7 +174,10 @@ CREATE TABLE IF NOT EXISTS hepi_buyer_matches (
 -- TERSEWA (FEATURE_TERSEWA): who rented out a Sewa listing and, when a
 -- reminder is wanted, its lease. The listing itself carries the same flag as
 -- SOLD. sent_*: which reminders have gone out (3, 2 and 1 months before the
--- end, and on the last day).
+-- end, and on the last day). lead_id: the marking agent's own lead who rents
+-- it. A table from before lead_id and keterangan gets them at startup; by hand:
+--   ALTER TABLE hepi_rentals ADD COLUMN lead_id BIGINT UNSIGNED NULL,
+--     ADD COLUMN keterangan VARCHAR(1000) NULL;
 CREATE TABLE IF NOT EXISTS hepi_rentals (
   file_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   marked_by VARCHAR(32) NOT NULL,
@@ -189,6 +192,8 @@ CREATE TABLE IF NOT EXISTS hepi_rentals (
   sent_end TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME(3) NOT NULL,
   updated_at DATETIME(3) NOT NULL,
+  lead_id BIGINT UNSIGNED NULL,
+  keterangan VARCHAR(1000) NULL,
   PRIMARY KEY (file_id),
   KEY ix_hepi_rentals_end (remind, end_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

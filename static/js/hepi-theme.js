@@ -32,9 +32,9 @@
     D + " body { background: #0f1318; }",
     // Pop-ups sit a step above the cards behind them.
     D + " .cmPanel, " + D + " .sold-box, " + D + " .previewBox, " + D + " .notificationPanel { background-color: #232a33; }",
-    // Dashboard's bars: pale fills count as text, so they would stay pale and
+    // The bars on Dashboard and History: pale fills count as text, so they would stay pale and
     // outshine the chosen month.
-    D + " .dbBar { fill: #34485f; }",
+    D + " .dbBar:not(.on) { fill: #34485f; }",
     D + " .dbLine { stroke: #3a4550; }"
   ].join("\n");
 
