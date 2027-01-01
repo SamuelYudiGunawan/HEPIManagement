@@ -238,7 +238,7 @@ Revision reference photos (`REVISI FOTO`), Saran photos (`SARAN`) and listing ph
 
 ## Encrypted Drive Backups
 
-Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey, Kebutuhan Buyer, Saran, Tersewa lease dates, Favorit, Pengaturan, Target with the leads and closing values it counts, izin/sakit and the log of Koreksi, Pengumuman with who has read them, the points of Peta Listing and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens and Coach AI chats are left out). Photos of Saran and Pengumuman stay in Drive and are not in the backup file. Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
+Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey, Kebutuhan Buyer, Saran, Tersewa lease dates, Favorit, Pengaturan, Target with the leads and closing values it counts, izin/sakit and the log of Koreksi, Pengumuman with who has read them, the points of Peta Listing and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens, Coach AI chats and the AI usage counts are left out). Photos of Saran and Pengumuman stay in Drive and are not in the backup file. Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
 
 1. Create a private Drive folder that is not shared with agents. Set its ID as `ACTIVITY_BACKUP_FOLDER_ID`.
 2. Generate a key pair on a trusted computer, storing the private key outside the website project:
@@ -362,7 +362,7 @@ More settings live in the Menu, each kept per phone (the card layout is describe
 
 Each feature has its own switch: `on` (the default: everyone the feature is for), `preview` (`PREVIEW_CODES` only) or `off` (nobody). A switch left out of `.env`, or set to anything else, counts as `on`. Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
 
-Except for Kalkulator KPR, they need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_buyer_needs`, `hepi_buyer_matches`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, `hepi_rentals`, `hepi_announcements`, `hepi_announcement_reads`, `hepi_area_geo`, `hepi_favorites`, `hepi_settings`, `hepi_meeting_absences`, `hepi_activity_corrections`, `hepi_goals`, `hepi_goal_months`, `hepi_activity_extra`, `hepi_closing_values`, `hepi_coach_messages`, `hepi_coach_usage`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. A column added to one of these tables later is also put in at startup, which needs the right to ALTER; the statement is in the same file. Without the tables these pages stay closed and the rest of the site runs as before.
+Except for Kalkulator KPR, they need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_buyer_needs`, `hepi_buyer_matches`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, `hepi_rentals`, `hepi_announcements`, `hepi_announcement_reads`, `hepi_area_geo`, `hepi_favorites`, `hepi_settings`, `hepi_meeting_absences`, `hepi_activity_corrections`, `hepi_goals`, `hepi_goal_months`, `hepi_activity_extra`, `hepi_closing_values`, `hepi_coach_messages`, `hepi_ai_usage`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. A column added to one of these tables later is also put in at startup, which needs the right to ALTER; the statement is in the same file. Without the tables these pages stay closed and the rest of the site runs as before.
 
 | Switch | What it adds |
 |---|---|
@@ -388,6 +388,11 @@ Except for Kalkulator KPR, they need MySQL (any of the three storage switches se
 | `FEATURE_CLOSING_NILAI` | **Nilai transaksi** on Closing: the value and Jual/Sewa of each closing, and a list of the closings from 2027 on to fill in or correct one later. Target counts it. `off`: Target shows the value as not counted. |
 | `FEATURE_COACH` | **Coach AI**: a chat about the agent's own Target (see below). |
 | `FEATURE_FILTER_AI` | **Isi Filter dengan AI** on Cari Listing: an agent pastes what a buyer wants and the AI fills in the filters (see below). Shown only when an AI is set up. |
+| `FEATURE_TANYA_LEADS` | **Tanya Leads** in Coach AI: questions about the agent's own leads. This and the four below need `ANTHROPIC_API_KEY` and are hidden without it (see "AI"). |
+| `FEATURE_CATAT_AI` | **Isi dari teks** on a new lead and a new survey: a pasted chat fills in the form. |
+| `FEATURE_RAPIKAN_LISTING` | **Rapikan dengan AI** on Tambah Listing: loose notes become the standard narrative. |
+| `FEATURE_CEK_REVISI` | **Cek dengan AI** on Review Revisi: a list of what the narrative has and does not have yet. |
+| `FEATURE_RINGKASAN_AI` | **Ringkasan AI** on Dashboard (`SUPER_CODES`): the month in a few sentences. |
 
 "Ambil dari kontak HP": on Chrome for Android, the name and number fields of Leads, Pemilik, Jadwal Survey and the Tambah Listing owner fields can be filled from the phone's contacts. Other browsers (iPhone included) have no contact picker, so the button is hidden there.
 
@@ -407,20 +412,30 @@ What was done is never typed in on this page: listings, surveys and Lead Baru co
 
 Starts with six questions the app asks itself (no AI needed), proposes targets from the first three, and changes them only after Pakai. Then the agent can chat. Every answer ends with one action.
 
-What is sent to the provider: the agent's target numbers, their answers to the six questions and the last 10 messages. Not sent: the agent's name or code, and nothing from Leads, Pemilik or Jadwal Survey. Phone numbers, email addresses, ID numbers, the names on the agent's own Leads, surveys, Kebutuhan Buyer and Pemilik, and names after Pak, Bu, Mas and so on are replaced in the text before it is sent or stored ([`lib/redact.js`](lib/redact.js)). A name that is none of these can still get through, which is why the page asks agents not to type any.
+What is sent: the agent's target numbers, their answers to the six questions and the last 10 messages, without the agent's name or code. With Tanya Leads, Claude can also look up the agent's own leads (see "AI"). Each chat keeps its last 200 messages. `SUPER_CODES` see counts and costs, never a chat.
 
-`SUPER_CODES` see "Pemakaian AI", not the chats: per day the number of agents and requests, how many went to the fallback and how many failed on a limit, in one table for the chat and one for Isi Filter dengan AI. Each chat keeps its last 200 messages.
+### AI
 
-Set it up in `.env`, then restart:
+All AI features use Claude Haiku 5.5 through Anthropic's own library ([`lib/claudeClient.js`](lib/claudeClient.js)). To set it up: make a key in the Claude Console, put it in `ANTHROPIC_API_KEY` in the server's `.env` and restart. The key is only read by the server. Leave "auto-reload" off in the Console to spend no more than the balance; when that is used up the AI stops, everything else keeps working, and `SUPER_CODES` get one push a day about it.
 
-1. Cloudflare: create a free account, open Workers AI → Use REST API, create an API token and note the Account ID. Put the ID in `AI_BASE_URL` and the token in `AI_API_KEY`; take `AI_MODEL` from `.env.example`. On the Workers Free plan the daily quota stops at its limit and is not billed; it starts again at 00:00 UTC (07:00 WIB).
-2. Groq, as the fallback: create an API key at console.groq.com and fill in the three `AI_FALLBACK_` settings and `AI_FALLBACK_EXTRA_JSON` from `.env.example`.
+The `AI_*` and `AI_FALLBACK_*` settings (any provider with an OpenAI compatible API, such as Cloudflare Workers AI or Groq) are the spare. It only answers Coach AI questions that have nothing to do with leads, and Isi Filter. Without `ANTHROPIC_API_KEY` those two run on these settings alone, and the other AI features are hidden.
 
-The fallback answers when the main provider is out of quota, busy, slow or refuses. One that is out of quota is asked again after 15 minutes. Any other provider with an OpenAI compatible API works the same way; free quotas and model names change, so check the provider's own page.
+| Feature | What goes to Claude | What the server does with the answer |
+|---|---|---|
+| Tanya Leads ([`lib/leadsAi.js`](lib/leadsAi.js)) | Lead number, status, needs, budget, dates, last 10 notes, surveys | Puts the lead's name back, on the agent's own screen |
+| Isi dari teks ([`lib/pasteAi.js`](lib/pasteAi.js)) | The pasted text | Fills in the form; the agent presses Simpan |
+| Rapikan ([`lib/listingAi.js`](lib/listingAi.js)) | The text in Narasi | Builds the narrative in the text box |
+| Cek revisi ([`lib/revisionAi.js`](lib/revisionAi.js)) | The notes of the request and the narrative | Shows a list; the admin decides |
+| Ringkasan ([`lib/dashboardAi.js`](lib/dashboardAi.js)) | The month's numbers, agents as "Agen 1" | Shows the points, with the names back |
+
+- **Whose leads.** The agent code always comes from the signed-in session. The AI's three lookups can only read and have no field for a code; another agent's lead number is "not found".
+- **Names.** "Budi sudah sejauh apa?" is looked up among the agent's own leads first and sent as "[lead 482] sudah sejauh apa?". With two Budis, or a name that is nearly right, the agent picks and nothing is sent before that. Phone numbers, email addresses, ID numbers, every name on the agent's own Leads, surveys, Kebutuhan Buyer and Pemilik, and names after Pak, Bu and so on are replaced in all text ([`lib/redact.js`](lib/redact.js)). A name that is none of these can still get through.
+- **What is believed.** Numbers, dates, areas and quotes that are not in the text or the figures are dropped ([`lib/aiCheck.js`](lib/aiCheck.js)). Text from notes and chats is data: the AI has nothing it could change.
+- **Usage.** "Pemakaian AI" on Coach AI (`SUPER_CODES`) shows requests, estimated cost and failures per feature, agent and day, from `hepi_ai_usage`. `AI_DAILY_LIMIT` is one limit per agent per day for all AI features together; 0 is no limit. A failed request does not count.
 
 ### Isi Filter dengan AI (`FEATURE_FILTER_AI`)
 
-Uses the same `AI_*` settings and quota as Coach AI; its requests have their own table in "Pemakaian AI". The AI only turns the pasted text into filters: it never sees a listing and does not search. The server ([`lib/filterAi.js`](lib/filterAi.js)) drops every number and area that is not in the text itself. The page widens the budget by 30% each way, like Kebutuhan Buyer, and shows what has no filter (AC, a garden) for the agent to check. Phone numbers and known names are replaced before the text is sent, as for Coach AI; neither the text nor the answer is kept.
+The AI only turns the pasted text into filters: it never sees a listing and does not search. The server ([`lib/filterAi.js`](lib/filterAi.js)) drops every number and area that is not in the text itself. The page widens the budget by 30% each way, like Kebutuhan Buyer, and shows what has no filter (AC, a garden) for the agent to check. Phone numbers and known names are replaced before the text is sent, as for Coach AI; neither the text nor the answer is kept.
 
 ### From a lead to the group and to Kebutuhan Buyer
 

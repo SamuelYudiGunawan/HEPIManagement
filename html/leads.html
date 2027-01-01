@@ -16,6 +16,7 @@
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
   <script src="/js/contact-pick.js"></script>
+  <script src="/js/ai-box.js"></script>
   <script src="/js/broadcast.js"></script>
   <script>
     try {
@@ -188,6 +189,7 @@
         <button id="btnPickContact" type="button" class="ldPick ldFull" style="display:none;">📇 Ambil dari kontak HP</button>
         <div class="specGroup ldFull"><div class="specLabel">Nama *</div><input id="fNama" maxlength="160" autocomplete="off"></div>
         <div class="specGroup"><div class="specLabel">No HP / WhatsApp</div><input id="fHp" type="tel" inputmode="tel" maxlength="32" autocomplete="off" placeholder="0812..."></div>
+        <div id="aiBox" class="ldFull"></div>
         <div class="specGroup"><div class="specLabel">Sumber</div><select id="fSumber"></select>
           <input id="fSumberLain" maxlength="64" autocomplete="off" placeholder="Tulis sumbernya" aria-label="Sumber lainnya" style="display:none;"></div>
         <div class="specGroup"><div class="specLabel">Kebutuhan</div>
@@ -791,6 +793,10 @@
     $("btnSave").dataset.id = lead.id ? String(lead.id) : "";
     $("fNeed").checked = true;
     drawNeed();
+    hepiAiBox.mount($("aiBox"), {
+      on: !lead.id && hepiAuth.hasFeature("catatAi"), url: "/api/leads/baca", placeholder: "Tempel chat atau catatan tentang kebutuhannya",
+      name: function() { return $("fNama").value.trim(); }, nameInput: $("fNama"), fill: fillFromAi
+    });
   }
 
   // Only for a new lead that is still open. Says what is missing before the
@@ -810,6 +816,30 @@
   function drawAlasan() {
     $("fAlasanGroup").style.display = $("fStatus").value === "batal" ? "" : "none";
     $("fAlasanLain").style.display = $("fAlasan").value === ALASAN_LAIN ? "" : "none";
+  }
+
+  // "Isi dari teks", only for a new lead. It fills what the text says and
+  // leaves the rest of the form as it is.
+  function fillFromAi(isi) {
+    const done = [];
+    const put = function(id, value, label) { if (value == null || value === "") return; $(id).value = value; done.push(label); };
+    if (isi.hp && !$("fHp").value.trim()) put("fHp", isi.hp, "No HP");
+    put("fKebutuhan", isi.kebutuhan, "Kebutuhan");
+    if (isi.tipe) { fillTipe(isi.tipe); done.push("Tipe"); }
+    put("fArea", isi.area, "Area");
+    put("fKt", isi.kamarTidur, "Kamar tidur");
+    put("fKm", isi.kamarMandi, "Kamar mandi");
+    put("fLt", isi.ltMin, "Luas tanah");
+    put("fFurnished", isi.furnished, "Furnished");
+    put("fMin", rupiahToJuta(isi.budgetMin), "Budget minimal");
+    put("fMax", rupiahToJuta(isi.budgetMax), "Budget maksimal");
+    put("fFollow", isi.nextFollowup, "Follow-up " + (isi.nextFollowup ? hepiAiBox.day(isi.nextFollowup) : ""));
+    put("fKriteria", isi.kriteria, "Kriteria tambahan");
+    put("fCatatan", isi.catatan, "Catatan pribadi");
+    budgetHint($("fMin"), $("fMinHint"));
+    budgetHint($("fMax"), $("fMaxHint"));
+    drawNeed();
+    return { done: done, note: isi.kriteria ? "Kriteria tambahan ikut terkirim ke grup buyer, jadi baca dulu isinya." : "" };
   }
 
   function saveLead() {

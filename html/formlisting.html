@@ -26,6 +26,12 @@
       }
     } catch (e) {}
   </script>
+  <style>
+    .tidyBox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+    .tidyBox button { width: auto !important; min-height: 42px; padding: 8px 14px !important; font-size: 14px !important; border-radius: 10px !important; background: #fff; color: #0d47a1; border: 1px solid #90caf9; box-shadow: none; }
+    .tidyNote { flex: 1 1 220px; margin-top: 0; }
+    .tidyNote.bad { color: #b3261e; }
+  </style>
 </head>
 <body>
   <div id="loginModal" class="sold-modal">
@@ -244,6 +250,33 @@
     });
   }
 
+  function tidyNote(card, text, bad) {
+    const note = card.querySelector(".tidyNote");
+    note.textContent = text;
+    note.classList.toggle("bad", !!bad);
+  }
+  // The result goes into the same box; nothing is sent to the office yet.
+  function tidyNarasi(card) {
+    const input = card.querySelector(".narasiInput"), btn = card.querySelector(".tidyBtn");
+    const text = input.value.trim();
+    if (!text) { input.focus(); return tidyNote(card, "Tulis atau tempel data listingnya dulu.", true); }
+    btn.disabled = true;
+    input.readOnly = true;
+    btn.textContent = "⏳ Merapikan...";
+    hepiApi("/api/form-listing/rapikan", { body: { teks: text, pemilik: card.querySelector(".ownerNameInput").value }, timeoutMs: 60000 }).then(function(res) {
+      card._beforeTidy = input.value;
+      input.value = res.narasi;
+      card.querySelector(".tidyUndo").style.display = "";
+      tidyNote(card, "Bandingkan dulu dengan catatanmu, terutama harga dan ukuran." + (res.sisa.length ? " Belum ikut masuk: " + res.sisa.join("; ") + "." : ""));
+    }).catch(function(err) {
+      tidyNote(card, err && err.message ? err.message : String(err), true);
+    }).then(function() {
+      btn.disabled = false;
+      input.readOnly = false;
+      btn.textContent = "✨ Rapikan dengan AI";
+    });
+  }
+
   function addListingCard() {
     const wrap = $("listingCards");
     const card = document.createElement("div");
@@ -267,7 +300,11 @@
       + '<input class="judulInput" type="text" placeholder="Judul"></div>'
       + '<div class="specGroup" style="margin-top:16px;">'
       + '<div class="specLabel">Narasi (opsional)</div>'
-      + '<textarea class="narasiInput" placeholder="Narasi listing"></textarea></div>'
+      + '<textarea class="narasiInput" placeholder="Narasi listing"></textarea>'
+      + '<div class="tidyBox" style="' + (tidyOn() ? '' : 'display:none;') + '">'
+      + '<button type="button" class="tidyBtn">✨ Rapikan dengan AI</button>'
+      + '<button type="button" class="tidyUndo" style="display:none;">Kembalikan teks asli</button>'
+      + '<div class="smallHint tidyNote" role="status">Tulis data seadanya di Narasi, lalu AI menyusunnya jadi narasi standar.</div></div></div>'
       + '<div class="ownerGroup" style="margin-top:16px;' + (ownerFieldsOn() ? '' : 'display:none;') + '">'
       + '<div class="smallHint">Data pemilik (opsional). Hanya kamu yang bisa melihatnya.</div>'
       + (window.hepiContactPick && hepiContactPick.supported()
@@ -282,6 +319,12 @@
       + '<input class="ownerKomisiInput" type="text" maxlength="60" placeholder="3% atau Rp 25 jt" autocomplete="off"></div>'
       + '</div></div>';
 
+    card.querySelector(".tidyBtn").addEventListener("click", function() { tidyNarasi(card); });
+    card.querySelector(".tidyUndo").addEventListener("click", function() {
+      card.querySelector(".narasiInput").value = card._beforeTidy;
+      this.style.display = "none";
+      tidyNote(card, "Teks asli dikembalikan.");
+    });
     card.querySelector(".formFileInput").addEventListener("change", function() {
       setLocalPreview(card, "form", this.files[0] || null);
     });
@@ -337,8 +380,11 @@
     return !!(s && s.features && s.features.pemilik);
   }
 
+  function tidyOn() { return !!(window.hepiAuth && hepiAuth.hasFeature && hepiAuth.hasFeature("rapikanListing")); }
+
   function showOwnerFields() {
     const on = ownerFieldsOn();
+    document.querySelectorAll("#listingCards .tidyBox").forEach(function(el) { el.style.display = tidyOn() ? "" : "none"; });
     document.querySelectorAll("#listingCards .ownerGroup").forEach(function(el) {
       el.style.display = on ? "" : "none";
     });

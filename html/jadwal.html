@@ -16,6 +16,7 @@
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
   <script src="/js/contact-pick.js"></script>
+  <script src="/js/ai-box.js"></script>
   <script>
     try {
       var _hepiText = localStorage.getItem("hepi_textSize");
@@ -162,6 +163,7 @@
         <button id="btnPickContact" type="button" class="jdPick jdFull" style="display:none;">📇 Ambil dari kontak HP</button>
         <div class="specGroup klienField"><div class="specLabel">Nama klien *</div><input id="fNama" maxlength="160" autocomplete="off"></div>
         <div class="specGroup klienField"><div class="specLabel">No HP / WhatsApp</div><input id="fHp" type="tel" inputmode="tel" maxlength="32" autocomplete="off" placeholder="0812..."></div>
+        <div id="aiBox" class="jdFull"></div>
         <div class="specGroup"><div class="specLabel">Tanggal *</div><input id="fTanggal" type="date"></div>
         <div class="specGroup"><div class="specLabel">Jam *</div><input id="fJam" type="time"></div>
         <div class="specGroup"><div class="specLabel">Lama</div>
@@ -532,6 +534,33 @@
     }).join("");
   }
 
+  function setDurasi(minutes) {
+    const durasi = String(minutes);
+    if (![].some.call($("fDurasi").options, function(o) { return o.value === durasi; })) {
+      $("fDurasi").insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(durasi) + '">' + escapeHtml(durasi) + ' menit</option>');
+    }
+    $("fDurasi").value = durasi;
+  }
+
+  // The chosen lead's name, or the one typed in.
+  function klienName() {
+    const id = Number($("fLead").value);
+    const lead = id && (data.leads || []).find(function(l) { return l.id === id; });
+    return lead ? lead.nama : $("fNama").value.trim();
+  }
+
+  // "Isi dari teks", only for a new appointment.
+  function fillFromAi(isi) {
+    const done = [], missing = [];
+    if (isi.hp && !$("fLead").value && !$("fHp").value.trim()) { $("fHp").value = isi.hp; done.push("No HP"); }
+    if (isi.tanggal) { $("fTanggal").value = isi.tanggal; done.push(hepiAiBox.day(isi.tanggal)); } else missing.push("tanggal");
+    if (isi.jam) { $("fJam").value = isi.jam; done.push("jam " + isi.jam); } else missing.push("jam");
+    if (isi.durasi) { setDurasi(isi.durasi); done.push("lama " + isi.durasi + " menit"); }
+    if (isi.lokasi) { $("fLokasi").value = isi.lokasi; done.push("lokasi"); }
+    if (isi.catatan) { $("fCatatan").value = isi.catatan; done.push("catatan"); }
+    return { done: done, note: missing.length ? "Tidak ketemu di teks: " + missing.join(" dan ") + ". Isi sendiri." : "" };
+  }
+
   function fillForm(survey, leadId) {
     editing = survey || null;
     $("formTitle").textContent = survey ? "Ubah Jadwal Survey" : "Jadwal Survey Baru";
@@ -544,11 +573,11 @@
     $("fTanggal").value = survey ? survey.tanggal : addDays(today, 1);
     $("fTanggal").min = today;
     $("fJam").value = survey ? survey.jam : "10:00";
-    const durasi = String(survey ? survey.durasi : 60);
-    if (![].some.call($("fDurasi").options, function(o) { return o.value === durasi; })) {
-      $("fDurasi").insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(durasi) + '">' + escapeHtml(durasi) + ' menit</option>');
-    }
-    $("fDurasi").value = durasi;
+    setDurasi(survey ? survey.durasi : 60);
+    hepiAiBox.mount($("aiBox"), {
+      on: !survey && hepiAuth.hasFeature("catatAi"), url: "/api/jadwal/baca", placeholder: "Tempel chat janji surveinya",
+      name: klienName, nameInput: $("fNama"), fill: fillFromAi
+    });
     $("fLokasi").value = survey ? survey.lokasi : "";
     $("fCatatan").value = survey ? survey.catatan : "";
     $("fSearch").value = "";

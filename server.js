@@ -36,6 +36,10 @@ const saran = require("./lib/saran");
 const buyer = require("./lib/buyer");
 const favorites = require("./lib/favorites");
 const filterAi = require("./lib/filterAi");
+const pasteAi = require("./lib/pasteAi");
+const listingAi = require("./lib/listingAi");
+const revisionAi = require("./lib/revisionAi");
+const dashboardAi = require("./lib/dashboardAi");
 const settings = require("./lib/settings");
 const corrections = require("./lib/corrections");
 const review = require("./lib/review");
@@ -133,6 +137,7 @@ function sendHtml(reply, filename) {
     .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"')
     .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"')
     .replace('src="/js/push-client.js"', 'src="' + assetUrl("js/push-client.js") + '"')
+    .replace('src="/js/ai-box.js"', 'src="' + assetUrl("js/ai-box.js") + '"')
     .replace('src="/js/broadcast.js"', 'src="' + assetUrl("js/broadcast.js") + '"')
     .replace('src="/js/rupiah.js"', 'src="' + assetUrl("js/rupiah.js") + '"')
     .replace('src="/js/listing-filter.js"', 'src="' + assetUrl("js/listing-filter.js") + '"')
@@ -1414,6 +1419,22 @@ async function build() {
     const { agentCode } = requireSession(req);
     return filterAi.fill(agentCode, req.body || {}, req.log);
   });
+
+  // ---- More AI, each with its own switch. They fill in a form or give a list
+  // to look at; nothing is saved here. ----
+
+  const aiRoute = (url, fn) => app.post(url, {
+    config: { rateLimit: { max: 120, timeWindow: "10 minutes", groupId: "ai" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {}, req.log);
+  });
+  aiRoute("/api/leads/baca", pasteAi.lead);
+  aiRoute("/api/jadwal/baca", pasteAi.survey);
+  aiRoute("/api/form-listing/rapikan", listingAi.tidy);
+  aiRoute("/api/revision/cek", revisionAi.check);
+  aiRoute("/api/dashboard/ringkasan", dashboardAi.summary);
 
   app.post("/api/form-listing/submit", {
     config: { rateLimit: { max: 10, timeWindow: "15 minutes", groupId: "form-listing-upload" } }

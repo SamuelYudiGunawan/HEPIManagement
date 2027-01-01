@@ -47,3 +47,20 @@ test("odd input is safe", () => {
   assert.strictEqual(redact(null, NAMES), "");
   assert.strictEqual(redact("a.b*c", ["(", "a.b*c ("]), "a.b*c");
 });
+
+test("a name that is also an ordinary word goes when it is written as a name", () => {
+  const names = ["Hari Santoso", "Pak Hari"];
+  assert.strictEqual(redact("Hari minta diskon", names), "[klien] minta diskon");
+  assert.strictEqual(redact("Hari Santoso mau survei", names), "[klien] mau survei");
+  ["Hari ini ada 3 lead", "Hari Sabtu survei", "hari yang sama", "Hari ke-3", "Hari Minggu depan"].forEach((text) => assert.strictEqual(redact(text, names), text));
+  assert.strictEqual(redact("Hari minta diskon", ["Budi"]), "Hari minta diskon");
+});
+
+test("a new name next to its number, or after Nama, goes too", () => {
+  assert.strictEqual(redact("Rina 081234567890 cari rumah", []), "[klien] [nomor] cari rumah");
+  assert.strictEqual(redact("Rina Wati - 0812-3456-7890", []), "[klien] - [nomor]");
+  assert.strictEqual(redact("Nama: Rina\nCari rumah", []), "Nama: [klien]\nCari rumah");
+  assert.strictEqual(redact("Hubungi 081234567890", []), "Hubungi [nomor]");
+  assert.strictEqual(redact("WA 081234567890", []), "WA [nomor]");
+  assert.strictEqual(redact("nama perumahan belum tahu", []), "nama perumahan belum tahu");
+});

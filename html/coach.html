@@ -49,6 +49,11 @@
     #co .coBox textarea { flex: 1 1 auto; min-width: 0; min-height: 44px !important; max-height: 150px; margin: 0; padding: 10px 12px; resize: none; font-size: 16px; line-height: 1.4; }
     .coErr { margin: 0 0 8px; padding: 9px 12px; border-radius: 10px; background: #fff3e0; color: #8a4b00; font-size: 0.93em; line-height: 1.4; }
     .coWrite .coHint { margin-top: 6px; }
+    .coPick { margin-top: 10px; }
+    .coPick p { margin: 0; line-height: 1.45; font-weight: 700; }
+    .coPick .coRow { flex-direction: column; margin-top: 8px; max-height: 45vh; overflow-y: auto; }
+    #co .coPick .coRow button { width: 100% !important; text-align: left; }
+    .coPick small { display: block; font-weight: 400; font-size: 0.9em; color: #546e7a; }
     .coTools { display: flex; flex-wrap: wrap; gap: 8px; }
     .coTable { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 0.91em; }
     .coTable th, .coTable td { padding: 7px 5px; text-align: right; border-bottom: 1px solid #e4eaf1; font-variant-numeric: tabular-nums; }
@@ -108,7 +113,8 @@
           <button type="button" id="btnSend" class="coMain">Kirim</button>
         </div>
         <div id="skipRow" class="coRow" style="display:none; margin-top:8px;"><button type="button" class="coPlain" data-act="skip">Belum tahu</button></div>
-        <p class="coHint">Jangan tulis nama atau nomor HP klien. Yang dikenali disamarkan otomatis. Jawaban AI bisa salah.</p>
+        <div id="pick" class="coPick" role="group" style="display:none;"></div>
+        <p id="hint" class="coHint"></p>
       </div>
       <div id="tools" class="coTools"></div>
       <section id="usage" class="filterBox" style="display:none;"></section>
@@ -135,9 +141,10 @@
   function closeMessage() { $("messageModal").style.display = "none"; }
   function errText(err) { return err && err.message ? err.message : String(err); }
 
+  const LEAD_IDEAS = ["Siapa yang harus saya follow-up minggu ini?", "Lead mana yang sudah lama diam?", "Apa prioritas saya minggu ini?"];
   const IDEAS = ["Apa prioritas saya minggu ini?", "Buatkan chat follow up untuk lead yang diam", "Klien menawar terlalu rendah, saya harus jawab apa?"];
-  // Two providers, each with its own time limit on the server.
-  const AI_WAIT = 70000;
+  // Longer than the server waits for Claude and a spare together.
+  const AI_WAIT = 90000;
 
   let D = null;
   let waiting = false;
@@ -172,7 +179,7 @@
       return '<h2>Mulai dari 6 pertanyaan</h2><p>Jawabanmu dipakai untuk menghitung target lead, survei, dan closing, lalu menyusun strateginya.</p><div class="coRow"><button type="button" class="coMain" data-act="start">Mulai</button></div>';
     }
     if (!D.pesan.length && !D.usulan && D.siap) {
-      return '<h2>Mau bahas apa?</h2><div class="coRow">' + IDEAS.map(function(t) { return '<button type="button" class="coPlain" data-idea="1">' + t + '</button>'; }).join("") + '</div>';
+      return '<h2>Mau bahas apa?</h2><div class="coRow">' + (D.tanyaLeads ? LEAD_IDEAS : IDEAS).map(function(t) { return '<button type="button" class="coPlain" data-idea="1">' + t + '</button>'; }).join("") + '</div>';
     }
     return "";
   }
@@ -184,16 +191,35 @@
       + '<div class="coRow"><button type="button" class="coMain" data-act="accept">Pakai</button><button type="button" class="coPlain" data-act="restart">Ulangi pertanyaan</button></div>';
   }
 
-  function usageTable(title, rows) {
-    return '<h3 class="coUsageTitle">' + title + '</h3>'
-      + (rows.length ? '<div class="coTableWrap"><table class="coTable"><thead><tr><th>Tanggal</th><th>Agen</th><th>Jumlah</th><th>Lewat cadangan</th><th>Gagal karena limit</th></tr></thead><tbody>' + rows.map(function(r) {
-        return '<tr><td>' + Number(r.tanggal.slice(8)) + '/' + Number(r.tanggal.slice(5, 7)) + '</td><td>' + num(r.agen) + '</td><td>' + num(r.jumlah) + '</td><td>' + num(r.cadangan) + '</td><td>' + num(r.ditolak) + '</td></tr>';
-      }).join("") + '</tbody></table></div>' : '<p class="coHint">Belum ada pemakaian.</p>');
+  function dollars(n) { return "$" + n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: n && n < 0.1 ? 4 : 2 }); }
+  function usageTable(title, head, rows) {
+    return '<h3 class="coUsageTitle">' + title + '</h3><div class="coTableWrap"><table class="coTable"><thead><tr><th>' + head + '</th><th>Jumlah</th><th>Perkiraan biaya</th><th>Lewat cadangan</th><th>Gagal karena saldo/limit</th></tr></thead><tbody>'
+      + rows.map(function(r) {
+        return '<tr><td>' + escapeHtml(r.nama) + '</td><td>' + num(r.jumlah) + '</td><td>' + dollars(r.biaya) + '</td><td>' + num(r.cadangan) + '</td><td>' + num(r.gagal) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
   }
   function usageHtml() {
-    return '<details class="coUsage"><summary>Pemakaian AI</summary><p class="coHint">14 hari terakhir, semua agen. Hanya jumlah, tanpa isi chat atau teksnya.</p>'
-      + usageTable("Chat Coach AI", D.pemakaian.chat) + usageTable("Isi Filter", D.pemakaian.filter) + '</details>';
+    const p = D.pemakaian;
+    const days = p.harian.map(function(r) { return Object.assign({}, r, { nama: Number(r.nama.slice(8)) + "/" + Number(r.nama.slice(5, 7)) }); });
+    return '<details class="coUsage"><summary>Pemakaian AI</summary><p class="coHint">' + p.hari + ' hari terakhir, perkiraan biaya Claude <b>' + dollars(p.biaya) + '</b>. Tagihan pastinya ada di Claude Console. Di sini hanya jumlah, tanpa isi chat atau teksnya. Batas per agen: '
+      + (p.batas ? num(p.batas) + " per hari" : "belum ada") + '.</p>'
+      + (p.fitur.length ? usageTable("Per fitur", "Fitur", p.fitur) + usageTable("Per agen", "Agen", p.agen) + usageTable("Per hari", "Tanggal", days) : '<p class="coHint">Belum ada pemakaian.</p>') + '</details>';
   }
+
+  // Which lead is meant? Shown instead of an answer; nothing was sent yet.
+  let picked = [];
+  function showPick(pilih, text) {
+    const title = pilih.alasan === "sama" ? "Ada lebih dari satu lead bernama " + pilih.kata + ". Yang mana?"
+      : pilih.alasan === "mirip" ? pilih.kata + " tidak ada di daftar lead kamu. Maksudnya ini?"
+        : pilih.kata + " tidak ada di daftar lead kamu. Cek ejaannya, atau tambahkan dulu di menu Leads.";
+    $("pick").innerHTML = '<p>' + escapeHtml(title) + '</p><div class="coRow">' + pilih.pilihan.map(function(p) {
+      return '<button type="button" class="coPlain" data-lead="' + p.id + '">' + escapeHtml(p.nama) + (p.ket ? '<small>' + escapeHtml(p.ket) + '</small>' : "") + '</button>';
+    }).join("") + (pilih.alasan === "sama" ? "" : '<button type="button" class="coPlain" data-nolead="1">Ini bukan nama orang, kirim saja</button>') + '</div>';
+    $("pick").setAttribute("data-text", text);
+    $("pick").style.display = "";
+    $("pick").scrollIntoView({ block: "nearest" });
+  }
+  function hidePick() { $("pick").style.display = "none"; $("pick").innerHTML = ""; }
 
   function render() {
     $("pageStatus").style.display = "none";
@@ -208,6 +234,9 @@
     $("write").style.display = D.adaTarget && (asking || D.siap) ? "" : "none";
     $("text").placeholder = asking ? "Jawaban " + D.wawancara.langkah + " dari " + D.wawancara.total : "Tulis pesan";
     $("skipRow").style.display = asking ? "" : "none";
+    $("hint").textContent = D.tanyaLeads && !asking
+      ? "Nama lead kamu boleh ditulis, dan disamarkan sebelum dikirim ke AI. Nomor HP dan nama orang lain jangan ditulis. Jawaban AI bisa salah."
+      : "Jangan tulis nama atau nomor HP klien. Yang dikenali disamarkan otomatis. Jawaban AI bisa salah.";
     $("tools").innerHTML = (D.adaTarget && !D.siap ? '<p class="coHint" style="width:100%;">Chat AI belum diatur di server. Pertanyaan awal dan hitungan target tetap bisa dipakai.</p>' : "")
       + (D.sudahWawancara && !asking && !D.usulan && D.siap ? '<button type="button" class="coPlain" data-act="analyse">Buatkan strategi saya</button>' : "")
       + (D.pesan.length && !asking ? '<button type="button" class="coPlain" data-act="clear">Hapus chat</button>' : "")
@@ -255,12 +284,20 @@
   function ask(body, shown) {
     if (waiting) return;
     setError("");
+    hidePick();
     setWaiting(true);
     renderMessages((shown ? '<div class="coMsg user">' + escapeHtml(shown) + '</div>' : "") + '<div class="coMsg assistant" id="typing">Sedang berpikir...</div>');
     $("intro").style.display = "none";
     $("typing").scrollIntoView({ block: "center" });
     hepiApi("/api/coach/kirim", { body: body, timeoutMs: AI_WAIT }).then(function(res) {
       setWaiting(false);
+      if (res.pilih) {
+        $("text").value = shown;
+        fit();
+        render();
+        return showPick(res.pilih, shown);
+      }
+      picked = [];
       D.pesan = D.pesan.concat(res.pesan);
       if (shown) { $("text").value = ""; fit(); }
       render();
@@ -277,6 +314,7 @@
   function submit() {
     const text = $("text").value.trim();
     if (!text || waiting) return;
+    picked = [];
     if (!D.wawancara) return ask({ teks: text }, text);
     act("/api/coach/wawancara", { jawab: text, langkah: D.wawancara.langkah }, afterAnswer);
   }
@@ -301,10 +339,17 @@
     const btn = e.target.closest("button");
     if (!btn) return;
     if (btn.id === "btnSend") return submit();
+    if (btn.hasAttribute("data-lead") || btn.hasAttribute("data-nolead")) {
+      const text = $("pick").getAttribute("data-text");
+      // Two names in one question are picked one after the other.
+      if (btn.hasAttribute("data-nolead")) return ask({ teks: text, lead: picked, tanpaLead: true }, text);
+      picked.push(Number(btn.getAttribute("data-lead")));
+      return ask({ teks: text, lead: picked }, text);
+    }
     if (btn.hasAttribute("data-idea")) return ask({ teks: btn.textContent }, btn.textContent);
     if (btn.hasAttribute("data-act")) ACTIONS[btn.getAttribute("data-act")]();
   });
-  $("text").addEventListener("input", fit);
+  $("text").addEventListener("input", function() { fit(); hidePick(); });
   // On a computer Enter sends and Shift+Enter starts a new line.
   $("text").addEventListener("keydown", function(e) {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); }

@@ -102,6 +102,8 @@
     @media (max-width: 480px) {
       html[data-text-size="xlarge"] .dbCards { grid-template-columns: 1fr; }
     }
+    .dbAi { margin: 8px 0 0; padding-left: 20px; line-height: 1.55; }
+    .dbAi li { margin-bottom: 6px; }
   </style>
 </head>
 <body>
@@ -141,6 +143,8 @@
       <div id="logNote" class="dbNote" style="display:none;"></div>
       <div id="cards" class="dbCards"></div>
       <p id="cardNote" class="dbHint"></p>
+
+      <section class="filterBox" id="aiSummary" style="display:none;"></section>
 
       <section class="filterBox" id="boxTrend">
         <div class="dbHead"><b id="trendTitle"></b><button type="button" class="dbCsv" data-csv="tren">Unduh CSV</button></div>
@@ -558,8 +562,30 @@
 
   // ---------- page ----------
 
+  // ---------- the month in a few sentences (HPSAM and HPELS) ----------
+
+  const points = {};     // per month, as long as the page is open
+  function renderAi(state) {
+    const month = D.months[at], list = points[month.key];
+    $("aiSummary").style.display = hepiAuth.hasFeature("ringkasanAi") ? "" : "none";
+    $("aiSummary").innerHTML = '<div class="dbHead"><b>Ringkasan AI, ' + escapeHtml(month.label) + '</b><button type="button" class="dbCsv" id="btnAi"' + (state === "wait" ? " disabled" : "") + '>'
+      + (state === "wait" ? "Menyusun..." : list ? "Perbarui" : "Buat ringkasan") + '</button></div>'
+      + (state && state !== "wait" ? '<p class="dbHint" role="alert">' + escapeHtml(state) + '</p>' : "")
+      + (list ? '<ul class="dbAi">' + list.map(function(p) { return "<li>" + escapeHtml(p) + "</li>"; }).join("") + '</ul><p class="dbHint">Disusun AI dari angka di halaman ini. Cocokkan dulu sebelum mengambil keputusan.</p>' : "");
+  }
+  function askAi() {
+    const key = D.months[at].key;
+    const here = function(state) { if (D.months[at].key === key) renderAi(state); };
+    renderAi("wait");
+    hepiApi("/api/dashboard/ringkasan", { body: { bulan: key }, timeoutMs: 70000 }).then(function(res) {
+      points[key] = res.poin;
+      here();
+    }).catch(function(err) { here((err && err.message) || "Ringkasan gagal dibuat. Coba lagi."); });
+  }
+
   function render() {
     renderSummary();
+    renderAi();
     renderTrend();
     renderAgents();
     renderReview();
@@ -583,6 +609,7 @@
   $("btnPrev").addEventListener("click", function() { showMonth(at - 1); });
   $("btnNext").addEventListener("click", function() { showMonth(at + 1); });
   $("content").addEventListener("click", function(e) {
+    if (e.target.closest("#btnAi")) return askAi();
     const target = e.target.closest("[data-metric], [data-month], [data-sort], [data-scope], [data-csv]");
     if (!target) return;
     const d = target.dataset;

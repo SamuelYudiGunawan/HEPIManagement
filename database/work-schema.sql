@@ -381,23 +381,23 @@ CREATE TABLE IF NOT EXISTS hepi_coach_messages (
   role VARCHAR(12) CHARACTER SET ascii NOT NULL,
   isi TEXT NOT NULL,
   created_at DATETIME(3) NOT NULL,
+  dari_leads TINYINT UNSIGNED NULL,
   PRIMARY KEY (id),
   KEY ix_hepi_coach_messages_agent (agent_code, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Per agent per (WIB) day: messages answered by the AI (pesan), how many of
--- those by the fallback provider (cadangan), and how many were refused
--- because every quota was used up or busy (ditolak). The same three for
--- "Isi Filter dengan AI" are isi_filter, filter_cadangan and filter_ditolak.
--- Counts only.
-CREATE TABLE IF NOT EXISTS hepi_coach_usage (
+-- Per (WIB) day, agent and AI feature: answers given, how many of those by a
+-- spare provider (cadangan), how many failed on a balance, quota or rate limit
+-- (gagal), the tokens, and the estimated cost in millionths of a dollar.
+CREATE TABLE IF NOT EXISTS hepi_ai_usage (
   usage_date DATE NOT NULL,
   agent_code VARCHAR(32) NOT NULL,
-  pesan INT UNSIGNED NOT NULL DEFAULT 0,
+  fitur VARCHAR(16) CHARACTER SET ascii NOT NULL,
+  jumlah INT UNSIGNED NOT NULL DEFAULT 0,
   cadangan INT UNSIGNED NOT NULL DEFAULT 0,
-  ditolak INT UNSIGNED NOT NULL DEFAULT 0,
-  isi_filter INT UNSIGNED NULL,
-  filter_cadangan INT UNSIGNED NULL,
-  filter_ditolak INT UNSIGNED NULL,
-  PRIMARY KEY (usage_date, agent_code)
+  gagal INT UNSIGNED NOT NULL DEFAULT 0,
+  token_masuk BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  token_keluar BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  biaya BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (usage_date, agent_code, fitur)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

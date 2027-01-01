@@ -3954,7 +3954,7 @@
       if (!text) { $("aiFillText").focus(); return show("Tulis atau tempel kebutuhannya dulu.", true); }
       btn.disabled = true;
       btn.textContent = "⏳ Membaca...";
-      hepiApi("/api/filter-ai", { body: { teks: text } }).then(function(res) {
+      hepiApi("/api/filter-ai", { body: { teks: text }, timeoutMs: 90000 }).then(function(res) {
         const f = res.filter || {};
         const rest = (res.lainnya || []).length ? "<br><b>Cek sendiri, tidak ada filternya:</b> " + escapeHtml(res.lainnya.join(", ")) : "";
         if (!Object.keys(f).length) return show("Tidak ada yang bisa diisi ke filter. Tulis area, tipe, budget, atau jumlah kamarnya." + rest, true);

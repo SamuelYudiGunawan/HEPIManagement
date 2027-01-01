@@ -27,6 +27,11 @@
     .revisiNarasiInput { width: 100%; min-height: 380px !important; font-family: inherit; line-height: 1.45; resize: vertical; }
     .revisiPhotoRow { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
     .revisiCatatan { font-size: 13px; color: #555; margin: 8px 0; }
+    .revisiCheckBtn { width: auto !important; min-height: 42px; margin-top: 8px; padding: 8px 14px !important; font-size: 14px !important; border-radius: 10px !important; background: #fff; color: #0d47a1; border: 1px solid #90caf9; box-shadow: none; }
+    .revisiCheck { margin-top: 6px; line-height: 1.45; overflow-wrap: anywhere; }
+    .revisiCheck ul { margin: 0; padding: 0; list-style: none; }
+    .revisiCheck li { padding: 7px 0; border-bottom: 1px solid #e4eaf1; }
+    .revisiCheck small { display: block; color: #546e7a; }
     .revisiActions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
     .revisiActions button { width: auto !important; min-width: 0; flex: 1 1 0; white-space: nowrap; padding: 8px 6px !important; font-size: 13px !important; border-radius: 8px !important; }
     .revisiActions .btnDanger { flex: 0 0 112px; }
@@ -277,6 +282,7 @@
         + '<div class="revisiDraftWarn" style="display:none;"></div>'
         + '<div class="revisiDraftNote" style="display:none;"></div>'
         + '<div class="smallHint">Perubahan yang diminta agen sudah dimasukkan ke narasi ini. Periksa lagi sebelum disimpan: data listing mengikuti narasi yang disimpan.</div>'
+        + (hepiAuth.hasFeature("cekRevisi") ? '<button type="button" class="revisiCheckBtn" onclick="checkRevision(\'' + escapeHtml(r.revisionId) + '\', this)">✨ Cek dengan AI</button><div class="revisiCheck" role="status"></div>' : "")
         + '</div>')
       + '<div class="revisiPhotoRow">'
       + (r.fotoBaruId
@@ -363,6 +369,26 @@
       if (r.thumbnailId) urls.push(previewImageUrl(r.thumbnailId));
     });
     previewPreloadImages(urls);
+  }
+
+  // Does the narrative in the box have everything that was asked for? A list
+  // to look at; saving is still up to the admin.
+  const CHECK = { sesuai: "✅ Sesuai", belum: "❌ Belum", cek: "👀 Cek sendiri" };
+  function checkRevision(revisionId, btn) {
+    const card = cardFor(revisionId), box = card.querySelector(".revisiCheck");
+    btn.disabled = true;
+    btn.textContent = "⏳ Mengecek...";
+    box.textContent = "";
+    hepiApi("/api/revision/cek", { body: { revisionId: revisionId, narasi: card.querySelector(".revisiNarasiInput").value }, timeoutMs: 60000 }).then(function(res) {
+      box.innerHTML = res.butir.length ? '<ul>' + res.butir.map(function(x) {
+        return '<li><b>' + CHECK[x.hasil] + '</b> ' + escapeHtml(x.permintaan) + '<small>' + escapeHtml(x.alasan) + '</small></li>';
+      }).join("") + '</ul><div class="smallHint">AI bisa keliru. Kalau narasinya kamu ubah lagi, cek ulang.</div>' : "Tidak ada permintaan yang bisa dicek.";
+    }).catch(function(err) {
+      box.textContent = err && err.message ? err.message : String(err);
+    }).then(function() {
+      btn.disabled = false;
+      btn.textContent = "✨ Cek dengan AI";
+    });
   }
 
   function toggleDone() {
