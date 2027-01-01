@@ -63,3 +63,14 @@ test("the AI is told not to invent offers or app features", () => {
   assert.match(text, /bonus, diskon, hadiah, cashback, promo/);
   assert.match(text, /tidak mengirim pesan ke klien/);
 });
+
+test("the AI is asked for a full answer, with questions first only when something is missing", () => {
+  [false, true].forEach((withLeads) => {
+    const text = coach.systemPrompt(viewOf({}), withLeads);
+    assert.match(text, /250 sampai 450 kata/);
+    assert.doesNotMatch(text, /paling banyak 150 kata|Jangan memberi daftar tips/);
+    assert.match(text, /tidak menunggu pertanyaanmu dijawab/);
+    // The example has to end the way every answer does.
+    assert.match(text, /\nTindakan: Kirim pertanyaan "bagian mana[^\n]*\n\nDATA AGEN\n/);
+  });
+});
