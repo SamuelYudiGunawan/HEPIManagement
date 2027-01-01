@@ -88,6 +88,11 @@
           <div class="specLabel">Survey Lokasi</div>
           <input id="survey" class="countField" type="number" min="0" step="1" value="0">
         </div>
+        <div class="specGroup" id="leadGroup" style="display:none;">
+          <div class="specLabel">Lead Baru</div>
+          <input id="lead" class="countField" type="number" min="0" step="1" value="0">
+          <div id="leadHint" class="smallHint" style="margin-top:0;">Calon pembeli atau penyewa baru hari itu. Dipakai di Target, tidak menambah skor.</div>
+        </div>
       </div>
       <div class="formActions">
         <button id="btnSubmitActivity" onclick="submitActivity()">SIMPAN AKTIVITAS</button>
@@ -162,6 +167,12 @@
     }
   }
 
+  // Only a help to remember: the agent still types the number.
+  function showLeadHint(n) {
+    $("leadHint").textContent = "Calon pembeli atau penyewa baru hari itu. Dipakai di Target, tidak menambah skor."
+      + (n ? " Di menu Leads tercatat " + n + " lead baru di tanggal ini." : "");
+  }
+
   function checkSelectedDate() {
     if (!hepiAuth.isLoggedIn()) return;
     const tanggal = safeStr($("tanggal").value).trim();
@@ -172,6 +183,7 @@
     hepiApi("/api/activity/check", { body: { tanggal: tanggal } })
       .then(function(res) {
         setDateFilledState(res && res.filled, (res && res.tanggal) || tanggal, res && res.hasClosing);
+        showLeadHint(res && res.leadTercatat);
       })
       .catch(function() {
         setDateFilledState(false, tanggal, false);
@@ -206,6 +218,7 @@
       posting: countValue("posting"),
       survey: countValue("survey")
     };
+    if (hepiAuth.hasFeature("target")) payload.lead = countValue("lead");
 
     const btn = $("btnSubmitActivity");
     const original = btn.innerHTML;
@@ -250,6 +263,7 @@
   setupCountFields();
   hepiAuth.onReady(function() {
     fillNama();
+    $("leadGroup").style.display = hepiAuth.hasFeature("target") ? "" : "none";
     if (!hepiAuth.isLoggedIn()) openLogin();
     else checkSelectedDate();
   });

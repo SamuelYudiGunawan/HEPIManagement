@@ -1110,3 +1110,9 @@
   }
   .pushEnableBtn { background: #fff !important; color: #0d47a1 !important; font-weight: 800 !important; }
   .pushDismissBtn { background: rgba(255,255,255,.15) !important; color: #fff !important; }
+
+  /* An amount with its unit (static/js/rupiah.js). */
+  .rpField { display: flex; gap: 8px; }
+  .rpField input { flex: 1 1 auto; min-width: 0; }
+  .rpField select { flex: 0 0 auto; width: auto; }
+  .rpHint { display: block; min-height: 1.3em; color: #546e7a; font-size: 0.87em; line-height: 1.3; }

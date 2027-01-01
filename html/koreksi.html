@@ -90,7 +90,7 @@
           <div class="filterTitle">Aktivitas</div>
           <div id="actNote" class="krHint"></div>
           <div id="counts" class="krGrid"></div>
-          <div class="krHint">Kalau listing, konten, posting, dan survey semuanya 0, agen bisa mengisi ulang tanggal ini sendiri.</div>
+          <div class="krHint">Kalau listing, konten, posting, survey, dan lead semuanya 0, agen bisa mengisi ulang tanggal ini sendiri. Lead hanya dipakai di Target. Kalau closing dikurangi, hapus juga nilainya di menu Closing.</div>
           <label class="krReason">Alasan<input id="actReason" type="text" maxlength="255" placeholder="Contoh: salah ketik posting 300, harusnya 30"></label>
           <button type="button" id="btnAct">SIMPAN AKTIVITAS</button>
         </div>
@@ -129,7 +129,7 @@
   function closeMessage() { $("messageModal").style.display = "none"; }
   function errText(err) { return err && err.message ? err.message : String(err); }
 
-  const FIELDS = [["listing", "Listing"], ["konten", "Konten"], ["posting", "Posting"], ["survey", "Survey"], ["closing", "Closing"]];
+  const FIELDS = [["listing", "Listing"], ["konten", "Konten"], ["posting", "Posting"], ["survey", "Survey"], ["closing", "Closing"], ["lead", "Lead baru"]];
   const STATUS = [["hadir", "Hadir"], ["izin", "Izin"], ["sakit", "Sakit"], ["kosong", "Tidak ada catatan"]];
   let current = null;
   let status = "";

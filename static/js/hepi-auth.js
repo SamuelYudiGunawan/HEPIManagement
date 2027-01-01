@@ -125,6 +125,8 @@
       ["/jadwal", "Jadwal Survey", false, features.survey === true],
       ["/pemilik", "Pemilik", false, features.pemilik === true],
       ["/kalkulator", "Kalkulator KPR", false, features.kalkulator === true],
+      ["/target", "Target", false, features.target === true],
+      ["/coach", "Coach AI", false, features.coach === true],
       ["/activity", "Aktivitas", false, !(features.adminLog === true && session.status === "adminkantor")],
       ["/log-harian", "Log Harian", false, features.adminLog === true],
       ["/scores", "Skor", false],

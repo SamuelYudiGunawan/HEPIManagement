@@ -15,6 +15,22 @@
   <script src="/js/hepi-auth.js"></script>
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
+  <script src="/js/rupiah.js"></script>
+  <style>
+    .clKat { display: flex; gap: 8px; }
+    .clKat label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid #cfdbe8; border-radius: 12px; cursor: pointer; font-weight: 700; }
+    .clKat input { width: auto !important; min-height: 0 !important; margin: 0; }
+    .clHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .clItem { padding: 12px 0; border-top: 1px solid #e6eaf0; }
+    .clLine { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .clLine > div { min-width: 0; }
+    .clLine b { display: block; overflow-wrap: anywhere; }
+    .clLine small { display: block; color: #546e7a; font-size: 0.87em; line-height: 1.4; }
+    .clLine .clMissing { color: #b45309; font-weight: 700; }
+    #recentBox button { width: auto !important; min-height: 44px !important; padding: 8px 14px !important; font-size: 0.93em !important; box-shadow: none !important; }
+    #recentBox .clEdit { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 12px; background: #f4f8fc; }
+    #recentBox .clActions { display: flex; flex-wrap: wrap; gap: 8px; }
+  </style>
 </head>
 <body>
   <div id="loginModal" class="sold-modal">
@@ -63,10 +79,24 @@
       </div>
       <div id="submitStatus" class="smallHint"></div>
     </div>
+
+    <div id="recentBox" class="filterBox" style="display:none;">
+      <div class="clHead"><div class="filterTitle">Closing Terakhir</div></div>
+      <div id="recentHint" class="smallHint" style="margin-top:0;"></div>
+      <div id="recentList"></div>
+      <button type="button" id="recentMore" class="btnSecondary" style="display:none; margin-top:12px;">Tampilkan semua</button>
+    </div>
   </div>
 
 <script>
   let AGENT_LIST = [];
+  // Whether this account fills in transaction values (FEATURE_CLOSING_NILAI).
+  let withValue = false;
+  let recentItems = [];
+  let editing = -1;
+  let showAll = false;
+  let rowCount = 0;
+  const RECENT_SHOWN = 20;
 
   function $(id) { return document.getElementById(id); }
 
@@ -143,6 +173,7 @@
       + '<div class="specLabel">Agent Closing</div>'
       + '<select class="agentSelect">' + agentOptionsHtml(selectedKode) + "</select>"
       + "</div>"
+      + valueHtml("baru" + (++rowCount), null, "Jual")
       + '<button type="button" class="btnDanger btnRemove">Hapus</button>';
 
     row.querySelector(".btnRemove").addEventListener("click", function() {
@@ -155,6 +186,97 @@
     wrap.appendChild(row);
     refreshRemoveButtons();
   }
+
+  function katHtml(id, chosen) {
+    return '<div class="clKat" role="radiogroup" aria-label="Jual atau Sewa">' + ["Jual", "Sewa"].map(function(k) {
+      return '<label><input type="radio" name="kat-' + id + '" value="' + k + '"' + (k === chosen ? " checked" : "") + '>' + k + '</label>';
+    }).join("") + '</div>';
+  }
+  function katOf(root) {
+    const el = root.querySelector(".clKat input:checked");
+    return el ? el.value : "";
+  }
+
+  // Hidden until the server says this account has the field.
+  function valueHtml(id, nilai, kategori) {
+    return '<div class="specGroup clValue" data-value="' + id + '"' + (withValue ? "" : ' style="display:none;"') + '>'
+      + '<div class="specLabel">Nilai Transaksi</div>'
+      + '<div>' + hepiRupiah.html(id, nilai) + '</div>'
+      + katHtml(id, kategori || "Jual")
+      + '<div class="smallHint" style="margin-top:0;">Nilai penuh, juga kalau closing berdua: buat satu baris untuk tiap agen. Boleh dikosongkan dulu dan dilengkapi di bawah.</div>'
+      + "</div>";
+  }
+
+  // ---------- Closing terakhir ----------
+
+  function dayText(key) {
+    return new Intl.DateTimeFormat("id-ID", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(key + "T00:00:00Z"));
+  }
+
+  function itemHtml(x, i) {
+    const open = editing === i;
+    const detail = x.id == null ? '<small class="clMissing">Belum ada nilai</small>'
+      : '<small>' + escapeHtml(hepiRupiah.short(x.nilai) + " · " + x.kategori) + '</small>'
+        + (x.lebih ? '<small class="clMissing">Closing-nya sudah dikoreksi. Hapus nilai ini.</small>' : "");
+    return '<div class="clItem" data-item="' + i + '"><div class="clLine"><div><b>' + escapeHtml(x.nama) + '</b><small>' + dayText(x.tanggal) + '</small>' + detail + '</div>'
+      + (open ? "" : '<button type="button" class="btnSecondary" data-edit="' + i + '">' + (x.id == null ? "Isi nilai" : "Ubah") + '</button>') + '</div>'
+      + (open ? '<div class="clEdit"><div>' + hepiRupiah.html("ubah", x.nilai) + '</div>' + katHtml("ubah", x.kategori || "Jual")
+        + '<div class="clActions"><button type="button" data-save="1">Simpan</button><button type="button" class="btnSecondary" data-cancel="1">Batal</button>'
+        + (x.id == null ? "" : '<button type="button" class="btnDanger" data-drop="1">Hapus nilai</button>') + '</div></div>' : "")
+      + '</div>';
+  }
+
+  function renderRecent() {
+    $("recentBox").style.display = withValue ? "" : "none";
+    if (!withValue) return;
+    const missing = recentItems.filter(function(x) { return x.id == null; }).length;
+    $("recentHint").textContent = !recentItems.length ? "Belum ada closing tahun ini."
+      : missing ? missing + " closing belum ada nilainya." : "Semua closing sudah ada nilainya.";
+    $("recentList").innerHTML = (showAll ? recentItems : recentItems.slice(0, RECENT_SHOWN)).map(itemHtml).join("");
+    $("recentMore").style.display = !showAll && recentItems.length > RECENT_SHOWN ? "" : "none";
+  }
+
+  function takeRecent(res) {
+    withValue = !!(res && res.nilai);
+    recentItems = (res && res.items) || [];
+    editing = -1;
+    document.querySelectorAll(".clValue").forEach(function(el) { el.style.display = withValue ? "" : "none"; });
+    renderRecent();
+  }
+
+  function loadRecent() {
+    return hepiApi("/api/closings/recent", { body: {} }).then(takeRecent).catch(function(err) {
+      if (!withValue) return;
+      $("recentHint").textContent = err && err.message ? err.message : String(err);
+    });
+  }
+
+  function sendValue(btn, body) {
+    btn.disabled = true;
+    hepiApi("/api/closings/nilai", { body: body }).then(function(res) {
+      takeRecent(res);
+      showMessage(body.hapus ? "Nilai dihapus." : "Nilai tersimpan.");
+    }).catch(function(err) {
+      btn.disabled = false;
+      showMessage(err && err.message ? err.message : String(err));
+    });
+  }
+
+  $("recentMore").addEventListener("click", function() { showAll = true; renderRecent(); });
+  $("recentList").addEventListener("click", function(e) {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.hasAttribute("data-edit")) { editing = Number(btn.getAttribute("data-edit")); return renderRecent(); }
+    if (btn.hasAttribute("data-cancel")) { editing = -1; return renderRecent(); }
+    const x = recentItems[editing];
+    if (btn.hasAttribute("data-drop")) {
+      if (confirm("Hapus nilai " + hepiRupiah.short(x.nilai) + " milik " + x.nama + "? Jumlah closing-nya tidak berubah.")) sendValue(btn, { id: x.id, hapus: true });
+      return;
+    }
+    const nilai = hepiRupiah.read("ubah", $("recentList"));
+    if (!nilai) return showMessage("Isi nilai transaksi, misalnya 1,5 Miliar.");
+    sendValue(btn, { id: x.id, tanggal: x.tanggal, kode: x.kode, nilai: nilai, kategori: katOf($("recentList")) });
+  });
 
   function fillAgentSelects() {
     const selects = document.querySelectorAll("#agentRows .agentSelect");
@@ -188,6 +310,7 @@
     ensureFirstRow();
     $("submitStatus").className = "smallHint";
     $("submitStatus").textContent = "";
+    loadRecent();
 
     hepiApi("/api/agents", { body: { for: "closing" } })
       .then(function(list) {
@@ -243,10 +366,18 @@
         alert("Baris " + (i + 1) + ": isi Tanggal Closing.");
         return;
       }
-      items.push({
-        tanggal: tanggal,
-        kode: kode
-      });
+      const item = { tanggal: tanggal, kode: kode };
+      const value = rows[i].querySelector(".clValue");
+      const id = value.getAttribute("data-value");
+      if (withValue && !hepiRupiah.isEmpty(id, value)) {
+        item.nilai = hepiRupiah.read(id, value);
+        item.kategori = katOf(value);
+        if (!item.nilai) {
+          alert("Baris " + (i + 1) + ": nilai transaksi harus angka, misalnya 1,5 Miliar.");
+          return;
+        }
+      }
+      items.push(item);
     }
 
     if (!items.length) {
@@ -274,6 +405,7 @@
           $("submitStatus").className = "successBanner";
           $("submitStatus").textContent = "Closing ditambahkan: " + names;
           resetAgentRows();
+          loadRecent();
           showMessage("Closing berhasil disimpan.");
           return;
         }

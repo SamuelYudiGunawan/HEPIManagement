@@ -16,6 +16,7 @@
     "move:form-listing:apply": "node --disable-wasm-trap-handler scripts/move-form-listing-private.js --apply",
     "sync:form-listing-access": "node --disable-wasm-trap-handler scripts/move-form-listing-private.js --sync-only --apply",
     "geocode:areas": "node --disable-wasm-trap-handler scripts/geocode-areas.js",
+    "test": "node --test test/",
     "dev": "node --watch server.js"
   },
   "engines": {

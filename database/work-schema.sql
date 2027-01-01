@@ -307,3 +307,85 @@ CREATE TABLE IF NOT EXISTS hepi_activity_corrections (
   PRIMARY KEY (id),
   KEY ix_hepi_activity_corrections_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Target: an agent's year. total is fixed once locked_at is set; HPSAM or
+-- HPELS can clear it after a typing mistake. profil: the answers (JSON) the
+-- other targets were worked out from.
+CREATE TABLE IF NOT EXISTS hepi_goals (
+  agent_code VARCHAR(32) NOT NULL,
+  tahun SMALLINT UNSIGNED NOT NULL,
+  total BIGINT UNSIGNED NOT NULL,
+  mulai TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  locked_at DATETIME(3) NULL,
+  unlocked_by VARCHAR(32) NULL,
+  unlocked_at DATETIME(3) NULL,
+  profil TEXT NULL,
+  created_at DATETIME(3) NOT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (agent_code, tahun)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The months of a Target year. nilai adds up to hepi_goals.total.
+CREATE TABLE IF NOT EXISTS hepi_goal_months (
+  agent_code VARCHAR(32) NOT NULL,
+  tahun SMALLINT UNSIGNED NOT NULL,
+  bulan TINYINT UNSIGNED NOT NULL,
+  nilai BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  lead_target INT UNSIGNED NULL,
+  survey_target INT UNSIGNED NULL,
+  listing_target INT UNSIGNED NULL,
+  closing_target INT UNSIGNED NULL,
+  PRIMARY KEY (agent_code, tahun, bulan)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What Aktivitas asks for besides the columns of hepi_daily_activity. Kept
+-- apart so the scores and the older imports never see it.
+CREATE TABLE IF NOT EXISTS hepi_activity_extra (
+  activity_date DATE NOT NULL,
+  agent_code VARCHAR(32) NOT NULL,
+  lead_count INT NOT NULL DEFAULT 0,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (activity_date, agent_code),
+  KEY ix_hepi_activity_extra_agent (agent_code, activity_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The transaction value of a closing, one row each. How many closings there
+-- were stays closing_count in hepi_daily_activity (the scores use it).
+CREATE TABLE IF NOT EXISTS hepi_closing_values (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  closing_date DATE NOT NULL,
+  agent_code VARCHAR(32) NOT NULL,
+  nilai BIGINT UNSIGNED NOT NULL,
+  kategori VARCHAR(8) CHARACTER SET ascii NOT NULL,
+  created_by VARCHAR(32) NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  updated_by VARCHAR(32) NOT NULL,
+  updated_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_hepi_closing_values_agent (agent_code, closing_date),
+  KEY ix_hepi_closing_values_day (closing_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Coach AI: an agent's own chat, with client names and numbers already taken
+-- out. Not in backups: it is private and can be deleted by the agent.
+CREATE TABLE IF NOT EXISTS hepi_coach_messages (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  agent_code VARCHAR(32) NOT NULL,
+  role VARCHAR(12) CHARACTER SET ascii NOT NULL,
+  isi TEXT NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_hepi_coach_messages_agent (agent_code, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Per agent per (WIB) day: messages answered by the AI (pesan), how many of
+-- those by the fallback provider (cadangan), and how many were refused
+-- because every quota was used up or busy (ditolak). Counts only.
+CREATE TABLE IF NOT EXISTS hepi_coach_usage (
+  usage_date DATE NOT NULL,
+  agent_code VARCHAR(32) NOT NULL,
+  pesan INT UNSIGNED NOT NULL DEFAULT 0,
+  cadangan INT UNSIGNED NOT NULL DEFAULT 0,
+  ditolak INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (usage_date, agent_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

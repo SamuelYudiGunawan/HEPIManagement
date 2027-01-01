@@ -53,6 +53,8 @@
     trend: '<path d="M4 4v16h16"/><path d="M7.5 14.5l3.5-4 3 2.5 5-6"/>',
     heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/>',
+    flag: '<path d="M5.5 21V4"/><path d="M5.5 4.5h12l-2.5 4 2.5 4h-12"/>',
+    coach: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 7.3l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/>',
     fix: '<path d="M4 6h9M4 11h6M4 16h4"/><path d="M11 20h3l6.3-6.3a1.8 1.8 0 0 0-2.6-2.6L11.5 17.2z"/>'
   };
 
@@ -75,6 +77,8 @@
     { id: "kalkulator", pages: ["/kalkulator"], label: "Kalkulator KPR", short: "KPR", group: "klien", icon: "calculator" },
     { id: "pengingat", pages: ["/pengingat"], label: "Pengingat", short: "Pengingat", group: "harian", icon: "todo", badge: "pengingat" },
     { id: "pengumuman", pages: ["/pengumuman"], label: "Pengumuman", short: "Info", group: "harian", icon: "megaphone", badge: "pengumuman" },
+    { id: "target", pages: ["/target"], label: "Target", short: "Target", group: "harian", icon: "flag" },
+    { id: "coach", pages: ["/coach"], label: "Coach AI", short: "Coach", group: "harian", icon: "coach" },
     { id: "aktivitas", pages: ["/activity"], label: "Aktivitas", short: "Aktivitas", group: "harian", icon: "chart" },
     { id: "logharian", pages: ["/log-harian"], label: "Log Harian", short: "Log", group: "harian", icon: "clipboard" },
     // Super codes only: the adminkantor form, read-only.

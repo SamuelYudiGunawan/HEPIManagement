@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Target</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script src="/js/rupiah.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .tg { font-size: 15px; color: #263238; }
+    #content { display: flex; flex-direction: column; gap: 12px; }
+    /* styles-v2.css makes every button wide and tall, with !important. */
+    #tg button { width: auto !important; min-height: 44px !important; padding: 9px 14px !important; font-size: 0.95em !important; line-height: 1.25 !important; border-radius: 10px !important; box-shadow: none !important; transform: none !important; }
+    #tg button.tgMain { background: #1565c0; color: #fff; }
+    #tg button.tgPlain { background: #fff; color: #1565c0; border: 1px solid #90caf9; }
+    #tg button:disabled { opacity: 0.45; }
+    #tg input, #tg select { min-height: 44px; font-size: 1em; }
+    .tgHint { margin: 0; font-size: 0.89em; line-height: 1.45; color: #546e7a; }
+    .tgNote { padding: 11px 14px; border-radius: 12px; background: #fff3e0; color: #8a4b00; font-size: 0.93em; line-height: 1.45; }
+    .tgStart { display: flex; flex-direction: column; gap: 14px; }
+    .tgStart h2, .tgHead b { margin: 0; font-size: 1.2em; font-weight: 800; line-height: 1.3; color: #1565c0; }
+    .tgField { display: block; font-size: 0.93em; font-weight: 700; color: #455a64; }
+    .tgField > input, .tgField > select, .tgField .rpField { margin-top: 5px; }
+    .tgField > input, .tgField > select { width: 100%; box-sizing: border-box; }
+    .tgField small { display: block; margin-top: 3px; font-weight: 400; color: #607d8b; line-height: 1.35; }
+    .tgGrid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .tgTop { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .tgTop span { display: block; font-size: 0.89em; font-weight: 700; color: #546e7a; }
+    .tgTop strong { display: block; font-size: 2em; font-weight: 900; line-height: 1.15; }
+    .tgTop em { font-style: normal; font-size: 0.87em; color: #546e7a; text-align: right; }
+    .tgTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    #tg .tgTabs button { width: 100% !important; background: #fff; color: #37474f; border: 1px solid #cfdbe8; font-weight: 700; }
+    #tg .tgTabs button.on { background: #1565c0; color: #fff; border-color: #1565c0; }
+    .tgStep { display: flex; align-items: center; gap: 10px; }
+    .tgStep > div { flex: 1; min-width: 0; text-align: center; }
+    .tgStep b { display: block; font-size: 1.2em; font-weight: 900; color: #1565c0; }
+    .tgStep small { display: block; font-size: 0.87em; color: #607d8b; }
+    #tg .tgStep button { flex: 0 0 auto; width: 46px !important; padding: 0 !important; font-size: 1.5em !important; line-height: 1 !important; background: #fff; color: #1565c0; border: 1px solid #cfdbe8; }
+    .tgItem { padding: 13px 0; border-top: 1px solid #e6eaf0; }
+    .tgItem:first-child { padding-top: 0; border-top: 0; }
+    .tgRow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .tgRow > span { font-weight: 700; color: #455a64; }
+    .tgTag { flex: 0 0 auto; font-size: 0.83em; font-weight: 800; color: #546e7a; }
+    .tgTag.tercapai, .tgTag.jalur { color: #2e7d32; }
+    .tgTag.tertinggal, .tgTag.lewat { color: #b45309; }
+    .tgNow { display: flex; align-items: baseline; gap: 6px; margin-top: 3px; font-size: 1.35em; font-weight: 900; }
+    .tgNow small { font-size: 0.68em; font-weight: 700; color: #607d8b; }
+    .tgNow i { margin-left: auto; font-style: normal; font-size: 0.75em; font-weight: 800; }
+    .tgBar { display: block; height: 8px; margin: 6px 0; border-radius: 9px; background: #e4eaf1; overflow: hidden; }
+    .tgBar u { display: block; height: 100%; border-radius: 9px; background: #1565c0; }
+    .tgBar.tercapai u { background: #2e7d32; }
+    .tgNeed { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 0.91em; color: #546e7a; }
+    .tgNeed b { color: #263238; }
+    .tgHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .tgActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .tgResult { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #e3f0ff; line-height: 1.5; }
+    .tgResult ul { margin: 6px 0 0; padding-left: 20px; }
+    .tgScroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .tgTable { width: 100%; border-collapse: collapse; font-size: 0.91em; }
+    .tgTable th, .tgTable td { padding: 8px 7px; text-align: right; white-space: nowrap; border-bottom: 1px solid #e4eaf1; font-variant-numeric: tabular-nums; }
+    .tgTable th:first-child { position: sticky; left: 0; text-align: left; background: #fff; }
+    .tgTable thead th { color: #1565c0; }
+    .tgTable tr.on th, .tgTable tr.on td { font-weight: 800; }
+    .tgTable small { color: #607d8b; }
+    #tg details summary { min-height: 32px; cursor: pointer; font-weight: 800; color: #1565c0; }
+    .tgCoach { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
+    .tgCoach b { display: block; color: #1565c0; }
+    .tgCoach em { font-style: normal; font-size: 1.4em; color: #90a4ae; }
+    @media (min-width: 640px) {
+      .tgGrid { grid-template-columns: 1fr 1fr; }
+    }
+    html[data-text-size="large"] .tg { font-size: 19px; }
+    html[data-text-size="xlarge"] .tg { font-size: 22px; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk lihat target</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login(window.location.pathname + window.location.search)" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/target" target="_top">Target</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap tg" id="tg">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+    <div id="content" style="display:none;">
+      <div id="years" class="tgTabs" style="display:none;"></div>
+      <div id="start" class="filterBox" style="display:none;"></div>
+      <div id="goal" style="display:none; flex-direction:column; gap:12px;">
+        <section class="filterBox tgTop" id="top"></section>
+        <div id="notes" style="display:none; flex-direction:column; gap:8px;"></div>
+        <div id="tabs" class="tgTabs"></div>
+        <div class="tgStep">
+          <button type="button" id="btnPrev" aria-label="Periode sebelumnya">‹</button>
+          <div aria-live="polite"><b id="periodLabel"></b><small id="periodNote"></small></div>
+          <button type="button" id="btnNext" aria-label="Periode berikutnya">›</button>
+        </div>
+        <section class="filterBox">
+          <div id="items"></div>
+          <div id="editBox"></div>
+        </section>
+        <section class="filterBox" id="calcBox" style="display:none;"></section>
+        <a class="filterBox tgCoach" id="coachLink" href="/coach" target="_top" style="display:none;"><span><b>Coach AI</b><span class="tgHint">Bahas cara mencapai target ini.</span></span><em>›</em></a>
+        <section class="filterBox"><details id="tableBox"><summary>Rincian per bulan</summary><div class="tgScroll"><table class="tgTable" id="table"></table></div></details></section>
+      </div>
+      <section class="filterBox" id="unlockBox" style="display:none;"></section>
+    </div>
+  </div>
+
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  const R = window.hepiRupiah;
+  const METRICS = [["nilai", "Nilai transaksi"], ["closing", "Closing"], ["lead", "Lead"], ["survey", "Survei"], ["listing", "Listing baru"]];
+  const JENIS = [["bulan", "Bulan"], ["kuartal", "Kuartal"], ["tahun", "Tahun"]];
+  const STATUS = { tercapai: "✓ Tercapai", jalur: "✓ Sesuai jalur", tertinggal: "▲ Perlu dikejar", lewat: "Tidak tercapai", nanti: "Belum mulai", kosong: "" };
+  const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+  let D = null;
+  let jenis = "bulan";
+  let at = { bulan: 0, kuartal: 0, tahun: 0 };
+  let editing = false;
+  let calcOpen = false;
+  let usulan = null;
+
+  function num(n, digits) { return Number(n).toLocaleString("id-ID", { maximumFractionDigits: digits || 0 }); }
+  function show(name, n) { return name === "nilai" ? R.short(n) : num(n); }
+  function current() { return D.periode[jenis][at[jenis]]; }
+
+  // What is left, as a number for each week. Less than one a week reads
+  // better as "1 tiap 3 minggu".
+  function weekly(name, x) {
+    if (x.perMinggu == null) return "";
+    if (name === "nilai") return R.short(Math.ceil(x.perMinggu / 1000000) * 1000000) + " per minggu";
+    if (x.perMinggu >= 1) return num(Math.ceil(x.perMinggu)) + " per minggu";
+    const every = Math.floor(1 / x.perMinggu);
+    return every > 1 ? "1 tiap " + num(every) + " minggu" : "1 per minggu";
+  }
+
+  function itemHtml(m) {
+    const name = m[0], x = current().items[name];
+    if (name === "nilai" && !D.nilaiAktif) {
+      return '<div class="tgItem"><div class="tgRow"><span>' + m[1] + '</span></div><div class="tgNow">Belum dihitung <small>target ' + show(name, x.target) + '</small></div></div>';
+    }
+    const head = '<div class="tgItem"><div class="tgRow"><span>' + m[1] + '</span><span class="tgTag ' + x.status + '">' + STATUS[x.status] + '</span></div>';
+    if (x.target == null) return head + '<div class="tgNow">' + show(name, x.realisasi) + ' <small>target belum diatur</small></div></div>';
+    const need = x.sisa > 0
+      ? '<span>Sisa <b>' + show(name, x.sisa) + '</b></span>' + (x.perMinggu == null ? "" : '<span>Butuh <b>' + weekly(name, x) + '</b></span>')
+      : '<span>Target periode ini sudah terpenuhi.</span>';
+    return head + '<div class="tgNow">' + show(name, x.realisasi) + ' <small>dari ' + show(name, x.target) + '</small><i>' + num(x.persen) + '%</i></div>'
+      + '<span class="tgBar ' + x.status + '" role="progressbar" aria-label="' + m[1] + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.min(100, x.persen) + '"><u style="width:' + Math.min(100, x.persen) + '%"></u></span>'
+      + '<div class="tgNeed">' + need + '</div></div>';
+  }
+
+  function editHtml() {
+    const p = current();
+    if (!p.bisaUbah) return '<p class="tgHint" style="margin-top:10px;">Periode ini sudah lewat, jadi targetnya tidak bisa diubah.</p>';
+    if (!editing) return '<div class="tgActions"><button type="button" class="tgPlain" data-act="edit">Ubah target ' + escapeHtml(p.label) + '</button></div>';
+    const fields = METRICS.map(function(m) {
+      if (m[0] === "nilai") {
+        return jenis === "tahun" ? "" : '<div class="tgField">' + m[1] + R.html("ubah", p.items.nilai.target) + '</div>';
+      }
+      const v = p.items[m[0]].target;
+      return '<label class="tgField">' + m[1] + '<input type="text" inputmode="numeric" maxlength="6" data-edit="' + m[0] + '" value="' + (v == null ? "" : v) + '" data-old="' + (v == null ? "" : v) + '"></label>';
+    }).join("");
+    return '<div class="tgItem" style="margin-top:12px;"><div class="tgHead"><b>Ubah target ' + escapeHtml(p.label) + '</b></div><div class="tgGrid">' + fields + '</div>'
+      + '<p class="tgHint" style="margin-top:10px;">' + (jenis === "tahun" ? "Total nilai setahun terkunci. Angka lain dibagi ke bulan yang belum lewat."
+        : "Selisih nilai transaksi otomatis dipindah ke bulan lain, jadi total setahun tetap " + R.short(D.goal.total) + ".") + '</p>'
+      + '<div class="tgActions"><button type="button" class="tgMain" data-act="save">Simpan</button><button type="button" class="tgPlain" data-act="cancel">Batal</button></div></div>';
+  }
+
+  function calcHtml() {
+    const s = D.saran, old = D.goal.jawaban;
+    const value = function(key) { return old ? old[key] : s[key].nilai; };
+    const from = function(key) { return old ? "" : '<small>Terisi dari ' + escapeHtml(s[key].dari) + '. Ubah kalau kurang pas.</small>'; };
+    if (!calcOpen) {
+      return '<div class="tgHead"><b>' + (D.goal.lengkap ? "Hitung ulang target lain" : "Lengkapi target lain") + '</b></div><p class="tgHint">Hitung jumlah closing, survei, dan lead yang dibutuhkan dari beberapa angka'
+        + (D.goal.lengkap ? ". Target yang sekarang akan diganti." : ".") + '</p><div class="tgActions"><button type="button" class="' + (D.goal.lengkap ? "tgPlain" : "tgMain") + '" data-act="calc">Hitung</button></div>';
+    }
+    const result = usulan ? '<div class="tgResult">Untuk ' + usulan.bulan + ' bulan ke depan kamu butuh:<ul><li><b>' + num(usulan.closing) + '</b> closing</li><li><b>' + num(usulan.survey) + '</b> survei</li><li><b>'
+      + num(usulan.lead) + '</b> lead</li><li><b>' + num(usulan.listing) + '</b> listing baru</li></ul></div>' : "";
+    return '<div class="tgHead"><b>Hitung target lain</b></div><div class="tgGrid" id="calcFields">'
+      + '<div class="tgField">Rata-rata nilai per closing' + R.html("rata", value("rataNilai")) + from("rataNilai") + '</div>'
+      + '<label class="tgField">Berapa kali survei sampai 1 closing?<input type="text" inputmode="numeric" maxlength="3" data-calc="surveiPerClosing" value="' + value("surveiPerClosing") + '">' + from("surveiPerClosing") + '</label>'
+      + '<label class="tgField">Dari 10 lead, berapa yang jadi survei?<input type="text" inputmode="numeric" maxlength="2" data-calc="surveiPer10Lead" value="' + value("surveiPer10Lead") + '">' + from("surveiPer10Lead") + '</label>'
+      + '<label class="tgField">Listing baru per bulan<input type="text" inputmode="numeric" maxlength="4" data-calc="listingPerBulan" value="' + value("listingPerBulan") + '">' + from("listingPerBulan") + '</label>'
+      + '</div>' + result + '<div class="tgActions">'
+      + (usulan ? '<button type="button" class="tgMain" data-act="calcSave">Pakai angka ini</button>' : "")
+      + '<button type="button" class="' + (usulan ? "tgPlain" : "tgMain") + '" data-act="calcRun">' + (usulan ? "Hitung ulang" : "Hitung") + '</button>'
+      + '<button type="button" class="tgPlain" data-act="calcClose">Tutup</button></div>';
+  }
+
+  function tableHtml() {
+    return '<thead><tr><th>Bulan</th>' + METRICS.map(function(m) { return '<th>' + m[1] + '</th>'; }).join("") + '</tr></thead><tbody>'
+      + D.periode.bulan.map(function(p) {
+        const now = p.from.slice(0, 7) === D.today.slice(0, 7);
+        return '<tr' + (now ? ' class="on"' : "") + '><th>' + BULAN[p.key - 1] + '</th>' + METRICS.map(function(m) {
+          const x = p.items[m[0]];
+          return '<td>' + (m[0] === "nilai" && !D.nilaiAktif ? "–" : show(m[0], x.realisasi)) + ' <small>/ ' + (x.target == null ? "–" : show(m[0], x.target)) + '</small></td>';
+        }).join("") + '</tr>';
+      }).join("") + '</tbody>';
+  }
+
+  function startHtml() {
+    const g = D.goal;
+    if (!g && !D.bisaMulai) return '<p class="tgHint">Tidak ada target ' + D.tahun + '.</p>';
+    const pick = !g && D.tahun === Number(D.today.slice(0, 4)) && D.bulanIni > 1
+      ? '<label class="tgField">Dihitung mulai bulan<select id="mulai">' + BULAN.slice(0, D.bulanIni).map(function(b, i) { return '<option value="' + (i + 1) + '">' + b + '</option>'; }).join("")
+        + '</select><small>Pilih bulan kamu mulai kerja kalau baru bergabung tahun ini.</small></label>' : "";
+    return '<div class="tgStart"><h2>' + (g ? "Periksa total " + D.tahun + ", lalu kunci lagi" : "Target " + D.tahun) + '</h2>'
+      + '<div class="tgField">Total nilai transaksi setahun' + R.html("total", g ? g.total : null) + '</div>' + pick
+      + '<p class="tgHint">Setelah dikunci, total ini tidak bisa diubah sampai akhir tahun. Pembagian per bulan masih bisa kamu atur.</p>'
+      + '<div><button type="button" class="tgMain" data-act="lock">Kunci target</button></div></div>';
+  }
+
+  function unlockHtml() {
+    const locked = D.agen.filter(function(a) { return a.status === "terkunci"; });
+    const none = D.agen.filter(function(a) { return a.status === "belum"; });
+    const open = D.agen.filter(function(a) { return a.status === "terbuka"; });
+    const names = function(list) { return list.map(function(a) { return escapeHtml(a.nama); }).join(", "); };
+    return '<div class="tgHead"><b>Kunci target agen ' + D.tahun + '</b></div><p class="tgHint">Untuk agen yang salah ketik total. Isi target agen lain tidak ditampilkan.</p>'
+      + (locked.length ? '<label class="tgField" style="margin-top:10px;">Agen yang sudah terkunci<select id="unlockKode"><option value="">Pilih agen</option>' + locked.map(function(a) {
+        return '<option value="' + escapeHtml(a.kode) + '">' + escapeHtml(a.nama) + '</option>';
+      }).join("") + '</select></label><div class="tgActions"><button type="button" class="tgPlain" data-act="unlock">Buka kunci</button></div>' : "")
+      + (open.length ? '<p class="tgHint" style="margin-top:10px;">Kunci sedang dibuka: ' + names(open) + '.</p>' : "")
+      + (none.length ? '<p class="tgHint" style="margin-top:10px;">Belum mengisi: ' + names(none) + '.</p>' : "");
+  }
+
+  function renderPeriod() {
+    const list = D.periode[jenis], p = current();
+    $("tabs").innerHTML = JENIS.map(function(j) {
+      return '<button type="button" data-jenis="' + j[0] + '" class="' + (j[0] === jenis ? "on" : "") + '" aria-pressed="' + (j[0] === jenis) + '">' + j[1] + '</button>';
+    }).join("");
+    $("periodLabel").textContent = p.label;
+    const left = Math.round((Date.parse(p.to) - Date.parse(D.today)) / 86400000) + 1;
+    $("periodNote").textContent = left <= 0 ? "Sudah lewat" : D.today < p.from ? "Belum mulai" : "Sisa " + left + " hari";
+    $("btnPrev").disabled = at[jenis] === 0;
+    $("btnNext").disabled = at[jenis] === list.length - 1;
+    $("items").innerHTML = METRICS.map(itemHtml).join("");
+    $("editBox").innerHTML = editHtml();
+  }
+
+  function renderCalc() {
+    $("calcBox").style.display = D.saran ? "" : "none";
+    if (D.saran) $("calcBox").innerHTML = calcHtml();
+  }
+
+  function render() {
+    const g = D.goal;
+    $("pageStatus").style.display = "none";
+    $("content").style.display = "flex";
+    $("years").style.display = D.tahunList.length > 1 ? "" : "none";
+    $("years").innerHTML = D.tahunList.map(function(y) {
+      return '<button type="button" data-year="' + y + '" class="' + (y === D.tahun ? "on" : "") + '" aria-pressed="' + (y === D.tahun) + '">' + y + '</button>';
+    }).join("");
+    const ask = !g || !g.terkunci;
+    $("start").style.display = ask ? "" : "none";
+    if (ask) $("start").innerHTML = startHtml();
+    $("goal").style.display = g ? "flex" : "none";
+    $("unlockBox").style.display = D.agen ? "" : "none";
+    if (D.agen) $("unlockBox").innerHTML = unlockHtml();
+    if (!g) return;
+    $("top").innerHTML = '<div><span>Target ' + D.tahun + '</span><strong>' + R.short(g.total) + '</strong></div><em>' + (g.terkunci ? "Terkunci sampai<br>31 Des " + D.tahun : "Belum dikunci") + '</em>';
+    const notes = [];
+    if (D.closingTanpaNilai) notes.push(D.closingTanpaNilai + " closing kamu belum ada nilainya, jadi nilai transaksi di bawah belum lengkap. Minta HPHER atau admin melengkapi di menu Closing.");
+    $("notes").style.display = notes.length ? "flex" : "none";
+    $("notes").innerHTML = notes.map(function(n) { return '<div class="tgNote">' + n + '</div>'; }).join("");
+    $("coachLink").style.display = D.coach && D.tahun === Number(D.today.slice(0, 4)) ? "" : "none";
+    $("table").innerHTML = tableHtml();
+    renderPeriod();
+    renderCalc();
+  }
+
+  // Opens on the month, quarter and year of today.
+  function take(res, keep) {
+    const year = D && D.tahun;
+    D = res;
+    usulan = null;
+    editing = false;
+    if (D.periode && !(keep && year === D.tahun)) {
+      ["bulan", "kuartal", "tahun"].forEach(function(j) {
+        const i = D.periode[j].findIndex(function(p) { return p.from <= D.today && D.today <= p.to; });
+        at[j] = i >= 0 ? i : D.tahun < Number(D.today.slice(0, 4)) ? D.periode[j].length - 1 : 0;
+      });
+    }
+    render();
+  }
+
+  function send(btn, url, body, done) {
+    btn.disabled = true;
+    return hepiApi(url, { body: Object.assign({ tahun: D.tahun }, body) }).then(function(res) {
+      done(res);
+    }).catch(function(err) {
+      btn.disabled = false;
+      showMessage(errText(err));
+    });
+  }
+
+  function calcBody() {
+    const body = { rataNilai: R.read("rata", $("calcBox")) };
+    document.querySelectorAll("[data-calc]").forEach(function(el) { body[el.getAttribute("data-calc")] = el.value.trim(); });
+    return body;
+  }
+
+  const ACTIONS = {
+    lock: function(btn) {
+      const total = R.read("total", $("start"));
+      if (!total) return showMessage("Isi total nilai transaksi, misalnya 30 Miliar.");
+      if (!confirm("Kunci target " + D.tahun + " sebesar " + R.full(total) + " (" + R.short(total) + ")?\n\nTotal ini tidak bisa diubah sampai akhir tahun.")) return;
+      const body = { total: total };
+      if ($("mulai")) body.mulai = $("mulai").value;
+      send(btn, "/api/target/kunci", body, function(res) { take(res); window.scrollTo(0, 0); });
+    },
+    edit: function() { editing = true; renderPeriod(); },
+    cancel: function() { editing = false; renderPeriod(); },
+    save: function(btn) {
+      const body = { jenis: jenis, ke: current().key };
+      let changed = false, bad = "";
+      if (jenis !== "tahun" && R.touched("ubah", $("editBox"))) {
+        const nilai = R.read("ubah", $("editBox"));
+        if (nilai == null) bad = "Nilai transaksi harus angka, misalnya 2,5 Miliar.";
+        body.nilai = nilai;
+        changed = true;
+      }
+      document.querySelectorAll("[data-edit]").forEach(function(el) {
+        const v = el.value.trim();
+        if (v === el.getAttribute("data-old")) return;
+        if (!/^\d+$/.test(v)) bad = bad || "Isi angka saja, tanpa titik atau koma.";
+        body[el.getAttribute("data-edit")] = v;
+        changed = true;
+      });
+      if (bad) return showMessage(bad);
+      if (!changed) return ACTIONS.cancel();
+      send(btn, "/api/target/ubah", body, function(res) { take(res, true); });
+    },
+    calc: function() { calcOpen = true; renderCalc(); },
+    calcClose: function() { calcOpen = false; usulan = null; renderCalc(); },
+    calcRun: function(btn) {
+      const body = calcBody();
+      if (!body.rataNilai) return showMessage("Isi rata-rata nilai per closing, misalnya 1,5 Miliar.");
+      send(btn, "/api/target/hitung", body, function(res) {
+        // Keep what was typed: the saved answers are still the old ones.
+        D.goal.jawaban = { rataNilai: body.rataNilai, surveiPerClosing: body.surveiPerClosing, surveiPer10Lead: body.surveiPer10Lead, listingPerBulan: body.listingPerBulan };
+        usulan = res.usulan;
+        renderCalc();
+      });
+    },
+    calcSave: function(btn) {
+      const body = calcBody();
+      if (D.goal.lengkap && !confirm("Ganti target closing, survei, lead, dan listing untuk bulan ini dan seterusnya?")) return;
+      send(btn, "/api/target/hitung", Object.assign({ simpan: true }, body), function(res) { calcOpen = false; take(res, true); showMessage("Target tersimpan."); });
+    },
+    unlock: function(btn) {
+      const kode = $("unlockKode").value;
+      if (!kode) return showMessage("Pilih agen dulu.");
+      if (!confirm("Buka kunci target agen ini? Agen bisa mengganti total setahunnya, lalu menguncinya lagi.")) return;
+      send(btn, "/api/target/buka-kunci", { kode: kode }, function(res) { take(res, true); showMessage("Kunci dibuka. Agen diberi tahu."); });
+    }
+  };
+
+  $("tg").addEventListener("click", function(e) {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.hasAttribute("data-act")) return ACTIONS[btn.getAttribute("data-act")](btn);
+    if (btn.hasAttribute("data-jenis")) { jenis = btn.getAttribute("data-jenis"); editing = false; return renderPeriod(); }
+    if (btn.hasAttribute("data-year")) return load(Number(btn.getAttribute("data-year")));
+    if (btn.id === "btnPrev" || btn.id === "btnNext") { at[jenis] += btn.id === "btnPrev" ? -1 : 1; editing = false; renderPeriod(); }
+  });
+  // A proposal belongs to the numbers it was made from.
+  $("calcBox").addEventListener("input", function() {
+    const box = this.querySelector(".tgResult"), save = this.querySelector('[data-act="calcSave"]');
+    usulan = null;
+    if (box) box.remove();
+    if (save) save.remove();
+  });
+
+  function load(tahun) {
+    return hepiApi("/api/target", { body: tahun ? { tahun: tahun } : {} }).then(function(res) { take(res); }).catch(function(err) {
+      if (D) return showMessage(errText(err));
+      $("pageStatus").textContent = errText(err);
+    });
+  }
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("pageStatus").textContent = "Login dulu untuk lihat target.";
+      return;
+    }
+    load();
+  });
+</script>
+</body>
+</html>

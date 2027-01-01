@@ -55,6 +55,9 @@ const leads = require("./lib/leads");
 const dashboard = require("./lib/dashboard");
 const agentPrefs = require("./lib/agentPrefs");
 const surveys = require("./lib/surveys");
+const goals = require("./lib/goals");
+const coach = require("./lib/coach");
+const closingValues = require("./lib/closingValues");
 const calendar = require("./lib/calendar");
 const STATIC_DIR = path.join(__dirname, "static");
 const HTML_DIR = path.join(__dirname, "html");
@@ -88,7 +91,9 @@ const PAGE_FILES = {
   "/dashboard": "dashboard.html",
   "/favorit": "favorit.html",
   "/pengaturan": "pengaturan.html",
-  "/koreksi": "koreksi.html"
+  "/koreksi": "koreksi.html",
+  "/target": "target.html",
+  "/coach": "coach.html"
 };
 
 // Every page requires login, including "/" — an unauthenticated visitor is
@@ -127,6 +132,7 @@ function sendHtml(reply, filename) {
     .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"')
     .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"')
     .replace('src="/js/push-client.js"', 'src="' + assetUrl("js/push-client.js") + '"')
+    .replace('src="/js/rupiah.js"', 'src="' + assetUrl("js/rupiah.js") + '"')
     .replace('src="/js/listing-filter.js"', 'src="' + assetUrl("js/listing-filter.js") + '"')
     .replace('href="/vendor/leaflet/leaflet.css"', 'href="' + assetUrl("vendor/leaflet/leaflet.css") + '"')
     .replace('src="/vendor/leaflet/leaflet.js"', 'src="' + assetUrl("vendor/leaflet/leaflet.js") + '"');
@@ -1350,6 +1356,52 @@ async function build() {
     const { agentCode } = requireSession(req);
     return supportDb.runOnce("closings", body.requestId, agentCode, () => activity.submitClosings(agentCode, body));
   });
+
+  // The value of each closing (FEATURE_CLOSING_NILAI).
+  app.post("/api/closings/recent", async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return closingValues.recent(agentCode);
+  });
+  app.post("/api/closings/nilai", {
+    config: { rateLimit: { max: 120, timeWindow: "15 minutes", groupId: "closing-nilai" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return closingValues.save(agentCode, req.body || {});
+  });
+
+  // ---- Target (FEATURE_TARGET): each agent's own goal ----
+
+  const goalRoute = (url, fn, limit) => app.post(url, limit
+    ? { config: { rateLimit: { max: limit, timeWindow: "10 minutes", groupId: "target-write" } } }
+    : {}, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {});
+  });
+  goalRoute("/api/target", (code, body) => goals.page(code, body));
+  goalRoute("/api/target/kunci", (code, body) => goals.lock(code, body), 120);
+  goalRoute("/api/target/ubah", (code, body) => goals.edit(code, body), 120);
+  goalRoute("/api/target/hitung", (code, body) => goals.calculate(code, body), 120);
+  goalRoute("/api/target/buka-kunci", (code, body) => goals.unlock(code, body), 120);
+
+  // ---- Coach AI (FEATURE_COACH) ----
+
+  // No limit for each agent on purpose: AI_DAILY_LIMIT is where one would go.
+  // This one only stops a runaway script.
+  const coachRoute = (url, fn) => app.post(url, {
+    config: { rateLimit: { max: 600, timeWindow: "10 minutes", groupId: "coach" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return fn(agentCode, req.body || {}, req.log);
+  });
+  coachRoute("/api/coach", (code) => coach.page(code));
+  coachRoute("/api/coach/kirim", (code, body, log) => coach.send(code, body, log));
+  coachRoute("/api/coach/wawancara", (code, body) => coach.interview(code, body));
+  coachRoute("/api/coach/pakai", (code) => coach.accept(code));
+  coachRoute("/api/coach/hapus", (code) => coach.clear(code));
 
   app.post("/api/form-listing/submit", {
     config: { rateLimit: { max: 10, timeWindow: "15 minutes", groupId: "form-listing-upload" } }

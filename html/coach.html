@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0d47a1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <title>Coach AI</title>
+  <link rel="stylesheet" href="/styles-v2.css">
+  <script src="/js/hepi-api.js"></script>
+  <script src="/js/hepi-auth.js"></script>
+  <script src="/js/push-client.js"></script>
+  <script src="/js/textsize.js"></script>
+  <script>
+    try {
+      var _hepiText = localStorage.getItem("hepi_textSize");
+      if (_hepiText === "large" || _hepiText === "xlarge") {
+        document.documentElement.setAttribute("data-text-size", _hepiText);
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    .co { font-size: 15px; color: #263238; }
+    #content { display: flex; flex-direction: column; gap: 12px; }
+    /* styles-v2.css makes every button wide and tall, with !important. */
+    #co button { width: auto !important; min-height: 44px !important; padding: 9px 14px !important; font-size: 0.95em !important; line-height: 1.25 !important; border-radius: 10px !important; box-shadow: none !important; transform: none !important; }
+    #co button.coMain { background: #1565c0; color: #fff; }
+    #co button.coPlain { background: #fff; color: #1565c0; border: 1px solid #90caf9; }
+    #co button:disabled { opacity: 0.45; }
+    .coHint { margin: 0; font-size: 0.87em; line-height: 1.45; color: #546e7a; }
+    .coIntro h2 { margin: 0 0 6px; font-size: 1.2em; font-weight: 800; color: #1565c0; }
+    .coIntro p { margin: 0; line-height: 1.5; }
+    .coRow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    #messages { display: flex; flex-direction: column; gap: 10px; }
+    .coMsg { max-width: 88%; padding: 11px 14px; border-radius: 16px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+    .coMsg.user { align-self: flex-end; border-bottom-right-radius: 5px; background: #1565c0; color: #fff; }
+    .coMsg.assistant { align-self: flex-start; border-bottom-left-radius: 5px; background: #fff; border: 1px solid #e0e6ed; }
+    .coMsg .coDo { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid #dfe5ec; font-weight: 700; }
+    .coMsg .coDo small { display: block; font-size: 0.87em; font-weight: 800; color: #2e7d32; }
+    .coDay { align-self: center; font-size: 0.83em; font-weight: 700; color: #607d8b; }
+    .coPlan ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.55; }
+    .coWrite { position: sticky; bottom: 0; z-index: 5; padding: 10px; border: 1px solid #dfe5ec; border-radius: 14px; background: #fff; }
+    html.hnOn .coWrite { bottom: calc(var(--hnBarH, 0px) + 8px); }
+    .coBox { display: flex; align-items: flex-end; gap: 8px; }
+    #co .coBox textarea { flex: 1 1 auto; min-width: 0; min-height: 44px !important; max-height: 150px; margin: 0; padding: 10px 12px; resize: none; font-size: 16px; line-height: 1.4; }
+    .coErr { margin: 0 0 8px; padding: 9px 12px; border-radius: 10px; background: #fff3e0; color: #8a4b00; font-size: 0.93em; line-height: 1.4; }
+    .coWrite .coHint { margin-top: 6px; }
+    .coTools { display: flex; flex-wrap: wrap; gap: 8px; }
+    .coTable { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 0.91em; }
+    .coTable th, .coTable td { padding: 7px 5px; text-align: right; border-bottom: 1px solid #e4eaf1; font-variant-numeric: tabular-nums; }
+    .coTable th:first-child, .coTable td:first-child { text-align: left; }
+    .coUsage summary { min-height: 28px; cursor: pointer; font-weight: 800; color: #1565c0; }
+    html[data-text-size="large"] .co { font-size: 19px; }
+    html[data-text-size="xlarge"] .co { font-size: 22px; }
+    html[data-text-size="large"] #co .coBox textarea { font-size: 19px; }
+    html[data-text-size="xlarge"] #co .coBox textarea { font-size: 22px; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="sold-modal">
+    <div class="sold-box">
+      <h2>VERIFIKASI AKSES AGEN</h2>
+      <div class="sold-text" style="margin-bottom:10px;">Login dulu untuk pakai Coach AI</div>
+      <div class="sold-buttons">
+        <button id="btnSubmitLogin" onclick="hepiAuth.login(window.location.pathname + window.location.search)" style="background:#1565c0;">Login dengan Google</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="sold-modal">
+    <div class="sold-box">
+      <div id="messageText" class="sold-text"></div>
+      <button onclick="closeMessage()">OK</button>
+    </div>
+  </div>
+
+  <div class="siteNav">
+    <nav class="appNav">
+      <a class="appNavLink" href="/" target="_top">Cari Listing</a>
+      <a class="appNavLink active" href="/coach" target="_top">Coach AI</a>
+    </nav>
+    <button class="headerLogout" onclick="hepiAuth.logout()">Logout</button>
+  </div>
+  <div class="textSizeBar" role="group" aria-label="Ukuran teks">
+    <span class="textSizeLabel">Ukuran Font</span>
+    <button type="button" class="textSizeBtn" data-text-size-btn="normal">N</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="large">L</button>
+    <button type="button" class="textSizeBtn" data-text-size-btn="xlarge">XL</button>
+  </div>
+
+  <div class="pageWrap co" id="co">
+    <div id="pageStatus" class="emptyState">Memuat...</div>
+    <div id="content" style="display:none;">
+      <section id="intro" class="filterBox coIntro" style="display:none;"></section>
+      <div id="messages" aria-live="polite"></div>
+      <section id="plan" class="filterBox coPlan" style="display:none;"></section>
+      <div id="write" class="coWrite" style="display:none;">
+        <div id="sendError" class="coErr" role="alert" style="display:none;"></div>
+        <div class="coBox">
+          <textarea id="text" rows="1" maxlength="1000" aria-label="Pesan"></textarea>
+          <button type="button" id="btnSend" class="coMain">Kirim</button>
+        </div>
+        <div id="skipRow" class="coRow" style="display:none; margin-top:8px;"><button type="button" class="coPlain" data-act="skip">Belum tahu</button></div>
+        <p class="coHint">Jangan tulis nama atau nomor HP klien. Yang dikenali disamarkan otomatis. Jawaban AI bisa salah.</p>
+      </div>
+      <div id="tools" class="coTools"></div>
+      <section id="usage" class="filterBox" style="display:none;"></section>
+    </div>
+  </div>
+
+
+<script>
+  function $(id) { return document.getElementById(id); }
+  function safeStr(v) { return String(v == null ? "" : v); }
+  function escapeHtml(str) {
+    return safeStr(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+  function showMessage(text) {
+    $("messageText").textContent = text;
+    $("messageModal").style.display = "block";
+  }
+  window.showMessage = showMessage;
+  function closeMessage() { $("messageModal").style.display = "none"; }
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  const IDEAS = ["Apa prioritas saya minggu ini?", "Buatkan chat follow up untuk lead yang diam", "Klien menawar terlalu rendah, saya harus jawab apa?"];
+  // Two providers, each with its own time limit on the server.
+  const AI_WAIT = 70000;
+
+  let D = null;
+  let waiting = false;
+
+  function num(n) { return Number(n).toLocaleString("id-ID"); }
+
+  // The text is escaped first; only **bold** is turned into a tag.
+  function textHtml(text) { return escapeHtml(text).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^\s*[*-] /gm, "• "); }
+  function messageHtml(m) {
+    const at = m.role === "assistant" ? m.isi.lastIndexOf("\n\nTindakan: ") : -1;
+    const start = m.role === "assistant" && at < 0 && m.isi.indexOf("Tindakan: ") === 0 ? 0 : at;
+    if (start < 0) return '<div class="coMsg ' + m.role + '">' + textHtml(m.isi) + '</div>';
+    return '<div class="coMsg assistant">' + textHtml(m.isi.slice(0, start)) + '<span class="coDo"><small>Tindakan</small>' + textHtml(m.isi.slice(start).replace(/^\s*Tindakan: /, "")) + '</span></div>';
+  }
+  function dayText(at) { return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long" }).format(new Date(at)); }
+
+  function renderMessages(extra) {
+    let day = "", html = "";
+    D.pesan.forEach(function(m) {
+      const d = m.at ? dayText(m.at) : day;
+      if (d !== day) { html += '<div class="coDay">' + d + '</div>'; day = d; }
+      html += messageHtml(m);
+    });
+    $("messages").innerHTML = html + (extra || "");
+  }
+
+  function introHtml() {
+    if (!D.adaTarget) {
+      return '<h2>Isi target dulu</h2><p>Coach AI membahas cara mencapai targetmu, jadi total setahun perlu diisi dan dikunci lebih dulu.</p><div class="coRow"><button type="button" class="coMain" data-act="target">Buka Target</button></div>';
+    }
+    if (!D.sudahWawancara && !D.wawancara) {
+      return '<h2>Mulai dari 6 pertanyaan</h2><p>Jawabanmu dipakai untuk menghitung target lead, survei, dan closing, lalu menyusun strateginya.</p><div class="coRow"><button type="button" class="coMain" data-act="start">Mulai</button></div>';
+    }
+    if (!D.pesan.length && !D.usulan && D.siap) {
+      return '<h2>Mau bahas apa?</h2><div class="coRow">' + IDEAS.map(function(t) { return '<button type="button" class="coPlain" data-idea="1">' + t + '</button>'; }).join("") + '</div>';
+    }
+    return "";
+  }
+
+  function planHtml() {
+    const u = D.usulan;
+    return '<b>Usulan target untuk ' + u.bulan + ' bulan ke depan</b><ul><li><b>' + num(u.closing) + '</b> closing</li><li><b>' + num(u.survey) + '</b> survei</li><li><b>' + num(u.lead) + '</b> lead</li><li><b>' + num(u.listing) + '</b> listing baru</li></ul>'
+      + (u.perkiraan ? '<p class="coHint" style="margin-top:8px;">Sebagian dihitung dari angka perkiraan. Hitung ulang di menu Target setelah kamu tahu angka sebenarnya.</p>' : "")
+      + '<div class="coRow"><button type="button" class="coMain" data-act="accept">Pakai</button><button type="button" class="coPlain" data-act="restart">Ulangi pertanyaan</button></div>';
+  }
+
+  function usageHtml() {
+    return '<details class="coUsage"><summary>Pemakaian AI</summary><p class="coHint">14 hari terakhir, semua agen. Hanya jumlah, tanpa isi chat.</p>'
+      + (D.pemakaian.length ? '<table class="coTable"><thead><tr><th>Tanggal</th><th>Agen</th><th>Pesan</th><th>Lewat cadangan</th><th>Gagal karena limit</th></tr></thead><tbody>' + D.pemakaian.map(function(r) {
+        return '<tr><td>' + Number(r.tanggal.slice(8)) + '/' + Number(r.tanggal.slice(5, 7)) + '</td><td>' + num(r.agen) + '</td><td>' + num(r.pesan) + '</td><td>' + num(r.cadangan) + '</td><td>' + num(r.ditolak) + '</td></tr>';
+      }).join("") + '</tbody></table>' : '<p class="coHint" style="margin-top:8px;">Belum ada pemakaian.</p>') + '</details>';
+  }
+
+  function render() {
+    $("pageStatus").style.display = "none";
+    $("content").style.display = "flex";
+    const intro = introHtml();
+    $("intro").style.display = intro ? "" : "none";
+    $("intro").innerHTML = intro;
+    renderMessages();
+    $("plan").style.display = D.usulan ? "" : "none";
+    if (D.usulan) $("plan").innerHTML = planHtml();
+    const asking = !!D.wawancara;
+    $("write").style.display = D.adaTarget && (asking || D.siap) ? "" : "none";
+    $("text").placeholder = asking ? "Jawaban " + D.wawancara.langkah + " dari " + D.wawancara.total : "Tulis pesan";
+    $("skipRow").style.display = asking ? "" : "none";
+    $("tools").innerHTML = (D.adaTarget && !D.siap ? '<p class="coHint" style="width:100%;">Chat AI belum diatur di server. Pertanyaan awal dan hitungan target tetap bisa dipakai.</p>' : "")
+      + (D.sudahWawancara && !asking && !D.usulan && D.siap ? '<button type="button" class="coPlain" data-act="analyse">Buatkan strategi saya</button>' : "")
+      + (D.pesan.length && !asking ? '<button type="button" class="coPlain" data-act="clear">Hapus chat</button>' : "")
+      + (D.sudahWawancara && !asking && !D.usulan ? '<button type="button" class="coPlain" data-act="restart">Ulangi pertanyaan awal</button>' : "");
+    $("usage").style.display = D.pemakaian ? "" : "none";
+    if (D.pemakaian) $("usage").innerHTML = usageHtml();
+  }
+
+  function toEnd() {
+    const last = $("plan").style.display === "none" ? $("messages").lastElementChild : $("plan");
+    if (last) last.scrollIntoView({ block: last.offsetHeight > window.innerHeight * 0.6 ? "start" : "center" });
+  }
+  function setWaiting(on) {
+    waiting = on;
+    document.querySelectorAll("#co button").forEach(function(b) { b.disabled = on; });
+  }
+  function setError(text) {
+    $("sendError").textContent = text || "";
+    $("sendError").style.display = text ? "" : "none";
+  }
+  function fit() {
+    const el = $("text");
+    el.style.height = "auto";
+    el.style.height = Math.min(150, el.scrollHeight + 2) + "px";
+  }
+
+  // Everything but the chat itself answers with the whole page again.
+  function act(url, body, done) {
+    if (waiting) return;
+    setWaiting(true);
+    setError("");
+    hepiApi(url, { body: body || {} }).then(function(res) {
+      setWaiting(false);
+      D = res;
+      render();
+      if (done) done();
+      toEnd();
+    }).catch(function(err) {
+      setWaiting(false);
+      if ($("write").style.display === "none") showMessage(errText(err));
+      else setError(errText(err));
+    });
+  }
+
+  function ask(body, shown) {
+    if (waiting) return;
+    setError("");
+    setWaiting(true);
+    renderMessages((shown ? '<div class="coMsg user">' + escapeHtml(shown) + '</div>' : "") + '<div class="coMsg assistant" id="typing">Sedang berpikir...</div>');
+    $("intro").style.display = "none";
+    $("typing").scrollIntoView({ block: "center" });
+    hepiApi("/api/coach/kirim", { body: body, timeoutMs: AI_WAIT }).then(function(res) {
+      setWaiting(false);
+      D.pesan = D.pesan.concat(res.pesan);
+      if (shown) { $("text").value = ""; fit(); }
+      render();
+      toEnd();
+    }).catch(function(err) {
+      setWaiting(false);
+      // What was typed stays in the box, to send again.
+      if (shown) { $("text").value = shown; fit(); }
+      render();
+      setError(errText(err));
+    });
+  }
+
+  function submit() {
+    const text = $("text").value.trim();
+    if (!text || waiting) return;
+    if (!D.wawancara) return ask({ teks: text }, text);
+    act("/api/coach/wawancara", { jawab: text, langkah: D.wawancara.langkah }, afterAnswer);
+  }
+  function afterAnswer() {
+    $("text").value = "";
+    fit();
+    if (D.wawancara && window.matchMedia("(pointer: fine)").matches) $("text").focus();
+  }
+
+  const ACTIONS = {
+    target: function() { window.top.location.href = "/target"; },
+    start: function() { act("/api/coach/wawancara", { mulai: true }); },
+    restart: function() { act("/api/coach/wawancara", { mulai: true }); },
+    skip: function() { act("/api/coach/wawancara", { belumTahu: true, langkah: D.wawancara.langkah }, afterAnswer); },
+    analyse: function() { ask({ analisis: true }); },
+    // The first advice comes right after the targets are in place.
+    accept: function() { act("/api/coach/pakai", {}, function() { if (D.siap) ask({ analisis: true }); }); },
+    clear: function() { if (confirm("Hapus semua chat? Target dan jawaban pertanyaan awal tetap tersimpan.")) act("/api/coach/hapus"); }
+  };
+
+  $("co").addEventListener("click", function(e) {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.id === "btnSend") return submit();
+    if (btn.hasAttribute("data-idea")) return ask({ teks: btn.textContent }, btn.textContent);
+    if (btn.hasAttribute("data-act")) ACTIONS[btn.getAttribute("data-act")]();
+  });
+  $("text").addEventListener("input", fit);
+  // On a computer Enter sends and Shift+Enter starts a new line.
+  $("text").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); }
+  });
+
+  hepiAuth.onReady(function() {
+    if (!hepiAuth.isLoggedIn()) {
+      $("loginModal").style.display = "block";
+      $("pageStatus").textContent = "Login dulu untuk pakai Coach AI.";
+      return;
+    }
+    hepiApi("/api/coach", { body: {} }).then(function(res) {
+      D = res;
+      render();
+      if (D.pesan.length) toEnd();
+    }).catch(function(err) { $("pageStatus").textContent = errText(err); });
+  });
+</script>
+</body>
+</html>

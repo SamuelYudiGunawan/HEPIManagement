@@ -238,7 +238,7 @@ Revision reference photos (`REVISI FOTO`), Saran photos (`SARAN`) and listing ph
 
 ## Encrypted Drive Backups
 
-Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey, Kebutuhan Buyer, Saran, Tersewa lease dates, Favorit, Pengaturan, izin/sakit and the log of Koreksi, Pengumuman with who has read them, the points of Peta Listing and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens are left out). Photos of Saran and Pengumuman stay in Drive and are not in the backup file. Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
+Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVITY_STORAGE=mysql`), Data Agen with its change log, Review Form, Review Revisi and push subscriptions (`APP_DATA_STORAGE=mysql`), Data Properti (`LISTING_STORAGE=mysql`), and Log Harian, Pemilik, Leads, Jadwal Survey, Kebutuhan Buyer, Saran, Tersewa lease dates, Favorit, Pengaturan, Target with the leads and closing values it counts, izin/sakit and the log of Koreksi, Pengumuman with who has read them, the points of Peta Listing and the agents' contact texts (the `work` section, whenever their tables exist; Google Calendar sign-in tokens and Coach AI chats are left out). Photos of Saran and Pengumuman stay in Drive and are not in the backup file. Notifications and activity reminders are short-lived and are not backed up. Backups are compressed and encrypted before upload. The website uses an RSA public key; keep the matching private key only on a trusted computer.
 
 1. Create a private Drive folder that is not shared with agents. Set its ID as `ACTIVITY_BACKUP_FOLDER_ID`.
 2. Generate a key pair on a trusted computer, storing the private key outside the website project:
@@ -308,6 +308,8 @@ Backups contain the MySQL data that is enabled: Activity and Attendance (`ACTIVI
 | `/favorit` | Favorit (`FEATURE_FAVORIT`; each account's own saved listings; not for adminkantor; MySQL only) |
 | `/pengaturan` | Pengaturan (`FEATURE_PENGATURAN`; score weights, targets and the meeting schedule; `SUPER_CODES` only; MySQL only) |
 | `/koreksi` | Koreksi Aktivitas & Absen (`FEATURE_KOREKSI`; `SUPER_CODES` only; needs `ACTIVITY_STORAGE=mysql`) |
+| `/target` | Target (`FEATURE_TARGET`; each agent's own; not for adminkantor; needs `ACTIVITY_STORAGE=mysql`) |
+| `/coach` | Coach AI (`FEATURE_COACH`; each agent's own chat; not for adminkantor; needs `FEATURE_TARGET`) |
 
 Cari Listing downloads the listing list once per visit (brotli-compressed for browsers that accept it, gzip otherwise; tapping CARI while it is still loading waits for the same download) and draws the results 60 cards at a time; the next 60 come when the end of the list scrolls into view or with "Muat lagi".
 
@@ -343,9 +345,9 @@ Menus per role:
 | Role | Pages |
 |---|---|
 | `SUPER_CODES` (HPSAM, HPELS) | Every page, including Dashboard, Koreksi, Pengaturan and Kelola Agen |
-| Agent | Cari, Favorit, Tambah Listing, Revisi, Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Aktivitas, Skor, History, Absen (banner during the weekly meeting), Closing for `CLOSING_AGENT_CODES` |
+| Agent | Cari, Favorit, Tambah Listing, Revisi, Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Target, Coach AI, Aktivitas, Skor, History, Absen (banner during the weekly meeting), Closing for `CLOSING_AGENT_CODES` |
 | adminkantor | Cari, Review (Form and Revisi), Input Listing, Log Harian, History (their own Log Harian) |
-| admin | Every page it has today, plus its own Favorit, Leads, Kebutuhan Buyer, Jadwal Survey and Pemilik |
+| admin | Every page it has today, plus its own Favorit, Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Target and Coach AI |
 
 Every role also has Peta, Kalkulator KPR, Pengingat, Pengumuman and Kirim Saran. Leads, Kebutuhan Buyer, Jadwal Survey, Pemilik, Log Harian, Kirim Saran and those four, and Dashboard, appear only once their own switch (below) is on for that account.
 
@@ -360,7 +362,7 @@ More settings live in the Menu, each kept per phone (the card layout is describe
 
 Each feature has its own switch: `on` (the default: everyone the feature is for), `preview` (`PREVIEW_CODES` only) or `off` (nobody). A switch left out of `.env`, or set to anything else, counts as `on`. Unlike `FEATURE_NAV`, their pages are closed to everyone the switch leaves out, even while `FEATURE_NAV` is off; they are also listed in the old top links when allowed.
 
-Except for Kalkulator KPR, they need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_buyer_needs`, `hepi_buyer_matches`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, `hepi_rentals`, `hepi_announcements`, `hepi_announcement_reads`, `hepi_area_geo`, `hepi_favorites`, `hepi_settings`, `hepi_meeting_absences`, `hepi_activity_corrections`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. A column added to one of these tables later is also put in at startup, which needs the right to ALTER; the statement is in the same file. Without the tables these pages stay closed and the rest of the site runs as before.
+Except for Kalkulator KPR, they need MySQL (any of the three storage switches set to `mysql`). The app creates their tables at startup: `hepi_admin_daily_log`, `hepi_listing_owners`, `hepi_leads`, `hepi_lead_notes`, `hepi_lead_listings`, `hepi_buyer_needs`, `hepi_buyer_matches`, `hepi_surveys`, `hepi_calendar_links`, `hepi_saran`, `hepi_rentals`, `hepi_announcements`, `hepi_announcement_reads`, `hepi_area_geo`, `hepi_favorites`, `hepi_settings`, `hepi_meeting_absences`, `hepi_activity_corrections`, `hepi_goals`, `hepi_goal_months`, `hepi_activity_extra`, `hepi_closing_values`, `hepi_coach_messages`, `hepi_coach_usage`, and `hepi_agent_prefs` for the contact text ([`lib/extraDb.js`](lib/extraDb.js)). If the database user may not create tables, import [`database/work-schema.sql`](database/work-schema.sql) by hand first. A column added to one of these tables later is also put in at startup, which needs the right to ALTER; the statement is in the same file. Without the tables these pages stay closed and the rest of the site runs as before.
 
 | Switch | What it adds |
 |---|---|
@@ -382,12 +384,38 @@ Except for Kalkulator KPR, they need MySQL (any of the three storage switches se
 | `FEATURE_FAVORIT` | **Favorit** (Menu → Listing): the heart on a listing's photo saves it, up to 200 per account, from any agent. The page lists them and compares up to 4 side by side; the lowest price is pointed out when all are Jual or all Sewa. A taken-down listing leaves every list. |
 | `FEATURE_PENGATURAN` | **Pengaturan** for `SUPER_CODES`: the score weights, the monthly target and the lower posting target for agents with much konten, from this month or from next month on; months gone by keep their scores. Also the day, hours and points of the weekly meeting, in force at once. The values in `lib/config.js` apply until something is saved. `off` closes the page but keeps what was saved in force. |
 | `FEATURE_KOREKSI` | **Koreksi Aktivitas & Absen** for `SUPER_CODES`: change what an agent filled in on a day, or set a meeting to Hadir, Izin, Sakit or no record (izin and sakit give 0 points and show in History and on the Dashboard). Every change needs a reason and is logged with the old and new values and who made it. |
+| `FEATURE_TARGET` | **Target**: each agent's own goal for a year, and how far they are (see below). Adds Lead Baru to Aktivitas and Koreksi. |
+| `FEATURE_CLOSING_NILAI` | **Nilai transaksi** on Closing: the value and Jual/Sewa of each closing, and a list of the closings from 2027 on to fill in or correct one later. Target counts it. `off`: Target shows the value as not counted. |
+| `FEATURE_COACH` | **Coach AI**: a chat about the agent's own Target (see below). |
 
 "Ambil dari kontak HP": on Chrome for Android, the name and number fields of Leads, Pemilik, Jadwal Survey and the Tambah Listing owner fields can be filled from the phone's contacts. Other browsers (iPhone included) have no contact picker, so the button is hidden there.
 
 Privacy: Pemilik, Leads, Kebutuhan Buyer and Jadwal Survey are strictly the agent's own: admins and `SUPER_CODES` cannot open another agent's leads, needs, owners or surveys. Pengingat and Favorit only ever show the signed-in account its own. The owner's commission is as private as the owner, and the reasons for Batal and survey results stay with the agent. Permintaan dan stok per area shows area words and counts, never a buyer or an agent. Dashboard counts leads per agent and never receives a lead's name or phone number. A listing moved to another agent takes its owner with it; a taken-down listing loses its owner and its lead links; deleting a lead deletes its notes and links, and keeps its surveys under the client's name.
 
 The reminders run from the existing 10-minute `/api/cron/import` job (its response has a `workReminders` part), so a reminder can arrive up to 10 minutes late. Each one is sent once. Lease reminders are the `tersewa` part of it; `areaPoints` tells how many areas Peta Listing still has to look up. The same job checks Kebutuhan Buyer right after the listing import (the `buyerMatches` part); when neither the needs nor the listings changed since the last check, it only turns off expired needs (`unchanged: true`).
+
+### Target (`FEATURE_TARGET`)
+
+An agent types one number, the total transaction value of the year. It is locked at once and stays so until 31 December; the next year's can be set from December on. `SUPER_CODES` can unlock an agent's total after a typing mistake: they see who has a goal and who does not, never what it is. After that the agent locks it again and the months keep their shares.
+
+The value per month or quarter can be moved; the difference goes to other months that are not over, so the year always adds up to the total. The targets for closings, leads, surveys and listings can be typed in, or worked out from four answers ("Hitung"): average value per closing, surveys per closing, surveys out of 10 leads, and listings per month. Months gone by never change.
+
+What was done is never typed in on this page: listings, surveys and Lead Baru come from Aktivitas, closings and their value from Closing. Lead Baru does not count for Skor. When two agents close together each gets the full value, so the values of all agents added up are not the office's turnover. A rental counts with its contract value. Lowering a day's closings in Koreksi does not remove its value: Closing marks it, to be deleted there.
+
+### Coach AI (`FEATURE_COACH`)
+
+Starts with six questions the app asks itself (no AI needed), proposes targets from the first three, and changes them only after Pakai. Then the agent can chat. Every answer ends with one action.
+
+What is sent to the provider: the agent's target numbers, their answers to the six questions and the last 10 messages. Not sent: the agent's name or code, and nothing from Leads, Pemilik or Jadwal Survey. Phone numbers, email addresses, ID numbers, the names on the agent's own Leads, surveys, Kebutuhan Buyer and Pemilik, and names after Pak, Bu, Mas and so on are replaced in the text before it is sent or stored ([`lib/redact.js`](lib/redact.js)). A name that is none of these can still get through, which is why the page asks agents not to type any.
+
+`SUPER_CODES` see the number of messages per day, how many went to the fallback and how many failed on a limit ("Pemakaian AI"), not the chats. Each chat keeps its last 200 messages.
+
+Set it up in `.env`, then restart:
+
+1. Cloudflare: create a free account, open Workers AI → Use REST API, create an API token and note the Account ID. Put the ID in `AI_BASE_URL` and the token in `AI_API_KEY`; take `AI_MODEL` from `.env.example`. On the Workers Free plan the daily quota stops at its limit and is not billed; it starts again at 00:00 UTC (07:00 WIB).
+2. Groq, as the fallback: create an API key at console.groq.com and fill in the three `AI_FALLBACK_` settings and `AI_FALLBACK_EXTRA_JSON` from `.env.example`.
+
+The fallback answers when the main provider is out of quota, busy, slow or refuses. One that is out of quota is asked again after 15 minutes. Any other provider with an OpenAI compatible API works the same way; free quotas and model names change, so check the provider's own page.
 
 ### Peta Listing (`FEATURE_PETA`)
 
