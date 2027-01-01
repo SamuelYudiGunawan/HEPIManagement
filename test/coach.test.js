@@ -67,10 +67,23 @@ test("the AI is told not to invent offers or app features", () => {
 test("the AI is asked for a full answer, with questions first only when something is missing", () => {
   [false, true].forEach((withLeads) => {
     const text = coach.systemPrompt(viewOf({}), withLeads);
-    assert.match(text, /250 sampai 450 kata/);
+    assert.match(text, /350 sampai 650 kata/);
     assert.doesNotMatch(text, /paling banyak 150 kata|Jangan memberi daftar tips/);
     assert.match(text, /tidak menunggu pertanyaanmu dijawab/);
     // The example has to end the way every answer does.
     assert.match(text, /\nTindakan: Kirim pertanyaan "bagian mana[^\n]*\n\nDATA AGEN\n/);
   });
+});
+
+test("Claude gets the property knowledge, a spare does not, and every agent shares the first part", () => {
+  const one = coach.systemParts(viewOf({}), true, true);
+  const two = coach.systemParts(viewOf({ lead: open(63, 14.2) }), true, true);
+  assert.strictEqual(one[0], two[0]);
+  assert.notStrictEqual(one[1], two[1]);
+  assert.match(one[0], /PENGETAHUAN PROPERTI/);
+  assert.match(one[0], /FAKTA rumah -> MANFAAT/);
+  assert.match(one[0], /5% x \(harga - Rp80 juta\)/);
+  assert.match(one[1], /^DATA AGEN\n/);
+  const spare = coach.systemPrompt(viewOf({}), false, false);
+  assert.doesNotMatch(spare, /PENGETAHUAN PROPERTI/);
 });

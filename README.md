@@ -412,6 +412,8 @@ What was done is never typed in on this page: listings, surveys and Lead Baru co
 
 Starts with six questions the app asks itself (no AI needed), proposes targets from the first three, and changes them only after Pakai. Then the agent can chat. Every answer ends with one action.
 
+What Claude knows about property (value and price, Semarang, papers, tax, KPR, negotiating) is in [`lib/propertyKnowledge.js`](lib/propertyKnowledge.js), with its sources and the date they were checked. Rates and rules in it change: go through the list at the top of that file at least once a year. A spare provider does not get it. An agent can paste the text of a listing into the chat (3,000 characters) to have its strong points explained; Coach AI does not look listings up itself.
+
 What is sent: the agent's target numbers, their answers to the six questions and the last 10 messages, without the agent's name or code. With Tanya Leads, Claude can also look up the agent's own leads (see "AI"). Each chat keeps its last 200 messages. `SUPER_CODES` see counts and costs, never a chat.
 
 ### AI

@@ -166,3 +166,18 @@ test("the limit counts every feature together, and a failed question is free", a
   await coach.send("AAA", { teks: "halo" });
   await assert.rejects(coach.send("AAA", { teks: "halo" }), (err) => err.statusCode === 429 && /Batas 2/.test(err.message));
 });
+
+test("a pasted listing reaches Claude with the property knowledge, without the phone number", async (t) => {
+  const { claude, coach } = await setup(t);
+  const listing = "Dijual rumah Banyumanik, 7 menit ke tol, LT 120, harga 1,5 M. " + "Lingkungan tenang. ".repeat(100) + "Hubungi 081299998888";
+  await coach.send("AAA", { teks: "klien bilang kemahalan, ini listingnya: " + listing });
+  await coach.send("AAA", { analisis: true });
+  const [chat, strategy] = claude.bodies;
+  assert.strictEqual(chat.system.length, 2);
+  assert.match(chat.system[0].text, /PENGETAHUAN PROPERTI/);
+  assert.match(chat.system[1].text, /^DATA AGEN/);
+  assert.match(JSON.stringify(chat.messages), /7 menit ke tol/);
+  assert.ok(!claude.sent().includes("081299998888"));
+  assert.match(strategy.system[0].text, /PENGETAHUAN PROPERTI/);
+  assert.match(JSON.stringify(strategy.messages), /5 sampai 7 langkah bernomor/);
+});
