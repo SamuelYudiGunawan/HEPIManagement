@@ -27,3 +27,39 @@ test("turns alternate and start with the agent, as some models require", () => {
   ]);
   assert.deepStrictEqual(turns, [{ role: "user", content: "A" }, { role: "assistant", content: "B\n\nC" }, { role: "user", content: "D" }]);
 });
+
+test("reads the working days, not the hours", () => {
+  [["7 hari, 8-12 jam", 7], ["5-6 hari seminggu", 6], ["enam hari, 1 hari 8 jam", 6], ["setiap hari", null], ["8 jam sehari", null], ["belum tahu", null], [undefined, null]]
+    .forEach(([text, n]) => assert.strictEqual(coach.workDays(text), n, String(text)));
+});
+
+function viewOf(items, profil) {
+  const all = Object.assign({}, ...["nilai", "closing", "lead", "survey", "listing"].map((name) => ({ [name]: { target: null, realisasi: 0, sisa: null, persen: null, perMinggu: null } })), items);
+  const period = { label: "Januari", items: all };
+  return { tahun: 2027, today: "2027-01-01", nilaiAktif: true, bulan: period, kuartal: null, setahun: period, profil: profil || {} };
+}
+const open = (target, perMinggu) => ({ target, realisasi: 0, sisa: target, persen: 0, perMinggu });
+
+test("the AI gets this week's numbers ready made, rounded up", () => {
+  const view = viewOf({ closing: open(2, 0.45), lead: open(63, 14.2), survey: open(25, 5.6), listing: { target: 4, realisasi: 4, sisa: 0, persen: 100, perMinggu: 0 } },
+    { wawancara: { selesai: true, angka: {}, teks: { waktu: "7 hari, 8-12 jam" } } });
+  const text = coach.systemPrompt(view);
+  assert.match(text, /- Lead: 15 minggu ini, sekitar 3 per hari kerja/);
+  assert.match(text, /- Survei: 6 minggu ini\n/);
+  assert.match(text, /- Closing: 1 tiap 2 minggu/);
+  assert.match(text, /- Listing baru: target bulan ini sudah tercapai/);
+  // One number for each measure: the exact one would contradict the rounded one.
+  assert.doesNotMatch(text, /14,2|5,6/);
+});
+
+test("a target that is not set is called that, not zero", () => {
+  const text = coach.systemPrompt(viewOf({ nilai: open(2500000000, 560000000) }));
+  assert.match(text, /- Lead: target belum diatur/);
+  assert.doesNotMatch(text, /null|undefined|NaN/);
+});
+
+test("the AI is told not to invent offers or app features", () => {
+  const text = coach.systemPrompt(viewOf({}));
+  assert.match(text, /bonus, diskon, hadiah, cashback, promo/);
+  assert.match(text, /tidak mengirim pesan ke klien/);
+});
