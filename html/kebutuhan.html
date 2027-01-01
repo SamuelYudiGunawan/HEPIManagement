@@ -391,8 +391,8 @@
     return fillLeadSelect(need.leadId || null);
   }
 
-  // A lead's wishes as a new need: Beli -> Jual, Sewa -> Sewa, its type,
-  // area, budget and bedrooms.
+  // A lead's wishes as a new need, like needFromLead in lib/buyer.js: Beli ->
+  // Jual, and its "kriteria tambahan" as the note.
   function needFromLead(lead) {
     return {
       leadId: lead.id,
@@ -402,8 +402,11 @@
       area: lead.area || "",
       hargaMin: lead.budgetMin,
       hargaMax: lead.budgetMax,
+      ltMin: lead.ltMin,
       ktMin: parseInt(lead.kamarTidur, 10) > 0 ? parseInt(lead.kamarTidur, 10) : null,
-      catatan: ""
+      kmMin: parseInt(lead.kamarMandi, 10) > 0 ? parseInt(lead.kamarMandi, 10) : null,
+      furnished: lead.furnished || "",
+      catatan: safeStr(lead.kriteria).split("\n").map(function(line) { return line.trim(); }).filter(Boolean).join(", ")
     };
   }
 

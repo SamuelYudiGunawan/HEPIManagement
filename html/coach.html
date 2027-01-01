@@ -183,8 +183,8 @@
 
   function usageHtml() {
     return '<details class="coUsage"><summary>Pemakaian AI</summary><p class="coHint">14 hari terakhir, semua agen. Hanya jumlah, tanpa isi chat.</p>'
-      + (D.pemakaian.length ? '<table class="coTable"><thead><tr><th>Tanggal</th><th>Agen</th><th>Pesan</th><th>Lewat cadangan</th><th>Gagal karena limit</th></tr></thead><tbody>' + D.pemakaian.map(function(r) {
-        return '<tr><td>' + Number(r.tanggal.slice(8)) + '/' + Number(r.tanggal.slice(5, 7)) + '</td><td>' + num(r.agen) + '</td><td>' + num(r.pesan) + '</td><td>' + num(r.cadangan) + '</td><td>' + num(r.ditolak) + '</td></tr>';
+      + (D.pemakaian.length ? '<table class="coTable"><thead><tr><th>Tanggal</th><th>Agen</th><th>Pesan</th><th>Isi filter</th><th>Lewat cadangan</th><th>Gagal karena limit</th></tr></thead><tbody>' + D.pemakaian.map(function(r) {
+        return '<tr><td>' + Number(r.tanggal.slice(8)) + '/' + Number(r.tanggal.slice(5, 7)) + '</td><td>' + num(r.agen) + '</td><td>' + num(r.pesan) + '</td><td>' + num(r.isiFilter) + '</td><td>' + num(r.cadangan) + '</td><td>' + num(r.ditolak) + '</td></tr>';
       }).join("") + '</tbody></table>' : '<p class="coHint" style="margin-top:8px;">Belum ada pemakaian.</p>') + '</details>';
   }
 

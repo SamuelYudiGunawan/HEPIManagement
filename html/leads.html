@@ -16,6 +16,7 @@
   <script src="/js/push-client.js"></script>
   <script src="/js/textsize.js"></script>
   <script src="/js/contact-pick.js"></script>
+  <script src="/js/broadcast.js"></script>
   <script>
     try {
       var _hepiText = localStorage.getItem("hepi_textSize");
@@ -93,6 +94,14 @@
     .ldDialog h2 { margin: 0; }
     .ldDialog .ldBottom { margin-top: 16px; }
     .ldDialog input { width: 100%; box-sizing: border-box; margin-top: 10px; }
+    .ldNeed { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; color: #00695c; }
+    .ldNeed input { width: auto; flex: none; margin-top: 3px; }
+    .ldNeed small { display: block; font-weight: 500; color: #546e7a; margin-top: 2px; }
+    .ldClosedNeed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #fff8e1; color: #6d4c00; font-size: 0.92em; }
+    .ldClosedNeed button { width: auto; padding: 6px 12px; font-size: 0.92em; border-radius: 8px; }
+    .ldDialog textarea { width: 100%; box-sizing: border-box; height: 42vh !important; min-height: 180px !important; max-height: 340px; margin-top: 10px; line-height: 1.45; resize: vertical; }
+    .ldDialog .ldWa { display: inline-flex; align-items: center; padding: 9px 16px; border-radius: 8px; font-weight: 700; text-decoration: none; }
+    .ldWarn { margin-top: 8px; color: #b3261e; font-size: 0.9em; font-weight: 600; }
     .ldPick { width: auto; justify-self: start; padding: 8px 14px; background: #fff; color: #0d47a1; border: 1px solid #90caf9; }
   </style>
 </head>
@@ -123,6 +132,21 @@
         <button type="button" id="btnBatal">SIMPAN</button>
         <button type="button" class="ldGhost" id="btnBatalSkip">Batal tanpa alasan</button>
         <button type="button" class="ldGhost" id="btnBatalClose">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="groupModal" class="sold-modal" role="dialog" aria-modal="true" aria-labelledby="groupTitle">
+    <div class="sold-box ldDialog">
+      <h2 id="groupTitle">Kirim ke Grup Buyer</h2>
+      <div class="ldPrivacy">Nama, nomor HP, dan catatan buyer tidak ikut. Teksnya boleh diubah dulu.</div>
+      <textarea id="groupText" maxlength="3000" aria-label="Teks untuk grup"></textarea>
+      <div id="groupWarn" class="ldWarn" role="status"></div>
+      <div class="ldPrivacy">WhatsApp akan terbuka. Pilih grup buyer kantor, lalu kirim.</div>
+      <div class="ldBottom">
+        <a id="btnGroupWa" class="ldWa" target="_blank" rel="noopener">💬 Buka WhatsApp</a>
+        <button type="button" class="ldGhost" id="btnGroupCopy">Salin teks</button>
+        <button type="button" class="ldGhost" id="btnGroupClose">Tutup</button>
       </div>
     </div>
   </div>
@@ -171,14 +195,22 @@
         <div class="specGroup"><div class="specLabel">Tipe</div><select id="fTipe"></select></div>
         <div class="specGroup"><div class="specLabel">Area</div><input id="fArea" maxlength="160" placeholder="Darmo, Citraland..."></div>
         <div class="specGroup"><div class="specLabel">Kamar tidur</div><input id="fKt" maxlength="8" inputmode="numeric" placeholder="3"></div>
+        <div class="specGroup"><div class="specLabel">Kamar mandi</div><input id="fKm" maxlength="8" inputmode="numeric" placeholder="2"></div>
+        <div class="specGroup"><div class="specLabel">Luas tanah minimal (m²)</div><input id="fLt" maxlength="10" inputmode="numeric" placeholder="120"></div>
+        <div class="specGroup"><div class="specLabel">Furnished</div>
+          <select id="fFurnished"><option value="">Bebas</option><option value="Ya">Ya</option><option value="Semi">Semi</option><option value="Tidak">Tidak</option></select></div>
         <div class="specGroup"><div class="specLabel">Budget minimal (juta)</div><input id="fMin" inputmode="decimal" maxlength="16" placeholder="Harga Min (juta)"><div class="ldHint" id="fMinHint"></div></div>
         <div class="specGroup"><div class="specLabel">Budget maksimal (juta)</div><input id="fMax" inputmode="decimal" maxlength="16" placeholder="Harga Max (juta)"><div class="ldHint" id="fMaxHint"></div></div>
         <div class="specGroup"><div class="specLabel">Status</div><select id="fStatus"></select></div>
         <div class="specGroup" id="fAlasanGroup" style="display:none;"><div class="specLabel">Alasan batal</div><select id="fAlasan"></select>
           <input id="fAlasanLain" maxlength="255" autocomplete="off" placeholder="Tulis alasannya" aria-label="Alasan batal lainnya" style="display:none;"></div>
         <div class="specGroup"><div class="specLabel">Follow-up berikutnya</div><input id="fFollow" type="date"></div>
-        <div class="specGroup ldFull"><div class="specLabel">Catatan kebutuhan</div><textarea id="fCatatan" maxlength="5000" class="ldTextarea"></textarea></div>
+        <div class="specGroup ldFull"><div class="specLabel">Kriteria tambahan</div><textarea id="fKriteria" maxlength="1000" class="ldTextarea" placeholder="Ada AC&#10;Ada taman&#10;Tidak jauh dari jalan raya"></textarea>
+          <div class="ldHint">Satu baris satu kriteria. Ikut terkirim saat kamu kirim ke grup buyer.</div></div>
+        <div class="specGroup ldFull"><div class="specLabel">Catatan pribadi</div><textarea id="fCatatan" maxlength="5000" class="ldTextarea"></textarea>
+          <div class="ldHint">Hanya untuk kamu, tidak ikut ke grup.</div></div>
         <label class="ldCheck ldFull"><input id="fHot" type="checkbox"> 🔥 Tandai HOT</label>
+        <label class="ldNeed ldFull" id="needBox" style="display:none;"><input id="fNeed" type="checkbox"><span>🎯 Buatkan juga Kebutuhan Buyer<small id="needHint"></small></span></label>
       </div>
       <div class="ldBottom">
         <button id="btnSave" type="button" onclick="saveLead()">SIMPAN</button>
@@ -290,7 +322,7 @@
 
   function matches(lead, q) {
     if (!q) return true;
-    const hay = [lead.nama, lead.hp, lead.area, lead.tipe, lead.sumber, lead.catatan, STATUS_LABELS[lead.status]].join(" ").toLowerCase();
+    const hay = [lead.nama, lead.hp, lead.area, lead.tipe, lead.sumber, lead.kriteria, lead.catatan, STATUS_LABELS[lead.status]].join(" ").toLowerCase();
     return q.split(/\s+/).every(function(w) { return hay.indexOf(w) >= 0; });
   }
 
@@ -385,6 +417,68 @@
     return !!(session && session.features && session.features.buyer === true);
   }
 
+  // Kebutuhan Buyer: a push whenever a new listing matches this lead. Once it
+  // has one, the button opens that one instead of making another.
+  function needHtml(l) {
+    if (!buyerOn()) return "";
+    const need = (l.needs || [])[0];
+    return '<a class="ldOffer ldOfferAlt" target="_top" href="/kebutuhan#' + (need ? "k" + need.id + '">🎯 Lihat kebutuhan buyer (' + (need.aktif ? "aktif" : "nonaktif") + ')'
+      : 'baru/lead/' + l.id + '">🎯 Simpan sebagai kebutuhan buyer') + '</a>';
+  }
+
+  function activeNeeds(l) { return (l.needs || []).filter(function(n) { return n.aktif; }); }
+
+  // A lead that is done still gets pushes while its need is active.
+  function closedNeedHtml(l) {
+    return !isOpen(l) && activeNeeds(l).length
+      ? '<div class="ldClosedNeed"><span>Lead ini sudah ' + escapeHtml(STATUS_LABELS[l.status]) + ', tapi kebutuhan buyernya masih aktif.</span>'
+        + '<button type="button" class="ldGhost" id="btnNeedOff">Matikan</button></div>'
+      : "";
+  }
+
+  function turnNeedsOff() {
+    $("btnNeedOff").disabled = true;
+    Promise.all(activeNeeds(current).map(function(n) {
+      return hepiApi("/api/kebutuhan/status", { body: { id: n.id, aktif: false } });
+    })).catch(function(err) { showMessage(errText(err)); }).then(refreshDetail);
+  }
+
+  // ---- to the office's WhatsApp group ----
+
+  // WhatsApp has no way to send into a group by itself: it opens with the text
+  // and the agent picks the group.
+  function agentContact() {
+    if (window.hepiNav && hepiNav.contactText) return hepiNav.contactText();
+    const s = hepiAuth.getSession() || {};
+    return ["Hubungi " + safeStr(s.nama || s.agentCode), safeStr(s.hp)].filter(Boolean).join("\n");
+  }
+
+  function drawGroup() {
+    const text = $("groupText").value.trim();
+    const noHp = !safeStr((hepiAuth.getSession() || {}).hp).trim() && !/\d{4}[-. ]?\d{3}/.test(text);
+    $("groupWarn").textContent = [hepiBroadcast.leaks(text, current),
+      noHp ? "Nomor HP kamu belum ada di Data Agen. Tulis nomormu di teks, atau minta admin mengisinya." : ""].filter(Boolean).join(" ");
+    $("btnGroupWa").href = "https://wa.me/?text=" + encodeURIComponent(text);
+  }
+
+  function openGroup() {
+    $("groupText").value = hepiBroadcast.text(current, agentContact());
+    drawGroup();
+    $("groupModal").style.display = "block";
+  }
+
+  function closeGroup() { $("groupModal").style.display = "none"; }
+
+  function copyGroup() {
+    const done = function() { $("btnGroupCopy").textContent = "Tersalin ✓"; setTimeout(function() { $("btnGroupCopy").textContent = "Salin teks"; }, 2000); };
+    const byHand = function() {
+      $("groupText").select();
+      if (document.execCommand("copy")) done(); else showMessage("Gagal menyalin. Blok teksnya, lalu salin manual.");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText($("groupText").value.trim()).then(done, byHand);
+    else byHand();
+  }
+
   function infoCell(label, value) {
     return value ? '<div><span>' + escapeHtml(label) + '</span>' + escapeHtml(value) + '</div>' : '';
   }
@@ -446,11 +540,15 @@
         }).join("") + '</div>'
       + (l.status === "batal" ? '<div class="ldBatal">Alasan batal: <b>' + escapeHtml(l.alasanBatal || "belum diisi") + '</b>'
         + '<button type="button" class="ldGhost" id="btnAlasan">' + (l.alasanBatal ? "Ubah" : "Isi") + '</button></div>' : '')
+      + closedNeedHtml(l)
       + '<div class="ldInfo">'
       + infoCell("Kebutuhan", wants) + infoCell("Tipe", l.tipe) + infoCell("Area", l.area)
       + infoCell("Budget", budgetText(l)) + infoCell("Kamar tidur", l.kamarTidur)
+      + infoCell("Kamar mandi", l.kamarMandi) + infoCell("Luas tanah", l.ltMin ? "min " + Number(l.ltMin).toLocaleString("id-ID") + " m²" : "") + infoCell("Furnished", l.furnished)
       + '</div>'
-      + (l.catatan ? '<div class="ldNoteText">' + escapeHtml(l.catatan) + '</div>' : '')
+      + (l.kriteria ? '<div class="ldNoteText">' + escapeHtml(l.kriteria) + '</div>' : '')
+      + (isOpen(l) ? '<button type="button" class="ldOffer" id="btnGroup">📣 Kirim ke Grup Buyer</button>' : '')
+      + (l.catatan ? '<div class="ldSection">Catatan pribadi</div><div class="ldNoteText">' + escapeHtml(l.catatan) + '</div>' : '')
       + '<div class="ldSection">Follow-up berikutnya</div>'
       + '<div class="ldFollow">'
       + '<input id="dFollow" type="date" value="' + escapeHtml(l.nextFollowup) + '">'
@@ -468,8 +566,7 @@
       // Cari Listing with the filters filled from this lead; each card
       // there gets a Tawarkan button.
       + '<a class="ldOffer" target="_top" href="/?tawarkan=' + l.id + '">🔎 Cari & tawarkan listing</a>'
-      // Kebutuhan Buyer: a push whenever a new listing matches this lead.
-      + (buyerOn() ? '<a class="ldOffer ldOfferAlt" target="_top" href="/kebutuhan#baru/lead/' + l.id + '">🎯 Simpan sebagai kebutuhan buyer</a>' : '')
+      + needHtml(l)
       + surveysHtml(l)
       + '<div class="ldSection">Riwayat</div>'
       + '<div class="ldTimeline">' + (l.notes || []).map(function(n) {
@@ -485,6 +582,8 @@
     $("dFollow").addEventListener("change", function() { setFollowDate(this.value); });
     if ($("btnFollowDone")) $("btnFollowDone").addEventListener("click", finishFollow);
     if ($("btnAlasan")) $("btnAlasan").addEventListener("click", openBatal);
+    if ($("btnNeedOff")) $("btnNeedOff").addEventListener("click", turnNeedsOff);
+    if ($("btnGroup")) $("btnGroup").addEventListener("click", openGroup);
     $("btnDelete").addEventListener("click", deleteLead);
   }
 
@@ -677,6 +776,10 @@
     fillTipe(lead.tipe || "");
     $("fArea").value = lead.area || "";
     $("fKt").value = lead.kamarTidur || "";
+    $("fKm").value = lead.kamarMandi || "";
+    $("fLt").value = lead.ltMin || "";
+    $("fFurnished").value = lead.furnished || "";
+    $("fKriteria").value = lead.kriteria || "";
     $("fMin").value = rupiahToJuta(lead.budgetMin);
     $("fMax").value = rupiahToJuta(lead.budgetMax);
     $("fStatus").innerHTML = STATUSES.map(function(s) { return '<option value="' + s + '">' + STATUS_LABELS[s] + '</option>'; }).join("");
@@ -692,6 +795,22 @@
     budgetHint($("fMin"), $("fMinHint"));
     budgetHint($("fMax"), $("fMaxHint"));
     $("btnSave").dataset.id = lead.id ? String(lead.id) : "";
+    $("fNeed").checked = true;
+    drawNeed();
+  }
+
+  // Only for a new lead that is still open. Says what is missing before the
+  // agent saves; the lead itself can always be saved.
+  function needMissing() {
+    if (!$("fKebutuhan").value) return "Pilih Beli atau Sewa dulu.";
+    if (!$("fArea").value.trim() && !$("fTipe").value && !jutaToRupiah($("fMax").value)) return "Isi area, tipe, atau budget maksimal dulu.";
+    return "";
+  }
+  function drawNeed() {
+    const on = !$("btnSave").dataset.id && buyerOn() && OPEN.indexOf($("fStatus").value) >= 0;
+    $("needBox").style.display = on ? "" : "none";
+    const missing = $("fNeed").checked ? needMissing() : "";
+    $("needHint").textContent = missing ? "Belum bisa dibuat: " + missing : "Kamu dapat notifikasi begitu ada listing yang cocok.";
   }
 
   function drawAlasan() {
@@ -709,6 +828,10 @@
       tipe: $("fTipe").value,
       area: $("fArea").value.trim(),
       kamarTidur: $("fKt").value.trim(),
+      kamarMandi: $("fKm").value.trim(),
+      ltMin: $("fLt").value.trim(),
+      furnished: $("fFurnished").value,
+      kriteria: $("fKriteria").value.trim(),
       budgetMin: jutaToRupiah($("fMin").value),
       budgetMax: jutaToRupiah($("fMax").value),
       status: $("fStatus").value,
@@ -718,12 +841,14 @@
       hot: $("fHot").checked
     };
     if (id) body.id = Number(id);
+    else body.buatKebutuhan = $("needBox").style.display !== "none" && $("fNeed").checked;
     if (!body.nama) return showMessage("Isi nama lead.");
     $("btnSave").disabled = true;
     hepiApi("/api/leads/save", { body: body }).then(function(res) {
       $("btnSave").disabled = false;
       loadList();
       location.replace("#lead/" + res.id);
+      if (res.kebutuhanBuyer && !res.kebutuhanBuyer.id) showMessage("Lead tersimpan. Kebutuhan Buyer belum dibuat. " + res.kebutuhanBuyer.alasan);
     }).catch(function(err) {
       $("btnSave").disabled = false;
       showMessage(errText(err));
@@ -783,7 +908,11 @@
   $("btnBatal").addEventListener("click", saveBatal);
   $("btnBatalSkip").addEventListener("click", function() { sendBatal(""); });
   $("btnBatalClose").addEventListener("click", closeBatal);
-  $("fStatus").addEventListener("change", drawAlasan);
+  $("btnGroupClose").addEventListener("click", closeGroup);
+  $("btnGroupCopy").addEventListener("click", copyGroup);
+  $("groupText").addEventListener("input", drawGroup);
+  $("fStatus").addEventListener("change", function() { drawAlasan(); drawNeed(); });
+  ["fKebutuhan", "fTipe", "fArea", "fMax", "fNeed"].forEach(function(id) { $(id).addEventListener("input", drawNeed); });
   $("fAlasan").addEventListener("change", function() {
     drawAlasan();
     if (this.value === ALASAN_LAIN) $("fAlasanLain").focus();

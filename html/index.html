@@ -107,6 +107,20 @@
   .todayReviewBtn.active { background: #0d47a1; }
   .hotFilterBtn { color: #b45309 !important; }
   .hotFilterBtn.active { background: #b45309; color: #fff !important; }
+  /* Isi filter dengan AI */
+  .aiFill textarea {
+    width: 100%; box-sizing: border-box; display: block; min-height: 84px; padding: 12px 14px; border: 1px solid #cfd8e3; border-radius: 12px;
+    font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; background: #fff; color: #263238;
+  }
+  .aiFillRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
+  .aiFillRow button { width: auto !important; min-height: 42px; padding: 10px 18px !important; font-size: 15px !important; border-radius: 10px !important; }
+  .aiFillHint { flex: 1 1 200px; font-size: 13px; line-height: 1.4; color: #546e7a; }
+  .aiFillResult { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: #eef5ff; color: #263238; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .aiFillResult.bad { background: #fdecea; color: #8c1d18; }
+  html[data-text-size="large"] .aiFill textarea, html[data-text-size="large"] .aiFillResult { font-size: 18px; }
+  html[data-text-size="large"] .aiFillHint { font-size: 15px; }
+  html[data-text-size="xlarge"] .aiFill textarea, html[data-text-size="xlarge"] .aiFillResult { font-size: 21px; }
+  html[data-text-size="xlarge"] .aiFillHint { font-size: 18px; }
   .petaBtn { background: #fff; color: #1565c0; border: 2px solid #90caf9; box-shadow: none; }
   .petaBtn:hover { background: #e3f0ff; transform: none; }
   .reviewFilterButtons { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -1963,6 +1977,16 @@
   </div>
 
   <div class="filters">
+    <div class="filterBox aiFill" id="aiFillBox" style="display:none;">
+      <div class="filterTitle">Isi Filter dengan AI</div>
+      <textarea id="aiFillText" maxlength="1500" rows="3" aria-label="Kebutuhan buyer" placeholder="Tempel kebutuhan buyer di sini. Contoh: cari sewa rumah di BSB, 2 kamar, furnished, budget 250jt"></textarea>
+      <div class="aiFillRow">
+        <button type="button" id="aiFillBtn" onclick="fillFromText()">✨ Isi Filter</button>
+        <span class="aiFillHint">Nomor HP dan nama yang dikenali disamarkan sebelum dikirim ke AI.</span>
+      </div>
+      <div class="aiFillResult" id="aiFillResult" role="status" style="display:none;"></div>
+    </div>
+
     <div class="filterBox">
       <div class="filterTitle">Cari Properti</div>
       <div class="filterRow">
@@ -3906,22 +3930,75 @@
       if (holder.firstElementChild) card.replaceWith(holder.firstElementChild);
     }
 
-    // Filters from what the lead wants: Beli -> Jual, Sewa -> Sewa, the
-    // area as the search words, the budget widened by 30% each way, and
-    // at least the lead's number of bedrooms.
-    function leadFilterState(lead) {
+    // An empty search with a budget, in juta, widened by 30% each way.
+    function budgetFilterState(min, max) {
       const state = {};
       PLAIN_FILTER_IDS.concat(CSELECT_FILTER_IDS).forEach(function(id) { state[id] = ""; });
       const juta = function(rupiah, round) { return Number(Math.max(1, round(rupiah / 1e6))).toLocaleString("id-ID"); };
+      if (min) state.hargaMin = juta(min * (1 - OFFER_PRICE_TOLERANCE), Math.floor);
+      if (max) state.hargaMax = juta(max * (1 + OFFER_PRICE_TOLERANCE), Math.ceil);
+      return state;
+    }
+
+    // ---------- Isi filter dengan AI ----------
+    // The AI only reads the text (lib/filterAi.js); the agent sees what was
+    // filled in, can change it, and searches as always.
+    function fillFromText() {
+      const text = $("aiFillText").value.trim();
+      const btn = $("aiFillBtn");
+      const show = function(html, bad) {
+        $("aiFillResult").innerHTML = html;
+        $("aiFillResult").classList.toggle("bad", !!bad);
+        $("aiFillResult").style.display = "";
+      };
+      if (!text) { $("aiFillText").focus(); return show("Tulis atau tempel kebutuhannya dulu.", true); }
+      btn.disabled = true;
+      btn.textContent = "⏳ Membaca...";
+      hepiApi("/api/filter-ai", { body: { teks: text } }).then(function(res) {
+        const f = res.filter || {};
+        const rest = (res.lainnya || []).length ? "<br><b>Cek sendiri, tidak ada filternya:</b> " + escapeHtml(res.lainnya.join(", ")) : "";
+        if (!Object.keys(f).length) return show("Tidak ada yang bisa diisi ke filter. Tulis area, tipe, budget, atau jumlah kamarnya." + rest, true);
+        const state = budgetFilterState(f.hargaMin, f.hargaMax);
+        const sort = $("sort").value;
+        const done = [f.kategori, f.tipe ? f.tipe.split(",").join(", ") : "", f.area];
+        ["kategori", "tipe", "hadap", "furnished"].forEach(function(id) { state[id] = f[id] || ""; });
+        state.keyword = f.area || "";
+        state.sort = sort;
+        [["lt", "LT", " m²"], ["lb", "LB", " m²"], ["kt", "KT", ""], ["km", "KM", ""]].forEach(function(x) {
+          const a = f[x[0] + "Min"], b = f[x[0] + "Max"];
+          if (a) state[x[0] + "Min"] = String(a);
+          if (b) state[x[0] + "Max"] = String(b);
+          if (a || b) done.push(x[1] + " " + (a && b ? a + "–" + b : a ? "min " + a : "maks " + b) + x[2]);
+        });
+        if (f.hadap) done.push("Hadap " + f.hadap.split(",").join(", "));
+        if (f.furnished) done.push("Furnished: " + f.furnished);
+        const price = [state.hargaMin ? "mulai " + state.hargaMin + " juta" : "", state.hargaMax ? "maks " + state.hargaMax + " juta" : ""].filter(Boolean).join(", ");
+        if (price) done.push("Harga " + price + " (budget dilonggarkan 30%)");
+        applyFilterState(state);
+        show("<b>Terisi:</b> " + escapeHtml(done.filter(Boolean).join(" · ")) + rest + "<br>Periksa filternya, lalu tekan <b>CARIIN LISTING DONG</b>.");
+      }).catch(function(err) {
+        show(escapeHtml(err && err.message ? err.message : String(err)), true);
+      }).then(function() {
+        btn.disabled = false;
+        btn.textContent = "✨ Isi Filter";
+      });
+    }
+
+    // Filters from what the lead wants: Beli -> Jual, Sewa -> Sewa, the
+    // area as the search words, the budget widened by 30% each way, and
+    // at least the lead's rooms and land.
+    function leadFilterState(lead) {
+      const state = budgetFilterState(lead.budgetMin, lead.budgetMax);
       const tipeOk = Array.from(document.querySelectorAll('.cselect[data-cid="tipe"] .cselect-opt'))
         .some(function(o) { return o.dataset.val && o.dataset.val === lead.tipe; });
       state.keyword = safeStr(lead.area).trim();
       state.kategori = lead.kebutuhan === "beli" ? "Jual" : (lead.kebutuhan === "sewa" ? "Sewa" : "");
       state.tipe = tipeOk ? lead.tipe : "";
-      if (lead.budgetMin) state.hargaMin = juta(lead.budgetMin * (1 - OFFER_PRICE_TOLERANCE), Math.floor);
-      if (lead.budgetMax) state.hargaMax = juta(lead.budgetMax * (1 + OFFER_PRICE_TOLERANCE), Math.ceil);
-      const kt = parseInt(safeStr(lead.kamarTidur), 10);
-      if (kt > 0) state.ktMin = String(kt);
+      [["ktMin", lead.kamarTidur], ["kmMin", lead.kamarMandi], ["ltMin", lead.ltMin]].forEach(function(x) {
+        const n = parseInt(safeStr(x[1]), 10);
+        if (n > 0) state[x[0]] = String(n);
+      });
+      state.furnished = lead.furnished || "";
       return state;
     }
 
@@ -5190,6 +5267,7 @@
           loadTodayReviewItems();
           loadFavorites();
           if (hepiAuth.hasFeature("peta")) $("btnPeta").style.display = "";
+          if (hepiAuth.hasFeature("filterAi")) $("aiFillBox").style.display = "";
         }
         // Cards carry buttons that depend on who is signed in, so cards
         // already on screen are drawn again; nothing is drawn otherwise.

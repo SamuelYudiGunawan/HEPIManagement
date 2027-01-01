@@ -387,6 +387,7 @@ Except for Kalkulator KPR, they need MySQL (any of the three storage switches se
 | `FEATURE_TARGET` | **Target**: each agent's own goal for a year, and how far they are (see below). Adds Lead Baru to Aktivitas and Koreksi. |
 | `FEATURE_CLOSING_NILAI` | **Nilai transaksi** on Closing: the value and Jual/Sewa of each closing, and a list of the closings from 2027 on to fill in or correct one later. Target counts it. `off`: Target shows the value as not counted. |
 | `FEATURE_COACH` | **Coach AI**: a chat about the agent's own Target (see below). |
+| `FEATURE_FILTER_AI` | **Isi Filter dengan AI** on Cari Listing: an agent pastes what a buyer wants and the AI fills in the filters (see below). Shown only when an AI is set up. |
 
 "Ambil dari kontak HP": on Chrome for Android, the name and number fields of Leads, Pemilik, Jadwal Survey and the Tambah Listing owner fields can be filled from the phone's contacts. Other browsers (iPhone included) have no contact picker, so the button is hidden there.
 
@@ -416,6 +417,15 @@ Set it up in `.env`, then restart:
 2. Groq, as the fallback: create an API key at console.groq.com and fill in the three `AI_FALLBACK_` settings and `AI_FALLBACK_EXTRA_JSON` from `.env.example`.
 
 The fallback answers when the main provider is out of quota, busy, slow or refuses. One that is out of quota is asked again after 15 minutes. Any other provider with an OpenAI compatible API works the same way; free quotas and model names change, so check the provider's own page.
+
+### Isi Filter dengan AI (`FEATURE_FILTER_AI`)
+
+Uses the same `AI_*` settings and quota as Coach AI; its requests have their own column in "Pemakaian AI". The AI only turns the pasted text into filters: it never sees a listing and does not search. The server ([`lib/filterAi.js`](lib/filterAi.js)) drops every number and area that is not in the text itself. The page widens the budget by 30% each way, like Kebutuhan Buyer, and shows what has no filter (AC, a garden) for the agent to check. Phone numbers and known names are replaced before the text is sent, as for Coach AI; neither the text nor the answer is kept.
+
+### From a lead to the group and to Kebutuhan Buyer
+
+- **Kirim ke Grup Buyer** on an open lead writes the office's usual message (type, area, rooms, land, "Kriteria tambahan", budget, the agent's contact text) and opens WhatsApp with it; the agent picks the group and sends. WhatsApp offers no official way to post into an existing group by itself. The buyer's name, number and "Catatan pribadi" are left out, and the page warns when they are typed in by hand.
+- **Buatkan juga Kebutuhan Buyer**, ticked on a new lead, makes the need at once. It needs Beli or Sewa and an area, a type or a maximum budget; otherwise the lead is saved without one and the page says what is missing. Changing the lead later does not change its need. On a lead that became Closing or Batal the page offers to turn an active need off.
 
 ### Peta Listing (`FEATURE_PETA`)
 

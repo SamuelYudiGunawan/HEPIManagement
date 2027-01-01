@@ -35,6 +35,7 @@ const revision = require("./lib/revision");
 const saran = require("./lib/saran");
 const buyer = require("./lib/buyer");
 const favorites = require("./lib/favorites");
+const filterAi = require("./lib/filterAi");
 const settings = require("./lib/settings");
 const corrections = require("./lib/corrections");
 const review = require("./lib/review");
@@ -132,6 +133,7 @@ function sendHtml(reply, filename) {
     .replace('src="/js/image-compress.js"', 'src="' + assetUrl("js/image-compress.js") + '"')
     .replace('src="/js/contact-pick.js"', 'src="' + assetUrl("js/contact-pick.js") + '"')
     .replace('src="/js/push-client.js"', 'src="' + assetUrl("js/push-client.js") + '"')
+    .replace('src="/js/broadcast.js"', 'src="' + assetUrl("js/broadcast.js") + '"')
     .replace('src="/js/rupiah.js"', 'src="' + assetUrl("js/rupiah.js") + '"')
     .replace('src="/js/listing-filter.js"', 'src="' + assetUrl("js/listing-filter.js") + '"')
     .replace('href="/vendor/leaflet/leaflet.css"', 'href="' + assetUrl("vendor/leaflet/leaflet.css") + '"')
@@ -1122,11 +1124,11 @@ async function build() {
     : {}, async (req) => {
     credsOrThrow();
     const { agentCode } = requireSession(req);
-    return fn(agentCode, req.body || {});
+    return fn(agentCode, req.body || {}, req.log);
   });
   leadRoute("/api/leads", (code) => leads.list(code));
   leadRoute("/api/leads/get", (code, body) => leads.get(code, body.id));
-  leadRoute("/api/leads/save", (code, body) => leads.save(code, body), 120);
+  leadRoute("/api/leads/save", (code, body, log) => leads.save(code, body, log), 120);
   leadRoute("/api/leads/hot", (code, body) => leads.setHot(code, body.id, body.hot), 120);
   leadRoute("/api/leads/status", (code, body) => leads.setStatus(code, body.id, body.status, body.alasan), 120);
   leadRoute("/api/leads/note", (code, body) => leads.addNote(code, body), 120);
@@ -1402,6 +1404,16 @@ async function build() {
   coachRoute("/api/coach/wawancara", (code, body) => coach.interview(code, body));
   coachRoute("/api/coach/pakai", (code) => coach.accept(code));
   coachRoute("/api/coach/hapus", (code) => coach.clear(code));
+
+  // ---- Isi filter dengan AI, on Cari Listing (FEATURE_FILTER_AI) ----
+
+  app.post("/api/filter-ai", {
+    config: { rateLimit: { max: 120, timeWindow: "10 minutes", groupId: "filter-ai" } }
+  }, async (req) => {
+    credsOrThrow();
+    const { agentCode } = requireSession(req);
+    return filterAi.fill(agentCode, req.body || {}, req.log);
+  });
 
   app.post("/api/form-listing/submit", {
     config: { rateLimit: { max: 10, timeWindow: "15 minutes", groupId: "form-listing-upload" } }

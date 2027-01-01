@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS hepi_listing_owners (
 
 -- alasan_batal was added later. For a table made before it:
 --   ALTER TABLE hepi_leads ADD COLUMN alasan_batal VARCHAR(255) NULL;
+--   ALTER TABLE hepi_leads ADD COLUMN kamar_mandi VARCHAR(8) NULL,
+--     ADD COLUMN lt_min INT UNSIGNED NULL, ADD COLUMN furnished VARCHAR(16) NULL,
+--     ADD COLUMN kriteria VARCHAR(1000) NULL;
 CREATE TABLE IF NOT EXISTS hepi_leads (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   agent_code VARCHAR(32) NOT NULL,
@@ -52,6 +55,10 @@ CREATE TABLE IF NOT EXISTS hepi_leads (
   created_at DATETIME(3) NOT NULL,
   updated_at DATETIME(3) NOT NULL,
   alasan_batal VARCHAR(255) NULL,
+  kamar_mandi VARCHAR(8) NULL,
+  lt_min INT UNSIGNED NULL,
+  furnished VARCHAR(16) NULL,
+  kriteria VARCHAR(1000) NULL,
   PRIMARY KEY (id),
   KEY ix_hepi_leads_agent (agent_code, updated_at),
   KEY ix_hepi_leads_followup (next_followup, agent_code)
@@ -387,5 +394,6 @@ CREATE TABLE IF NOT EXISTS hepi_coach_usage (
   pesan INT UNSIGNED NOT NULL DEFAULT 0,
   cadangan INT UNSIGNED NOT NULL DEFAULT 0,
   ditolak INT UNSIGNED NOT NULL DEFAULT 0,
+  isi_filter INT UNSIGNED NULL,
   PRIMARY KEY (usage_date, agent_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -980,7 +980,8 @@
   }
 
   // Cari Listing adds this to narratives it copies, shares and shows.
-  window.hepiNav = { contactFooter: contactFooter };
+  // contactText: the same text whether or not it is added to narratives.
+  window.hepiNav = { contactFooter: contactFooter, contactText: function () { return session ? fillContact(contactTemplate()) : ""; } };
   window.hepiCardStyle = { get: cardStyle };
 
   // Remembered from the last visit so the old links do not flash before
