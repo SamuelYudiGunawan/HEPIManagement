@@ -1,6 +1,7 @@
 // The text of "Kirim ke Grup Buyer" on Leads: what a lead is looking for, the
-// way the office writes it in its WhatsApp group, closed with the agent's own
-// contact. Never the buyer's name, phone number or the lead's notes.
+// way the office writes it in its WhatsApp group, closed with the agent's name
+// and number (not the contact text of Pengaturan, which may carry hashtags).
+// Never the buyer's name, phone number or the lead's notes.
 (function () {
   "use strict";
 
@@ -18,18 +19,25 @@
     return "Budget " + range + (lead.kebutuhan === "sewa" && lead.tipe !== "Kost" ? " / tahun" : "");
   }
 
-  function text(lead, contact) {
+  // Hubungi Samuel HEPI / 081909090605
+  function contact(agent) {
+    var name = String(agent.nama || agent.agentCode || "").replace(/\s*\bHEPI\s*$/i, "").trim();
+    var hp = digits(agent.hp);
+    return (name ? "Hubungi " + name + " HEPI" : "Hubungi HEPI") + (hp ? "\n0" + hp : "");
+  }
+
+  function text(lead, agent) {
     var want = lead.kebutuhan === "beli" ? "Beli" : lead.kebutuhan === "sewa" ? "Sewa" : "";
     var furnished = { Ya: "Furnished", Semi: "Semi Furnished", Tidak: "Tidak Furnished" };
+    var title = ["Cari", want, lead.tipe || (want ? "" : "Properti")].filter(Boolean).join(" ");
     var lines = [
-      ["Cari", want, lead.tipe || (want ? "" : "Properti")].filter(Boolean).join(" "),
       lead.area ? "Lokasi " + lead.area : "",
       lead.kamarTidur ? "Kamar Tidur Minimal " + lead.kamarTidur : "",
       lead.kamarMandi ? "Kamar Mandi Minimal " + lead.kamarMandi : "",
       lead.ltMin ? "Luas Tanah Minimal " + Number(lead.ltMin).toLocaleString("id-ID") + " m²" : ""
     ].concat(String(lead.kriteria || "").split("\n").map(function (line) { return line.trim(); }),
       [furnished[lead.furnished] || "", budget(lead)]).filter(Boolean);
-    return lines.join("\n") + (contact ? "\n\n" + contact : "");
+    return [title, lines.join("\n"), contact(agent || {})].filter(Boolean).join("\n\n");
   }
 
   function digits(value) {

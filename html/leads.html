@@ -447,12 +447,6 @@
 
   // WhatsApp has no way to send into a group by itself: it opens with the text
   // and the agent picks the group.
-  function agentContact() {
-    if (window.hepiNav && hepiNav.contactText) return hepiNav.contactText();
-    const s = hepiAuth.getSession() || {};
-    return ["Hubungi " + safeStr(s.nama || s.agentCode), safeStr(s.hp)].filter(Boolean).join("\n");
-  }
-
   function drawGroup() {
     const text = $("groupText").value.trim();
     const noHp = !safeStr((hepiAuth.getSession() || {}).hp).trim() && !/\d{4}[-. ]?\d{3}/.test(text);
@@ -462,7 +456,7 @@
   }
 
   function openGroup() {
-    $("groupText").value = hepiBroadcast.text(current, agentContact());
+    $("groupText").value = hepiBroadcast.text(current, hepiAuth.getSession() || {});
     drawGroup();
     $("groupModal").style.display = "block";
   }

@@ -53,6 +53,9 @@
     .coTable { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 0.91em; }
     .coTable th, .coTable td { padding: 7px 5px; text-align: right; border-bottom: 1px solid #e4eaf1; font-variant-numeric: tabular-nums; }
     .coTable th:first-child, .coTable td:first-child { text-align: left; }
+    .coTableWrap { overflow-x: auto; }
+    .coTable th { font-size: 0.8em; }
+    .coUsageTitle { margin: 14px 0 0; font-size: 1em; }
     .coUsage summary { min-height: 28px; cursor: pointer; font-weight: 800; color: #1565c0; }
     html[data-text-size="large"] .co { font-size: 19px; }
     html[data-text-size="xlarge"] .co { font-size: 22px; }
@@ -181,11 +184,15 @@
       + '<div class="coRow"><button type="button" class="coMain" data-act="accept">Pakai</button><button type="button" class="coPlain" data-act="restart">Ulangi pertanyaan</button></div>';
   }
 
+  function usageTable(title, rows) {
+    return '<h3 class="coUsageTitle">' + title + '</h3>'
+      + (rows.length ? '<div class="coTableWrap"><table class="coTable"><thead><tr><th>Tanggal</th><th>Agen</th><th>Jumlah</th><th>Lewat cadangan</th><th>Gagal karena limit</th></tr></thead><tbody>' + rows.map(function(r) {
+        return '<tr><td>' + Number(r.tanggal.slice(8)) + '/' + Number(r.tanggal.slice(5, 7)) + '</td><td>' + num(r.agen) + '</td><td>' + num(r.jumlah) + '</td><td>' + num(r.cadangan) + '</td><td>' + num(r.ditolak) + '</td></tr>';
+      }).join("") + '</tbody></table></div>' : '<p class="coHint">Belum ada pemakaian.</p>');
+  }
   function usageHtml() {
-    return '<details class="coUsage"><summary>Pemakaian AI</summary><p class="coHint">14 hari terakhir, semua agen. Hanya jumlah, tanpa isi chat.</p>'
-      + (D.pemakaian.length ? '<table class="coTable"><thead><tr><th>Tanggal</th><th>Agen</th><th>Pesan</th><th>Isi filter</th><th>Lewat cadangan</th><th>Gagal karena limit</th></tr></thead><tbody>' + D.pemakaian.map(function(r) {
-        return '<tr><td>' + Number(r.tanggal.slice(8)) + '/' + Number(r.tanggal.slice(5, 7)) + '</td><td>' + num(r.agen) + '</td><td>' + num(r.pesan) + '</td><td>' + num(r.isiFilter) + '</td><td>' + num(r.cadangan) + '</td><td>' + num(r.ditolak) + '</td></tr>';
-      }).join("") + '</tbody></table>' : '<p class="coHint" style="margin-top:8px;">Belum ada pemakaian.</p>') + '</details>';
+    return '<details class="coUsage"><summary>Pemakaian AI</summary><p class="coHint">14 hari terakhir, semua agen. Hanya jumlah, tanpa isi chat atau teksnya.</p>'
+      + usageTable("Chat Coach AI", D.pemakaian.chat) + usageTable("Isi Filter", D.pemakaian.filter) + '</details>';
   }
 
   function render() {

@@ -387,7 +387,9 @@ CREATE TABLE IF NOT EXISTS hepi_coach_messages (
 
 -- Per agent per (WIB) day: messages answered by the AI (pesan), how many of
 -- those by the fallback provider (cadangan), and how many were refused
--- because every quota was used up or busy (ditolak). Counts only.
+-- because every quota was used up or busy (ditolak). The same three for
+-- "Isi Filter dengan AI" are isi_filter, filter_cadangan and filter_ditolak.
+-- Counts only.
 CREATE TABLE IF NOT EXISTS hepi_coach_usage (
   usage_date DATE NOT NULL,
   agent_code VARCHAR(32) NOT NULL,
@@ -395,5 +397,7 @@ CREATE TABLE IF NOT EXISTS hepi_coach_usage (
   cadangan INT UNSIGNED NOT NULL DEFAULT 0,
   ditolak INT UNSIGNED NOT NULL DEFAULT 0,
   isi_filter INT UNSIGNED NULL,
+  filter_cadangan INT UNSIGNED NULL,
+  filter_ditolak INT UNSIGNED NULL,
   PRIMARY KEY (usage_date, agent_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

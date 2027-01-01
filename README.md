@@ -409,7 +409,7 @@ Starts with six questions the app asks itself (no AI needed), proposes targets f
 
 What is sent to the provider: the agent's target numbers, their answers to the six questions and the last 10 messages. Not sent: the agent's name or code, and nothing from Leads, Pemilik or Jadwal Survey. Phone numbers, email addresses, ID numbers, the names on the agent's own Leads, surveys, Kebutuhan Buyer and Pemilik, and names after Pak, Bu, Mas and so on are replaced in the text before it is sent or stored ([`lib/redact.js`](lib/redact.js)). A name that is none of these can still get through, which is why the page asks agents not to type any.
 
-`SUPER_CODES` see the number of messages per day, how many went to the fallback and how many failed on a limit ("Pemakaian AI"), not the chats. Each chat keeps its last 200 messages.
+`SUPER_CODES` see "Pemakaian AI", not the chats: per day the number of agents and requests, how many went to the fallback and how many failed on a limit, in one table for the chat and one for Isi Filter dengan AI. Each chat keeps its last 200 messages.
 
 Set it up in `.env`, then restart:
 
@@ -420,11 +420,11 @@ The fallback answers when the main provider is out of quota, busy, slow or refus
 
 ### Isi Filter dengan AI (`FEATURE_FILTER_AI`)
 
-Uses the same `AI_*` settings and quota as Coach AI; its requests have their own column in "Pemakaian AI". The AI only turns the pasted text into filters: it never sees a listing and does not search. The server ([`lib/filterAi.js`](lib/filterAi.js)) drops every number and area that is not in the text itself. The page widens the budget by 30% each way, like Kebutuhan Buyer, and shows what has no filter (AC, a garden) for the agent to check. Phone numbers and known names are replaced before the text is sent, as for Coach AI; neither the text nor the answer is kept.
+Uses the same `AI_*` settings and quota as Coach AI; its requests have their own table in "Pemakaian AI". The AI only turns the pasted text into filters: it never sees a listing and does not search. The server ([`lib/filterAi.js`](lib/filterAi.js)) drops every number and area that is not in the text itself. The page widens the budget by 30% each way, like Kebutuhan Buyer, and shows what has no filter (AC, a garden) for the agent to check. Phone numbers and known names are replaced before the text is sent, as for Coach AI; neither the text nor the answer is kept.
 
 ### From a lead to the group and to Kebutuhan Buyer
 
-- **Kirim ke Grup Buyer** on an open lead writes the office's usual message (type, area, rooms, land, "Kriteria tambahan", budget, the agent's contact text) and opens WhatsApp with it; the agent picks the group and sends. WhatsApp offers no official way to post into an existing group by itself. The buyer's name, number and "Catatan pribadi" are left out, and the page warns when they are typed in by hand.
+- **Kirim ke Grup Buyer** on an open lead writes the office's usual message (type, area, rooms, land, "Kriteria tambahan", budget, then "Hubungi <nama> HEPI" and the number from Data Agen, not the contact text of Pengaturan) and opens WhatsApp with it; the agent picks the group and sends. WhatsApp offers no official way to post into an existing group by itself. The buyer's name, number and "Catatan pribadi" are left out, and the page warns when they are typed in by hand.
 - **Buatkan juga Kebutuhan Buyer**, ticked on a new lead, makes the need at once. It needs Beli or Sewa and an area, a type or a maximum budget; otherwise the lead is saved without one and the page says what is missing. Changing the lead later does not change its need. On a lead that became Closing or Batal the page offers to turn an active need off.
 
 ### Peta Listing (`FEATURE_PETA`)
